@@ -36,11 +36,22 @@ final class WaitingAgent extends Agent
     public bool $cancelled = false;
     /** @var DeferredFuture<bool> */
     private readonly DeferredFuture $started;
+    /** @var DeferredFuture<null> completes once the prompt method has returned */
+    private readonly DeferredFuture $finished;
     private ?Cancellation $cancellation = null;
 
     public function __construct(public readonly AgentConnection $connection)
     {
         $this->started = new DeferredFuture();
+        $this->finished = new DeferredFuture();
+    }
+
+    /**
+     * @return Future<null> completes once the prompt method has returned, however it ended
+     */
+    public function finished(): Future
+    {
+        return $this->finished->getFuture();
     }
 
     /**
@@ -80,6 +91,8 @@ final class WaitingAgent extends Agent
             $this->cancelled = true;
 
             return new PromptResponse(stopReason: StopReason::Cancelled);
+        } finally {
+            $this->finished->complete(null);
         }
 
         return new PromptResponse(stopReason: StopReason::EndTurn);

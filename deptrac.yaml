@@ -37,6 +37,7 @@ deptrac:
     Amp: []
     Transport:
       - Amp
+      - PsrLog
     PsrLog: []
     JsonRpc:
       - Schema
@@ -53,3 +54,5 @@ deptrac:
       - Schema
       - JsonRpc
       - Transport
+      - Amp
+      - PsrLog

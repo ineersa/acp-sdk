@@ -5,15 +5,18 @@ Agent Client Protocol (ACP) SDK for PHP: agent and client sides.
 Work in progress. This repository currently ships the **schema layer** (PHP
 value objects for every type of [ACP v1](https://github.com/agentclientprotocol/agent-client-protocol),
 generated from the official JSON schema), the **JSON-RPC layer** (a
-newline-delimited transport over amp streams and one symmetric `Connection`)
-and the **agent side** (an abstract `Agent` bound to the connection by
-`AgentConnection`). The typed client side follows later.
+newline-delimited transport over amp streams and one symmetric `Connection`),
+the **agent side** (an abstract `Agent` bound to the connection by
+`AgentConnection`) and the **client side** (an abstract `Client` bound by
+`ClientConnection`, and `ProcessTransport` to run an agent as a subprocess).
 
 ## Requirements
 
 - PHP 8.3 or later
-- `amphp/amp` ^3, `amphp/byte-stream` ^2.1.2, `revolt/event-loop` ^1, `psr/log` ^3;
-  `amphp/pipeline` before 1.2.1 and 1.2.2 are excluded, closing a connection over a pipe fails with them
+- `amphp/amp` ^3, `amphp/byte-stream` ^2.1.2, `amphp/process` ^2.1.2, `revolt/event-loop` ^1, `psr/log` ^3;
+  `amphp/pipeline` before 1.2.1 and 1.2.2 are excluded, closing a connection over a pipe fails with them,
+  and killing a process makes `amphp/process` before 2.1.2 write `Killed` to its stderr
+- `ext-posix` to run an agent with `ProcessTransport` on POSIX (suggested)
 
 ## Installation
 
@@ -225,6 +228,164 @@ EventLoop::run();
   result does not build the response and with `ConnectionClosedException`
   when the connection closes; once it is closed, the methods throw that
   exception instead of returning a future.
+
+## Client
+
+`Ineersa\AcpSdk\Client\Client` is the contract of the client side of ACP v1:
+one typed method per method the agent can call, taking and returning the
+schema values of the same name. `ClientConnection` binds an implementation to
+the connection it creates from a transport, routes every incoming request to
+its method and gives the client typed calls to the agent:
+
+```php
+use Ineersa\AcpSdk\Client\Client;
+use Ineersa\AcpSdk\Client\ClientConnection;
+use Ineersa\AcpSdk\Schema\ClientCapabilities;
+use Ineersa\AcpSdk\Schema\ContentBlock\Text;
+use Ineersa\AcpSdk\Schema\InitializeRequest;
+use Ineersa\AcpSdk\Schema\NewSessionRequest;
+use Ineersa\AcpSdk\Schema\PromptRequest;
+use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Cancelled;
+use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Selected;
+use Ineersa\AcpSdk\Schema\RequestPermissionRequest;
+use Ineersa\AcpSdk\Schema\RequestPermissionResponse;
+use Ineersa\AcpSdk\Schema\SessionNotification;
+use Ineersa\AcpSdk\Schema\SessionUpdate\AgentMessageChunk;
+use Ineersa\AcpSdk\Transport\ProcessTransport;
+use Amp\Cancellation;
+use function Amp\async;
+
+final class MyClient extends Client
+{
+    public function __construct(private readonly ClientConnection $connection)
+    {
+    }
+
+    public function sessionUpdate(SessionNotification $notification): void
+    {
+        $update = $notification->update;
+        if ($update instanceof AgentMessageChunk && $update->content instanceof Text) {
+            echo $update->content->text, PHP_EOL;
+        }
+    }
+
+    public function requestPermission(RequestPermissionRequest $request, Cancellation $cancellation): RequestPermissionResponse
+    {
+        // The options are the agent's, in no particular order: they are shown, and the user picks one.
+        foreach ($request->options as $index => $option) {
+            echo '  ', $index, ' ', $option->name, PHP_EOL;
+        }
+
+        $picked = (int) readline('Pick an option: ');
+
+        // Nothing was picked, or there was nothing to pick from: the request is cancelled, not granted.
+        return isset($request->options[$picked])
+            ? new RequestPermissionResponse(new Selected($request->options[$picked]->optionId))
+            : new RequestPermissionResponse(new Cancelled());
+    }
+}
+
+// The agent is a command, spoken to over its standard input and output.
+$transport = ProcessTransport::start(['my-agent', '--stdio']);
+$clientConnection = new ClientConnection(
+    static fn (ClientConnection $connection): MyClient => new MyClient($connection),
+    $transport,
+);
+
+try {
+    async($clientConnection->run(...))->ignore();
+
+    $initialized = $clientConnection->initialize(new InitializeRequest(1, new ClientCapabilities()))->await();
+    if (1 !== $initialized->protocolVersion) {
+        // The agent did not take the version asked for and offers another one: it is not spoken to.
+        throw new RuntimeException('The agent speaks protocol version '.$initialized->protocolVersion.'.');
+    }
+
+    $session = $clientConnection->newSession(new NewSessionRequest(cwd: getcwd(), mcpServers: []))->await();
+    $clientConnection->prompt(new PromptRequest($session->sessionId, [new Text('List the files')]))->await();
+
+    $clientConnection->close();
+
+    // Once everything the agent wrote to its stderr was logged.
+    $exitCode = $transport->exitCode()->await();
+    echo 'The agent exited with ', $exitCode, PHP_EOL;
+} finally {
+    // However this ends, the input of the agent is ended, and the agent is killed after its grace period.
+    $transport->close();
+}
+```
+
+- `sessionUpdate` and `requestPermission` are abstract. Every other method
+  answers `-32601` until it is overridden, except `completeElicitation`, a
+  notification, which is simply ignored. The factory receives the
+  `ClientConnection` so the client can call the agent from its methods;
+  `run()` and `close()` are delegated, and `connection()` returns the
+  `Connection` underneath for methods outside the protocol.
+- The params of a request are built with the `fromArray()` of its DTO; a
+  failure answers `-32602` with the reason as `data`. What a method returns is
+  sent as its `jsonSerialize()` gives it. A `JsonRpcException` is answered with
+  its error and a `CancelledException` with `-32800`; anything else becomes
+  `-32603` and is logged, like a result that cannot be encoded.
+- `requestPermission`, `waitForTerminalExit` and `createElicitation` receive
+  the `Cancellation` of their request, which a `$/cancel_request` of the agent,
+  a cancelled turn (see `cancel()`) or the closing of the connection requests:
+  a method waiting for the user should wait on it.
+- `initialize`, `authenticate`, `logout`, `newSession`, `loadSession`,
+  `resumeSession`, `listSessions`, `closeSession`, `deleteSession`, `prompt`,
+  `setSessionMode` and `setSessionConfigOption` return an `Amp\Future` that
+  resolves with the response DTO; `cancel()` sends the `session/cancel`
+  notification. A future fails with `JsonRpcException` when the agent answers
+  with an error, such as `auth_required` (`-32000`) from `newSession()` when the
+  agent wants the client to authenticate first, with
+  `InvalidArgumentException` when its result does not build the response and
+  with `ConnectionClosedException` when the connection closes; once it is
+  closed, the methods throw that exception instead of returning a future.
+- `initialize()` answers the `protocolVersion` the agent settled on: the one
+  asked for when the agent supports it, the latest it supports otherwise. The
+  protocol says to disconnect when it is not one the client speaks, as the
+  example does.
+- The last argument of a request method is the `Cancellation` of the wait:
+  requested, it sends `$/cancel_request` to the agent and fails the future with
+  `CancelledException`.
+- `cancel()` ends the turn of a session from the client's side: every
+  permission request still pending in that turn is answered with the
+  `cancelled` outcome, as the protocol requires, whatever the client would
+  answer, and the `Cancellation` given to `requestPermission` is requested, so
+  a client waiting for the user stops waiting. A permission request arriving
+  once the turn is cancelled is answered the same way without asking the
+  client; the next `prompt()` starts a turn of its own.
+- The example awaits its futures from the main script, which runs the event
+  loop until each of them resolves; inside a fiber, `await()` suspends as usual.
+
+## Process transport
+
+`Ineersa\AcpSdk\Transport\ProcessTransport` runs an agent as a subprocess and
+carries the protocol over its standard input and output:
+
+- `ProcessTransport::start()` takes the command, either as an array whose
+  arguments are each escaped for the shell or as a string run as it is, with
+  the shell of POSIX systems parsing it, then a working directory, an
+  environment added to the one the command inherits, a
+  `Psr\Log\LoggerInterface` and the exit grace period in seconds, 5 by
+  default. It needs `ext-posix` on POSIX.
+- What the process writes to its stderr is never dropped: each line goes to
+  the logger at `info`, in the order it was written however long the logger
+  takes (it may suspend inside `log()`), or to the error log of PHP when there
+  is none; a logger that fails does not keep the stderr from being read. A
+  process that ends with an exit code other than 0 is reported at `warning`.
+- `close()` ends the input of the process, which is how an agent is asked to
+  exit, and kills the process once the grace period has passed without it
+  exiting. A transport that is dropped without being closed is closed the same
+  way; a copy cannot be made of it.
+- `exitCode()` returns an `Amp\Future` that resolves with the exit code,
+  whether the process ended by itself or was killed, once everything the
+  process wrote to its stderr was handed to the logger.
+- Once the process has exited, what it left in its output is still delivered,
+  then the reads end and the stderr is closed without waiting for the ends of
+  the pipes: a process the agent started may have inherited them and keep them
+  open for good. At most a mebibyte of its output and of its stderr is read
+  past the exit, so what such a process writes from then on is neither read
+  nor forwarded.
 
 ## Generated code
 
