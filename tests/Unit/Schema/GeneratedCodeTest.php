@@ -69,4 +69,46 @@ final class GeneratedCodeTest extends TestCase
 
         return $code;
     }
+
+    /**
+     * The DTO of a protocol method carries its wire name and the side that serves it, as the schema annotates it.
+     */
+    public function testMethodDtosCarryTheNameAndTheSideOfTheirMethod(): void
+    {
+        /** @var array<string, mixed> $schema */
+        $schema = json_decode((string) file_get_contents(\dirname(__DIR__, 3).'/resources/schema/v1/schema.json'), true, 512, \JSON_THROW_ON_ERROR);
+        /** @var array<string, array{string, string}> $expected */
+        $expected = [];
+        /** @var array<string, mixed> $definition */
+        foreach ($schema['$defs'] as $name => $definition) {
+            if (\is_string($definition['x-method'] ?? null) && \is_string($definition['x-side'] ?? null)) {
+                $expected[$name] = [$definition['x-method'], $definition['x-side']];
+            }
+        }
+
+        /** @var array<string, array{string, string}> $actual */
+        $actual = [];
+        foreach (listGeneratedFiles() as $path) {
+            /** @var class-string $name */
+            $name = 'Ineersa\\AcpSdk\\'.str_replace('/', '\\', substr($path, \strlen('src/'), -\strlen('.php')));
+            $class = new \ReflectionClass($name);
+            $constants = [];
+            foreach (['METHOD', 'SIDE'] as $constant) {
+                $declared = $class->getReflectionConstant($constant);
+                if (false !== $declared && $declared->getDeclaringClass()->getName() === $class->getName()) {
+                    $constants[] = (string) $class->getConstant($constant);
+                }
+            }
+            if ([] !== $constants) {
+                $actual[$class->getShortName()] = $constants;
+            }
+        }
+        ksort($actual);
+        ksort($expected);
+
+        // Every class that declares one of the constants declares both, with the values of the schema: no variant
+        // redeclares them.
+        $this->assertCount(46, $expected);
+        $this->assertSame($expected, $actual);
+    }
 }

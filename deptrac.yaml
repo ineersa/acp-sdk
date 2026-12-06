@@ -20,6 +20,10 @@ deptrac:
       collectors:
         - type: classNameRegex
           value: '#^(Amp|Revolt)\\#'
+    - name: PsrLog
+      collectors:
+        - type: classNameRegex
+          value: '#^Psr\\Log\\#'
     - name: Agent
       collectors:
         - type: classNameRegex
@@ -33,14 +37,18 @@ deptrac:
     Amp: []
     Transport:
       - Amp
+    PsrLog: []
     JsonRpc:
       - Schema
       - Transport
       - Amp
+      - PsrLog
     Agent:
       - Schema
       - JsonRpc
       - Transport
+      - Amp
+      - PsrLog
     Client:
       - Schema
       - JsonRpc

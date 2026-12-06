@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class PromptRequest implements \JsonSerializable
 {
+    public const string METHOD = 'session/prompt';
+
+    public const string SIDE = 'agent';
+
     /**
      * @param                           $sessionId The ID of the session to send this user message to
      * @param list<ContentBlock>        $prompt    The blocks of content that compose the user's message. As a baseline, the Agent MUST support `text` and `resource_link` content blocks, while other variants are optionally enabled via `PromptCapabilities`. The Client MUST adapt its interface according to `PromptCapabilities`. The client MAY include referenced pieces of context as either `resource` or `resource_link` content blocks. When available, `resource` is preferred as it avoids extra round-trips and allows the message to include pieces of context from sources the agent may not have access to.

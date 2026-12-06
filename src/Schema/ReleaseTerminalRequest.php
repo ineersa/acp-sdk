@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class ReleaseTerminalRequest implements \JsonSerializable
 {
+    public const string METHOD = 'terminal/release';
+
+    public const string SIDE = 'client';
+
     /**
      * @param                           $sessionId  the session ID for this request
      * @param                           $terminalId the ID of the terminal to release

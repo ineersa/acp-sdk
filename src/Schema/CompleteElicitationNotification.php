@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class CompleteElicitationNotification implements \JsonSerializable
 {
+    public const string METHOD = 'elicitation/complete';
+
+    public const string SIDE = 'client';
+
     /**
      * @param                           $elicitationId the ID of the elicitation that completed
      * @param array<string, mixed>|null $meta          The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.

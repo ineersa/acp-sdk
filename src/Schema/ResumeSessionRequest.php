@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class ResumeSessionRequest implements \JsonSerializable
 {
+    public const string METHOD = 'session/resume';
+
+    public const string SIDE = 'agent';
+
     /**
      * @param                           $sessionId             the ID of the session to resume
      * @param                           $cwd                   The working directory for this session. Must be an absolute path.

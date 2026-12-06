@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class WaitForTerminalExitRequest implements \JsonSerializable
 {
+    public const string METHOD = 'terminal/wait_for_exit';
+
+    public const string SIDE = 'client';
+
     /**
      * @param                           $sessionId  the session ID for this request
      * @param                           $terminalId the ID of the terminal to wait for

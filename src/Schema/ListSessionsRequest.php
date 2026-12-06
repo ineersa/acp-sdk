@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class ListSessionsRequest implements \JsonSerializable
 {
+    public const string METHOD = 'session/list';
+
+    public const string SIDE = 'agent';
+
     /**
      * @param                           $cwd    Filter sessions by working directory. Must be an absolute path.
      * @param                           $cursor Opaque cursor token from a previous response's nextCursor field for cursor-based pagination

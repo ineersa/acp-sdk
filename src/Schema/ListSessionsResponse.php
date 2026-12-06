@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class ListSessionsResponse implements \JsonSerializable
 {
+    public const string METHOD = 'session/list';
+
+    public const string SIDE = 'agent';
+
     /**
      * @param list<SessionInfo>         $sessions   Array of session information objects. Invalid items are dropped; an invalid array becomes an empty list.
      * @param                           $nextCursor Opaque cursor token. If present, pass this in the next request's cursor parameter to fetch the next page. If absent, there are no more results. Invalid values are treated as absent.

@@ -12,8 +12,13 @@ namespace Ineersa\AcpSdk\Tests\Support;
 use Amp\ByteStream\Pipe;
 use Amp\ByteStream\WritableBuffer;
 use Amp\Future;
+use Ineersa\AcpSdk\Agent\Agent;
+use Ineersa\AcpSdk\Agent\AgentConnection;
 use Ineersa\AcpSdk\JsonRpc\Connection;
 use Ineersa\AcpSdk\Transport\StreamTransport;
+use Ineersa\AcpSdk\Transport\Transport;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 use function Amp\async;
 
@@ -21,6 +26,9 @@ use function Amp\async;
  * One connection together with the raw end of the pipe a test plays the peer on.
  *
  * Everything runs in the event loop: call these methods from a closure given to Loop::run().
+ *
+ * Built with a bind callable, the peer holds the AgentConnection it builds over the transport instead, and
+ * `connection` is the connection underneath it.
  */
 final class Peer
 {
@@ -28,14 +36,60 @@ final class Peer
 
     private readonly StreamTransport $answers;
 
+    /**
+     * The connection under test, or the one underneath the AgentConnection under test.
+     */
     public readonly Connection $connection;
 
-    public function __construct()
+    /**
+     * The AgentConnection under test, when the peer was built around one.
+     */
+    public readonly ?AgentConnection $agent;
+
+    /**
+     * @param (callable(Transport): AgentConnection)|null $bind   builds the AgentConnection under test over the transport
+     * @param LoggerInterface                             $logger receives what the bare connection cannot answer
+     */
+    public function __construct(?callable $bind = null, LoggerInterface $logger = new NullLogger())
     {
         $this->toConnection = new Pipe(1 << 20);
         $fromConnection = new Pipe(1 << 20);
-        $this->connection = new Connection(new StreamTransport($this->toConnection->getSource(), $fromConnection->getSink()));
+        $transport = new StreamTransport($this->toConnection->getSource(), $fromConnection->getSink());
+        $this->agent = null === $bind ? null : $bind($transport);
+        $this->connection = $this->agent?->connection() ?? new Connection($transport, $logger);
         $this->answers = new StreamTransport($fromConnection->getSource(), new WritableBuffer());
+    }
+
+    /**
+     * A peer around an AgentConnection bound to the agent the factory builds with it.
+     *
+     * @template TAgent of Agent
+     *
+     * @param callable(AgentConnection): TAgent $agent
+     *
+     * @return array{self, TAgent}
+     */
+    public static function forAgent(callable $agent, ?LoggerInterface $logger = null): array
+    {
+        /** @var \ArrayObject<string, TAgent> $created */
+        $created = new \ArrayObject();
+        $peer = new self(
+            static fn (Transport $transport): AgentConnection => new AgentConnection(
+                static function (AgentConnection $connection) use ($agent, $created): Agent {
+                    return $created['agent'] = $agent($connection);
+                },
+                $transport,
+                $logger ?? new NullLogger(),
+            ),
+        );
+        /** @var TAgent|null $instance */
+        $instance = $created['agent'] ?? null;
+
+        if (!$instance instanceof Agent) {
+            throw new \LogicException('The agent was not created.');
+        }
+
+        return [$peer, $instance];
     }
 
     /**
@@ -45,7 +99,7 @@ final class Peer
      */
     public function start(): Future
     {
-        return async($this->connection->run(...));
+        return async(($this->agent ?? $this->connection)->run(...));
     }
 
     /**
@@ -70,6 +124,14 @@ final class Peer
     }
 
     /**
+     * Waits for the next line the connection writes, failing when the connection ends before writing it.
+     */
+    public function nextLine(): string
+    {
+        return $this->receiveLine() ?? throw new \RuntimeException('The connection ended without writing the expected line.');
+    }
+
+    /**
      * Ends the connection's input, as a peer that closes its end does.
      */
     public function closeInput(): void
@@ -81,11 +143,12 @@ final class Peer
      * Runs a connection with the given handlers over the input and returns exactly the lines it answers.
      *
      * @param \Closure(Connection): void $register registers the handlers
+     * @param LoggerInterface            $logger   receives what the connection cannot answer in detail
      */
-    public static function exchange(\Closure $register, string $input, int $expectedAnswers): string
+    public static function exchange(\Closure $register, string $input, int $expectedAnswers, LoggerInterface $logger = new NullLogger()): string
     {
-        return Loop::run(static function () use ($register, $input, $expectedAnswers): string {
-            $peer = new self();
+        return Loop::run(static function () use ($register, $input, $expectedAnswers, $logger): string {
+            $peer = new self(null, $logger);
             $register($peer->connection);
             $run = $peer->start();
             $peer->write($input);

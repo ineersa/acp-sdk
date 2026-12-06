@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class WaitForTerminalExitResponse implements \JsonSerializable
 {
+    public const string METHOD = 'terminal/wait_for_exit';
+
+    public const string SIDE = 'client';
+
     /**
      * @param                           $exitCode The process exit code (may be null if terminated by signal). Invalid values are treated as absent.
      * @param                           $signal   The signal that terminated the process (may be null if exited normally). Invalid values are treated as absent.

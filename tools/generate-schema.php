@@ -845,7 +845,7 @@ function renderDefinition(string $name, array $info, array $gen): array
 
         case 'object':
             $props = objectProps($name, $info, $gen);
-            $consts = constsOf($info);
+            $consts = $info['consts'];
 
             return [$file => renderFile(null, [], renderDto($name, $props, $description, $consts, null, null, $gen))];
 
@@ -854,7 +854,7 @@ function renderDefinition(string $name, array $info, array $gen): array
             $files = [$file => renderFile(null, [], renderUnionBase($name, $info, $members, $description, $gen))];
             foreach ($members as $member) {
                 $extends = $name;
-                $consts = 'tagged' === $member['kind'] || $member['additional'] ? constsOf($info) : [];
+                $consts = []; // The variants inherit the constants of the union.
                 $files[OUTPUT_DIR."/{$name}/{$member['variant']}.php"] = renderFile($name, imports($member['props'], $extends), renderDto($member['variant'], $member['props'], $member['description'], $consts, $extends, 'tagged' === $member['kind'] ? [$info['disc'], $member['tag']] : null, $gen, 'tagged' === $member['kind'] ? null : $name, $member['additional']));
             }
             $files[OUTPUT_DIR."/{$name}/Unknown{$name}.php"] = renderFile($name, ['Ineersa\\AcpSdk\\Schema\\'.$name], renderUnknown($name, $gen));

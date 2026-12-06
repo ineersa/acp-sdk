@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class NewSessionRequest implements \JsonSerializable
 {
+    public const string METHOD = 'session/new';
+
+    public const string SIDE = 'agent';
+
     /**
      * @param                           $cwd                   The working directory for this session. Must be an absolute path.
      * @param list<McpServer>           $mcpServers            List of MCP (Model Context Protocol) servers the agent should connect to. `null` or a missing value is treated as an empty list.

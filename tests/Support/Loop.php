@@ -13,9 +13,6 @@ use Revolt\EventLoop;
 
 use function Amp\async;
 
-/**
- * Runs a closure in a fiber of the event loop and returns what it returns; what it throws is rethrown.
- */
 final class Loop
 {
     /**
@@ -29,15 +26,20 @@ final class Loop
     {
         $result = null;
         $failure = null;
+        // A closure that waits for a message that never comes fails the test instead of hanging the suite.
+        $watchdog = EventLoop::delay(10, static function (): void {
+            throw new \RuntimeException('The closure did not finish within 10 seconds: is it waiting for a message that never comes?');
+        });
         async($closure)
-            ->map(static function (mixed $value) use (&$result): void {
+            ->map(static function (mixed $value) use (&$result, $watchdog): void {
                 $result = $value;
+                EventLoop::cancel($watchdog);
             })
-            ->catch(static function (\Throwable $exception) use (&$failure): void {
+            ->catch(static function (\Throwable $exception) use (&$failure, $watchdog): void {
                 $failure = $exception;
+                EventLoop::cancel($watchdog);
             })
             ->ignore();
-
         EventLoop::run();
 
         if (null !== $failure) {

@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class TerminalOutputRequest implements \JsonSerializable
 {
+    public const string METHOD = 'terminal/output';
+
+    public const string SIDE = 'client';
+
     /**
      * @param                           $sessionId  the session ID for this request
      * @param                           $terminalId the ID of the terminal to get output from

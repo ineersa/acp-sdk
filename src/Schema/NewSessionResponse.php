@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class NewSessionResponse implements \JsonSerializable
 {
+    public const string METHOD = 'session/new';
+
+    public const string SIDE = 'agent';
+
     /**
      * @param                                $sessionId     Unique identifier for the created session. Used in all subsequent requests for this conversation.
      * @param                                $modes         Initial mode state if supported by the Agent See protocol docs: [Session Modes](https://agentclientprotocol.com/protocol/v1/session-modes). Invalid values are treated as absent.

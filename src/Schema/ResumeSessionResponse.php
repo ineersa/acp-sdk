@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class ResumeSessionResponse implements \JsonSerializable
 {
+    public const string METHOD = 'session/resume';
+
+    public const string SIDE = 'agent';
+
     /**
      * @param                                $modes         Initial mode state if supported by the Agent See protocol docs: [Session Modes](https://agentclientprotocol.com/protocol/v1/session-modes). Invalid values are treated as absent.
      * @param list<SessionConfigOption>|null $configOptions Initial session configuration options if supported by the Agent. Invalid items are dropped; an invalid array is treated as absent.

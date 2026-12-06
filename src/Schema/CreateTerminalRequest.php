@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class CreateTerminalRequest implements \JsonSerializable
 {
+    public const string METHOD = 'terminal/create';
+
+    public const string SIDE = 'client';
+
     /**
      * @param                           $sessionId       the session ID for this request
      * @param                           $command         the command to execute
