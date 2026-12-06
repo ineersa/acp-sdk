@@ -1,0 +1,62 @@
+name: pipeline
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+        dependencies: ['lowest', 'highest']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: "none"
+
+      - name: Install Composer
+        uses: "ramsey/composer-install@v4"
+        with:
+          dependency-versions: "${{ matrix.dependencies }}"
+
+      - name: Tests
+        run: vendor/bin/phpunit --testsuite=unit
+
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: "none"
+
+      - name: Composer Validation
+        run: composer validate --strict
+
+      - name: Install Composer
+        uses: "ramsey/composer-install@v4"
+
+      - name: Code Style PHP
+        run: vendor/bin/php-cs-fixer fix --dry-run
+
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse
+
+      - name: Deptrac
+        run: vendor/bin/deptrac analyse
+
+      - name: Generated code is up to date
+        run: php tools/generate-schema.php --check

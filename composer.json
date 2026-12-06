@@ -1,0 +1,40 @@
+{
+  "name": "ineersa/acp-sdk",
+  "description": "Agent Client Protocol SDK for PHP: agent and client sides",
+  "license": "Apache-2.0",
+  "type": "library",
+  "keywords": [
+    "acp",
+    "agent-client-protocol",
+    "agent",
+    "protocol",
+    "sdk"
+  ],
+  "require": {
+    "php": "^8.3"
+  },
+  "require-dev": {
+    "deptrac/deptrac": "^4.0",
+    "opis/json-schema": "^2.6",
+    "php-cs-fixer/shim": "^3.91",
+    "phpstan/phpstan": "^2.2",
+    "phpunit/phpunit": "^12.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "Ineersa\\AcpSdk\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Ineersa\\AcpSdk\\Tests\\": "tests/"
+    },
+    "files": [
+      "tools/generate-schema.php"
+    ]
+  },
+  "config": {
+    "allow-plugins": false,
+    "sort-packages": true
+  }
+}

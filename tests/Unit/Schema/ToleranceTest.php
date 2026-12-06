@@ -1,0 +1,117 @@
+<?php
+
+/*
+ * This file is part of ineersa/acp-sdk.
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace Ineersa\AcpSdk\Tests\Unit\Schema;
+
+use Ineersa\AcpSdk\Schema\CompactionCapabilities;
+use Ineersa\AcpSdk\Schema\ContentBlock\Text;
+use Ineersa\AcpSdk\Schema\McpServer;
+use Ineersa\AcpSdk\Schema\McpServer\Http;
+use Ineersa\AcpSdk\Schema\NewSessionRequest;
+use Ineersa\AcpSdk\Schema\ToolCallContent\Content;
+use Ineersa\AcpSdk\Schema\ToolCallUpdate;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Deserialization follows the x-deserialize-* annotations of the schema and is strict otherwise.
+ */
+final class ToleranceTest extends TestCase
+{
+    public function testInvalidOptionalValueBecomesNull(): void
+    {
+        $update = ToolCallUpdate::fromArray(['toolCallId' => 'call_1', 'kind' => 42, 'title' => ['not', 'a', 'string'], '_meta' => 'nope']);
+
+        $this->assertNull($update->kind);
+        $this->assertNull($update->title);
+        $this->assertNull($update->meta);
+    }
+
+    public function testInvalidListItemsAreSkipped(): void
+    {
+        // a non-object and a known variant that fails its own validation
+        $update = ToolCallUpdate::fromArray(['toolCallId' => 'call_1', 'content' => [['type' => 'content', 'content' => ['type' => 'text', 'text' => 'kept']], 'junk', ['type' => 'content']]]);
+
+        $this->assertNotNull($update->content);
+        $this->assertCount(1, $update->content);
+        $this->assertInstanceOf(Content::class, $update->content[0]);
+        $this->assertInstanceOf(Text::class, $update->content[0]->content);
+        $this->assertSame('kept', $update->content[0]->content->text);
+    }
+
+    public function testRequiredListDefaultedOnNullBecomesEmpty(): void
+    {
+        $request = NewSessionRequest::fromArray(['cwd' => '/tmp', 'mcpServers' => null]);
+
+        $this->assertSame([], $request->mcpServers);
+        $this->assertSame(['cwd' => '/tmp', 'mcpServers' => []], $request->jsonSerialize());
+    }
+
+    public function testRequiredMapDefaultedOnNullBecomesEmpty(): void
+    {
+        $server = McpServer::fromArray(['name' => 'srv', 'type' => 'http', 'url' => 'https://example.test/', 'headers' => null]);
+
+        $this->assertInstanceOf(Http::class, $server);
+        $this->assertSame([], $server->headers);
+        $this->assertSame(['type' => 'http', 'name' => 'srv', 'url' => 'https://example.test/', 'headers' => []], $server->jsonSerialize());
+    }
+
+    public function testRequiredListOfWrongTypeIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Http.headers must be an array.');
+
+        McpServer::fromArray(['name' => 'srv', 'type' => 'http', 'url' => 'https://example.test/', 'headers' => 'nope']);
+    }
+
+    public function testMissingRequiredPropertyIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('ToolCallUpdate.toolCallId must be a string.');
+
+        ToolCallUpdate::fromArray([]);
+    }
+
+    public function testRequiredPropertyOfWrongTypeIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('ToolCallUpdate.toolCallId must be a string.');
+
+        ToolCallUpdate::fromArray(['toolCallId' => 5]);
+    }
+
+    public function testUnknownPropertiesAreDropped(): void
+    {
+        $update = ToolCallUpdate::fromArray(['toolCallId' => 'call_1', 'future' => 'x']);
+
+        $this->assertSame(['toolCallId' => 'call_1'], $update->jsonSerialize());
+    }
+
+    public function testNullOptionalPropertiesAreOmitted(): void
+    {
+        $update = ToolCallUpdate::fromArray(['toolCallId' => 'call_1', 'title' => null, '_meta' => null]);
+
+        $this->assertSame(['toolCallId' => 'call_1'], $update->jsonSerialize());
+    }
+
+    public function testEmptyMetaSerializesAsEmptyObject(): void
+    {
+        $update = ToolCallUpdate::fromArray(['toolCallId' => 'call_1', '_meta' => []]);
+
+        $this->assertInstanceOf(\stdClass::class, $update->jsonSerialize()['_meta']);
+        $this->assertStringContainsString('"_meta":{}', (string) json_encode($update));
+    }
+
+    public function testPropertylessObjectSerializesAsEmptyObject(): void
+    {
+        $capabilities = CompactionCapabilities::fromArray(['anything' => 1]);
+
+        $this->assertEquals(new \stdClass(), $capabilities->jsonSerialize());
+        $this->assertSame('{}', (string) json_encode($capabilities));
+    }
+}
