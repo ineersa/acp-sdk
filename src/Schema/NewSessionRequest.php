@@ -18,8 +18,8 @@ final class NewSessionRequest implements \JsonSerializable
 {
     /**
      * @param                           $cwd                   The working directory for this session. Must be an absolute path.
-     * @param list<McpServer>           $mcpServers            List of MCP (Model Context Protocol) servers the agent should connect to. `null` is treated as an empty list.
-     * @param list<string>|null         $additionalDirectories Additional workspace roots for this session. Each path MUST be absolute. These expand the session's filesystem scope without changing `cwd`, which remains the base for relative paths. When omitted or empty, no additional roots are activated for the new session. `null` is treated as absent.
+     * @param list<McpServer>           $mcpServers            List of MCP (Model Context Protocol) servers the agent should connect to. `null` or a missing value is treated as an empty list.
+     * @param list<string>|null         $additionalDirectories Additional workspace roots for this session. Each path MUST be absolute. These expand the session's filesystem scope without changing `cwd`, which remains the base for relative paths. When omitted or empty, no additional roots are activated for the new session. `null` is treated as an empty list.
      * @param                           $systemPrompt          System-level instructions for the new session. Optional. Omitted and `null` are equivalent and mean the Agent uses its own default instructions. Clients MUST only send this when the Agent advertises `sessionCapabilities.systemPrompt`.
      * @param array<string, mixed>|null $meta                  The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
@@ -37,10 +37,13 @@ final class NewSessionRequest implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('cwd', $data)) {
+            throw new \InvalidArgumentException('NewSessionRequest.cwd is required.');
+        }
         $cwd = \is_string($v = $data['cwd'] ?? null) ? $v : throw new \InvalidArgumentException('NewSessionRequest.cwd must be a string.');
         $mcpServers = [];
         if (null !== ($v = $data['mcpServers'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('NewSessionRequest.mcpServers must be an array.');
             }
             foreach ($v as $item) {
@@ -49,7 +52,7 @@ final class NewSessionRequest implements \JsonSerializable
         }
         $additionalDirectories = null;
         if (null !== ($v = $data['additionalDirectories'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('NewSessionRequest.additionalDirectories must be an array.');
             }
             $additionalDirectories = [];
@@ -68,9 +71,9 @@ final class NewSessionRequest implements \JsonSerializable
      */
     public function jsonSerialize(): array
     {
-        return ['cwd' => $this->cwd, 'mcpServers' => array_map(static fn (McpServer $item): array => $item->jsonSerialize(), $this->mcpServers)]
+        return ['cwd' => $this->cwd, 'mcpServers' => array_map(static fn (McpServer $item): array|\stdClass => $item->jsonSerialize(), $this->mcpServers)]
             + (null !== $this->additionalDirectories ? ['additionalDirectories' => $this->additionalDirectories] : [])
             + (null !== $this->systemPrompt ? ['systemPrompt' => $this->systemPrompt->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

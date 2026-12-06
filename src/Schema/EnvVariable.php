@@ -33,7 +33,13 @@ final class EnvVariable implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('name', $data)) {
+            throw new \InvalidArgumentException('EnvVariable.name is required.');
+        }
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('EnvVariable.name must be a string.');
+        if (!\array_key_exists('value', $data)) {
+            throw new \InvalidArgumentException('EnvVariable.value is required.');
+        }
         $value = \is_string($v = $data['value'] ?? null) ? $v : throw new \InvalidArgumentException('EnvVariable.value must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -46,6 +52,6 @@ final class EnvVariable implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['name' => $this->name, 'value' => $this->value]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

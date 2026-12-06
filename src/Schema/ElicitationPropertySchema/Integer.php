@@ -45,9 +45,9 @@ final class Integer extends ElicitationPropertySchema
     {
         $title = \is_string($v = $data['title'] ?? null) ? $v : null;
         $description = \is_string($v = $data['description'] ?? null) ? $v : null;
-        $minimum = null === ($v = $data['minimum'] ?? null) ? null : (\is_int($v) ? $v : throw new \InvalidArgumentException('Integer.minimum must be an integer.'));
-        $maximum = null === ($v = $data['maximum'] ?? null) ? null : (\is_int($v) ? $v : throw new \InvalidArgumentException('Integer.maximum must be an integer.'));
-        $default = \is_int($v = $data['default'] ?? null) ? $v : null;
+        $minimum = null === ($v = $data['minimum'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('Integer.minimum must be an integer.'));
+        $maximum = null === ($v = $data['maximum'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('Integer.maximum must be an integer.'));
+        $default = (\is_int($v = $data['default'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : null;
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
         return new self($title, $description, $minimum, $maximum, $default, $meta);
@@ -64,6 +64,6 @@ final class Integer extends ElicitationPropertySchema
             + (null !== $this->minimum ? ['minimum' => $this->minimum] : [])
             + (null !== $this->maximum ? ['maximum' => $this->maximum] : [])
             + (null !== $this->default ? ['default' => $this->default] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

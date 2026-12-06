@@ -22,8 +22,8 @@ final class ToolCallUpdate implements \JsonSerializable
      * @param                             $status     Update the execution status. Invalid values are treated as absent.
      * @param                             $title      Update the human-readable title. Invalid values are treated as absent.
      * @param                             $name       Update the programmatic name of the tool being invoked. This field is optional. Omitting it or sending `null` both mean that the existing name is left unchanged. Invalid values are treated as absent.
-     * @param list<ToolCallContent>|null  $content    Replace the content collection. Invalid values are treated as absent. Invalid items are dropped; a missing or invalid array is treated as absent.
-     * @param list<ToolCallLocation>|null $locations  Replace the locations collection. Invalid values are treated as absent. Invalid items are dropped; a missing or invalid array is treated as absent.
+     * @param list<ToolCallContent>|null  $content    Replace the content collection. Invalid items are dropped; an invalid array is treated as absent.
+     * @param list<ToolCallLocation>|null $locations  Replace the locations collection. Invalid items are dropped; an invalid array is treated as absent.
      * @param                             $rawInput   Update the raw input. Invalid values are treated as absent.
      * @param                             $rawOutput  Update the raw output. Invalid values are treated as absent.
      * @param array<string, mixed>|null   $meta       The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
@@ -47,13 +47,16 @@ final class ToolCallUpdate implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('toolCallId', $data)) {
+            throw new \InvalidArgumentException('ToolCallUpdate.toolCallId is required.');
+        }
         $toolCallId = \is_string($v = $data['toolCallId'] ?? null) ? $v : throw new \InvalidArgumentException('ToolCallUpdate.toolCallId must be a string.');
         $kind = \is_string($v = $data['kind'] ?? null) ? (ToolKind::tryFrom($v) ?? $v) : null;
         $status = \is_string($v = $data['status'] ?? null) ? (ToolCallStatus::tryFrom($v) ?? $v) : null;
         $title = \is_string($v = $data['title'] ?? null) ? $v : null;
         $name = \is_string($v = $data['name'] ?? null) ? $v : null;
         $content = null;
-        if (\is_array($v = $data['content'] ?? null)) {
+        if (\is_array($v = $data['content'] ?? null) && array_is_list($v)) {
             $content = [];
             foreach ($v as $item) {
                 try {
@@ -64,7 +67,7 @@ final class ToolCallUpdate implements \JsonSerializable
             }
         }
         $locations = null;
-        if (\is_array($v = $data['locations'] ?? null)) {
+        if (\is_array($v = $data['locations'] ?? null) && array_is_list($v)) {
             $locations = [];
             foreach ($v as $item) {
                 try {
@@ -91,10 +94,10 @@ final class ToolCallUpdate implements \JsonSerializable
             + (null !== $this->status ? ['status' => ($this->status instanceof ToolCallStatus ? $this->status->value : $this->status)] : [])
             + (null !== $this->title ? ['title' => $this->title] : [])
             + (null !== $this->name ? ['name' => $this->name] : [])
-            + (null !== $this->content ? ['content' => array_map(static fn (ToolCallContent $item): array => $item->jsonSerialize(), $this->content)] : [])
+            + (null !== $this->content ? ['content' => array_map(static fn (ToolCallContent $item): array|\stdClass => $item->jsonSerialize(), $this->content)] : [])
             + (null !== $this->locations ? ['locations' => array_map(static fn (ToolCallLocation $item): array => $item->jsonSerialize(), $this->locations)] : [])
             + (null !== $this->rawInput ? ['rawInput' => $this->rawInput] : [])
             + (null !== $this->rawOutput ? ['rawOutput' => $this->rawOutput] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

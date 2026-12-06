@@ -39,7 +39,13 @@ final class Diff extends ToolCallContent
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('path', $data)) {
+            throw new \InvalidArgumentException('Diff.path is required.');
+        }
         $path = \is_string($v = $data['path'] ?? null) ? $v : throw new \InvalidArgumentException('Diff.path must be a string.');
+        if (!\array_key_exists('newText', $data)) {
+            throw new \InvalidArgumentException('Diff.newText is required.');
+        }
         $newText = \is_string($v = $data['newText'] ?? null) ? $v : throw new \InvalidArgumentException('Diff.newText must be a string.');
         $oldText = \is_string($v = $data['oldText'] ?? null) ? $v : null;
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
@@ -54,6 +60,6 @@ final class Diff extends ToolCallContent
     {
         return ['type' => 'diff', 'path' => $this->path, 'newText' => $this->newText]
             + (null !== $this->oldText ? ['oldText' => $this->oldText] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

@@ -37,10 +37,16 @@ final class ReadTextFileRequest implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('ReadTextFileRequest.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('ReadTextFileRequest.sessionId must be a string.');
+        if (!\array_key_exists('path', $data)) {
+            throw new \InvalidArgumentException('ReadTextFileRequest.path is required.');
+        }
         $path = \is_string($v = $data['path'] ?? null) ? $v : throw new \InvalidArgumentException('ReadTextFileRequest.path must be a string.');
-        $line = null === ($v = $data['line'] ?? null) ? null : (\is_int($v) ? $v : throw new \InvalidArgumentException('ReadTextFileRequest.line must be an integer.'));
-        $limit = null === ($v = $data['limit'] ?? null) ? null : (\is_int($v) ? $v : throw new \InvalidArgumentException('ReadTextFileRequest.limit must be an integer.'));
+        $line = null === ($v = $data['line'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('ReadTextFileRequest.line must be an integer.'));
+        $limit = null === ($v = $data['limit'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('ReadTextFileRequest.limit must be an integer.'));
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
         return new self($sessionId, $path, $line, $limit, $meta);
@@ -54,6 +60,6 @@ final class ReadTextFileRequest implements \JsonSerializable
         return ['sessionId' => $this->sessionId, 'path' => $this->path]
             + (null !== $this->line ? ['line' => $this->line] : [])
             + (null !== $this->limit ? ['limit' => $this->limit] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

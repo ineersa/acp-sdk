@@ -19,7 +19,7 @@ final class InitializeResponse implements \JsonSerializable
     /**
      * @param                           $protocolVersion   The protocol version the client specified if supported by the agent, or the latest protocol version supported by the agent. The client SHOULD disconnect, if it doesn't support this version.
      * @param                           $agentCapabilities Capabilities supported by the agent. Default: `{"loadSession":false,"promptCapabilities":{"image":false,"audio":false,"embeddedContext":false},"mcpCapabilities":{"http":false,"sse":false},"sessionCapabilities":[],"auth":[]}`. Invalid values are treated as absent.
-     * @param list<AuthMethod>|null     $authMethods       Authentication methods supported by the agent. Default: `[]`. Invalid values are treated as absent. Invalid items are dropped; a missing or invalid array is treated as absent.
+     * @param list<AuthMethod>|null     $authMethods       Authentication methods supported by the agent. Default: `[]`. Invalid items are dropped; an invalid array is treated as absent.
      * @param                           $agentInfo         Information about the Agent name and version sent to the Client. Note: in future versions of the protocol, this will be required. Invalid values are treated as absent.
      * @param array<string, mixed>|null $meta              The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
@@ -37,14 +37,17 @@ final class InitializeResponse implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
-        $protocolVersion = \is_int($v = $data['protocolVersion'] ?? null) ? $v : throw new \InvalidArgumentException('InitializeResponse.protocolVersion must be an integer.');
+        if (!\array_key_exists('protocolVersion', $data)) {
+            throw new \InvalidArgumentException('InitializeResponse.protocolVersion is required.');
+        }
+        $protocolVersion = (\is_int($v = $data['protocolVersion'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('InitializeResponse.protocolVersion must be an integer.');
         try {
             $agentCapabilities = null === ($v = $data['agentCapabilities'] ?? null) ? null : (\is_array($v) ? AgentCapabilities::fromArray($v) : throw new \InvalidArgumentException('InitializeResponse.agentCapabilities must be an object.'));
         } catch (\InvalidArgumentException) {
             $agentCapabilities = null;
         }
         $authMethods = null;
-        if (\is_array($v = $data['authMethods'] ?? null)) {
+        if (\is_array($v = $data['authMethods'] ?? null) && array_is_list($v)) {
             $authMethods = [];
             foreach ($v as $item) {
                 try {
@@ -71,8 +74,8 @@ final class InitializeResponse implements \JsonSerializable
     {
         return ['protocolVersion' => $this->protocolVersion]
             + (null !== $this->agentCapabilities ? ['agentCapabilities' => $this->agentCapabilities->jsonSerialize()] : [])
-            + (null !== $this->authMethods ? ['authMethods' => array_map(static fn (AuthMethod $item): array => $item->jsonSerialize(), $this->authMethods)] : [])
+            + (null !== $this->authMethods ? ['authMethods' => array_map(static fn (AuthMethod $item): array|\stdClass => $item->jsonSerialize(), $this->authMethods)] : [])
             + (null !== $this->agentInfo ? ['agentInfo' => $this->agentInfo->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

@@ -41,12 +41,14 @@ final class ListSessionsRequest implements \JsonSerializable
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\stdClass
      */
-    public function jsonSerialize(): array
+    public function jsonSerialize(): array|\stdClass
     {
-        return (null !== $this->cwd ? ['cwd' => $this->cwd] : [])
+        $data = (null !== $this->cwd ? ['cwd' => $this->cwd] : [])
             + (null !== $this->cursor ? ['cursor' => $this->cursor] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+
+        return [] === $data ? new \stdClass() : $data;
     }
 }

@@ -49,6 +49,9 @@ final class SubagentUpdate extends SessionUpdate
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('SubagentUpdate.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('SubagentUpdate.sessionId must be a string.');
         $title = \is_string($v = $data['title'] ?? null) ? $v : null;
         $description = \is_string($v = $data['description'] ?? null) ? $v : null;
@@ -65,7 +68,7 @@ final class SubagentUpdate extends SessionUpdate
         $cwd = null === ($v = $data['cwd'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('SubagentUpdate.cwd must be a string.'));
         $additionalDirectories = null;
         if (null !== ($v = $data['additionalDirectories'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('SubagentUpdate.additionalDirectories must be an array.');
             }
             $additionalDirectories = [];
@@ -90,6 +93,6 @@ final class SubagentUpdate extends SessionUpdate
             + (null !== $this->state ? ['state' => $this->state->jsonSerialize()] : [])
             + (null !== $this->cwd ? ['cwd' => $this->cwd] : [])
             + (null !== $this->additionalDirectories ? ['additionalDirectories' => $this->additionalDirectories] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

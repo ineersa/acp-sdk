@@ -18,8 +18,12 @@ use Ineersa\AcpSdk\Schema\MultiSelectItems;
  */
 final class Other extends MultiSelectItems
 {
+    /**
+     * @param array<string, mixed> $additional Properties outside this variant's schema, kept verbatim
+     */
     public function __construct(
         public readonly string $type,
+        public readonly array $additional = [],
     ) {
     }
 
@@ -28,9 +32,13 @@ final class Other extends MultiSelectItems
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('type', $data)) {
+            throw new \InvalidArgumentException('MultiSelectItems.type is required.');
+        }
         $type = \is_string($v = $data['type'] ?? null) ? $v : throw new \InvalidArgumentException('MultiSelectItems.type must be a string.');
+        $additional = array_diff_key($data, array_flip(['type']));
 
-        return new self($type);
+        return new self($type, $additional);
     }
 
     /**
@@ -38,6 +46,7 @@ final class Other extends MultiSelectItems
      */
     public function jsonSerialize(): array
     {
-        return ['type' => $this->type];
+        return ['type' => $this->type]
+            + $this->additional;
     }
 }

@@ -33,7 +33,13 @@ final class SessionNotification implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('SessionNotification.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('SessionNotification.sessionId must be a string.');
+        if (!\array_key_exists('update', $data)) {
+            throw new \InvalidArgumentException('SessionNotification.update is required.');
+        }
         $update = \is_array($v = $data['update'] ?? null) ? SessionUpdate::fromArray($v) : throw new \InvalidArgumentException('SessionNotification.update must be an object.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -46,6 +52,6 @@ final class SessionNotification implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['sessionId' => $this->sessionId, 'update' => $this->update->jsonSerialize()]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

@@ -35,8 +35,11 @@ final class StringType extends MultiSelectItems
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('enum', $data)) {
+            throw new \InvalidArgumentException('StringType.enum is required.');
+        }
         $v = $data['enum'] ?? null;
-        if (!\is_array($v)) {
+        if (!\is_array($v) || !array_is_list($v)) {
             throw new \InvalidArgumentException('StringType.enum must be an array.');
         }
         $enum = [];
@@ -54,6 +57,6 @@ final class StringType extends MultiSelectItems
     public function jsonSerialize(): array
     {
         return ['type' => 'string', 'enum' => $this->enum]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

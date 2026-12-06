@@ -39,6 +39,9 @@ final class Resource extends ContentBlock
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('resource', $data)) {
+            throw new \InvalidArgumentException('Resource.resource is required.');
+        }
         $resource = \is_array($v = $data['resource'] ?? null) ? EmbeddedResourceResource::fromArray($v) : throw new \InvalidArgumentException('Resource.resource must be an object.');
         try {
             $annotations = null === ($v = $data['annotations'] ?? null) ? null : (\is_array($v) ? Annotations::fromArray($v) : throw new \InvalidArgumentException('Resource.annotations must be an object.'));
@@ -57,6 +60,6 @@ final class Resource extends ContentBlock
     {
         return ['type' => 'resource', 'resource' => $this->resource->jsonSerialize()]
             + (null !== $this->annotations ? ['annotations' => $this->annotations->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

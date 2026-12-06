@@ -37,7 +37,13 @@ final class BlobResourceContents extends EmbeddedResourceResource
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('blob', $data)) {
+            throw new \InvalidArgumentException('EmbeddedResourceResource.blob is required.');
+        }
         $blob = \is_string($v = $data['blob'] ?? null) ? $v : throw new \InvalidArgumentException('EmbeddedResourceResource.blob must be a string.');
+        if (!\array_key_exists('uri', $data)) {
+            throw new \InvalidArgumentException('EmbeddedResourceResource.uri is required.');
+        }
         $uri = \is_string($v = $data['uri'] ?? null) ? $v : throw new \InvalidArgumentException('EmbeddedResourceResource.uri must be a string.');
         $mimeType = \is_string($v = $data['mimeType'] ?? null) ? $v : null;
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
@@ -52,6 +58,6 @@ final class BlobResourceContents extends EmbeddedResourceResource
     {
         return ['blob' => $this->blob, 'uri' => $this->uri]
             + (null !== $this->mimeType ? ['mimeType' => $this->mimeType] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

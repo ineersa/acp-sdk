@@ -22,7 +22,7 @@ final class Accept extends CreateElicitationResponse
 {
     /**
      * @param array<string, mixed>|null                              $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
-     * @param array<string, string|int|float|bool|array<mixed>>|null $content the user-provided content, if any, as an object matching the requested schema
+     * @param array<string, string|int|float|bool|list<string>>|null $content the user-provided content, if any, as an object matching the requested schema
      */
     public function __construct(
         public readonly ?array $meta = null,
@@ -43,7 +43,7 @@ final class Accept extends CreateElicitationResponse
             }
             $content = [];
             foreach ($v as $key => $item) {
-                $content[(string) $key] = (\is_string($item) || \is_int($item) || \is_float($item) || \is_bool($item) || \is_array($item)) ? $item : throw new \InvalidArgumentException('Accept.content values must be one of: a string, a boolean, an array, a number.');
+                $content[(string) $key] = (\is_string($item) || (\is_int($item) || (\is_float($item) && floor($item) === $item && \PHP_INT_MIN <= $item && $item <= \PHP_INT_MAX)) || \is_float($item) || \is_bool($item) || (\is_array($item) && array_is_list($item) && !\in_array(false, array_map('\is_string', $item), true))) ? $item : throw new \InvalidArgumentException('Accept.content values must be one of: a string, a boolean, an array, a number.');
             }
         }
 
@@ -56,7 +56,7 @@ final class Accept extends CreateElicitationResponse
     public function jsonSerialize(): array
     {
         return ['action' => 'accept']
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : [])
-            + (null !== $this->content ? ['content' => ([] === $this->content ? new \stdClass() : $this->content)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : [])
+            + (null !== $this->content ? ['content' => (object) $this->content] : []);
     }
 }

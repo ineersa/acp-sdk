@@ -40,8 +40,14 @@ final class UsageUpdate extends SessionUpdate
      */
     public static function fromArray(array $data): self
     {
-        $used = \is_int($v = $data['used'] ?? null) ? $v : throw new \InvalidArgumentException('UsageUpdate.used must be an integer.');
-        $size = \is_int($v = $data['size'] ?? null) ? $v : throw new \InvalidArgumentException('UsageUpdate.size must be an integer.');
+        if (!\array_key_exists('used', $data)) {
+            throw new \InvalidArgumentException('UsageUpdate.used is required.');
+        }
+        $used = (\is_int($v = $data['used'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('UsageUpdate.used must be an integer.');
+        if (!\array_key_exists('size', $data)) {
+            throw new \InvalidArgumentException('UsageUpdate.size is required.');
+        }
+        $size = (\is_int($v = $data['size'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('UsageUpdate.size must be an integer.');
         try {
             $cost = null === ($v = $data['cost'] ?? null) ? null : (\is_array($v) ? Cost::fromArray($v) : throw new \InvalidArgumentException('UsageUpdate.cost must be an object.'));
         } catch (\InvalidArgumentException) {
@@ -59,6 +65,6 @@ final class UsageUpdate extends SessionUpdate
     {
         return ['sessionUpdate' => 'usage_update', 'used' => $this->used, 'size' => $this->size]
             + (null !== $this->cost ? ['cost' => $this->cost->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

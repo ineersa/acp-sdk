@@ -35,7 +35,13 @@ final class EnumOption implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('const', $data)) {
+            throw new \InvalidArgumentException('EnumOption.const is required.');
+        }
         $const = \is_string($v = $data['const'] ?? null) ? $v : throw new \InvalidArgumentException('EnumOption.const must be a string.');
+        if (!\array_key_exists('title', $data)) {
+            throw new \InvalidArgumentException('EnumOption.title is required.');
+        }
         $title = \is_string($v = $data['title'] ?? null) ? $v : throw new \InvalidArgumentException('EnumOption.title must be a string.');
         $description = \is_string($v = $data['description'] ?? null) ? $v : null;
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
@@ -50,6 +56,6 @@ final class EnumOption implements \JsonSerializable
     {
         return ['const' => $this->const, 'title' => $this->title]
             + (null !== $this->description ? ['description' => $this->description] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

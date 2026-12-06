@@ -17,7 +17,7 @@ namespace Ineersa\AcpSdk\Schema;
 final class ListSessionsResponse implements \JsonSerializable
 {
     /**
-     * @param list<SessionInfo>         $sessions   Array of session information objects. Invalid items are dropped; a missing or invalid array becomes an empty list.
+     * @param list<SessionInfo>         $sessions   Array of session information objects. Invalid items are dropped; an invalid array becomes an empty list.
      * @param                           $nextCursor Opaque cursor token. If present, pass this in the next request's cursor parameter to fetch the next page. If absent, there are no more results. Invalid values are treated as absent.
      * @param array<string, mixed>|null $meta       The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
@@ -33,8 +33,11 @@ final class ListSessionsResponse implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessions', $data)) {
+            throw new \InvalidArgumentException('ListSessionsResponse.sessions is required.');
+        }
         $sessions = [];
-        if (\is_array($v = $data['sessions'] ?? null)) {
+        if (\is_array($v = $data['sessions'] ?? null) && array_is_list($v)) {
             foreach ($v as $item) {
                 try {
                     $sessions[] = \is_array($item) ? SessionInfo::fromArray($item) : throw new \InvalidArgumentException('ListSessionsResponse.sessions items must be objects.');
@@ -56,6 +59,6 @@ final class ListSessionsResponse implements \JsonSerializable
     {
         return ['sessions' => array_map(static fn (SessionInfo $item): array => $item->jsonSerialize(), $this->sessions)]
             + (null !== $this->nextCursor ? ['nextCursor' => $this->nextCursor] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

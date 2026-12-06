@@ -38,6 +38,9 @@ final class AgentMessageChunk extends SessionUpdate
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('content', $data)) {
+            throw new \InvalidArgumentException('AgentMessageChunk.content is required.');
+        }
         $content = \is_array($v = $data['content'] ?? null) ? ContentBlock::fromArray($v) : throw new \InvalidArgumentException('AgentMessageChunk.content must be an object.');
         $messageId = \is_string($v = $data['messageId'] ?? null) ? $v : null;
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
@@ -52,6 +55,6 @@ final class AgentMessageChunk extends SessionUpdate
     {
         return ['sessionUpdate' => 'agent_message_chunk', 'content' => $this->content->jsonSerialize()]
             + (null !== $this->messageId ? ['messageId' => $this->messageId] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

@@ -27,7 +27,7 @@ final class SessionMessage extends SessionUpdate
      * @param                           $recipientSessionId The receiving session. Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. Invalid values are treated as absent.
      * @param                           $senderMessageId    On an incoming view, the `messageId` of the same message's outgoing view in the sender's transcript. Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. It can arrive after the message starts streaming. Invalid values are treated as absent.
      * @param                           $recipientMessageId On an outgoing view, the `messageId` of the same message's incoming view in the recipient's transcript. Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. It can arrive after the message starts streaming. Invalid values are treated as absent.
-     * @param list<ContentBlock>|null   $content            Omitted leaves content unchanged. `null` or `[]` clears it. A non-empty array replaces all content. Invalid values are treated as absent. Invalid items are dropped; a missing or invalid array is treated as absent.
+     * @param list<ContentBlock>|null   $content            Omitted leaves content unchanged. `null` or `[]` clears it. A non-empty array replaces all content. Invalid items are dropped; an invalid array is treated as absent.
      * @param array<string, mixed>|null $meta               Omitted leaves metadata unchanged. `null` removes it. Implementations MUST NOT make assumptions about values in `_meta`. Invalid values are treated as absent.
      */
     public function __construct(
@@ -46,13 +46,16 @@ final class SessionMessage extends SessionUpdate
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('messageId', $data)) {
+            throw new \InvalidArgumentException('SessionMessage.messageId is required.');
+        }
         $messageId = \is_string($v = $data['messageId'] ?? null) ? $v : throw new \InvalidArgumentException('SessionMessage.messageId must be a string.');
         $senderSessionId = \is_string($v = $data['senderSessionId'] ?? null) ? $v : null;
         $recipientSessionId = \is_string($v = $data['recipientSessionId'] ?? null) ? $v : null;
         $senderMessageId = \is_string($v = $data['senderMessageId'] ?? null) ? $v : null;
         $recipientMessageId = \is_string($v = $data['recipientMessageId'] ?? null) ? $v : null;
         $content = null;
-        if (\is_array($v = $data['content'] ?? null)) {
+        if (\is_array($v = $data['content'] ?? null) && array_is_list($v)) {
             $content = [];
             foreach ($v as $item) {
                 try {
@@ -77,7 +80,7 @@ final class SessionMessage extends SessionUpdate
             + (null !== $this->recipientSessionId ? ['recipientSessionId' => $this->recipientSessionId] : [])
             + (null !== $this->senderMessageId ? ['senderMessageId' => $this->senderMessageId] : [])
             + (null !== $this->recipientMessageId ? ['recipientMessageId' => $this->recipientMessageId] : [])
-            + (null !== $this->content ? ['content' => array_map(static fn (ContentBlock $item): array => $item->jsonSerialize(), $this->content)] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->content ? ['content' => array_map(static fn (ContentBlock $item): array|\stdClass => $item->jsonSerialize(), $this->content)] : [])
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

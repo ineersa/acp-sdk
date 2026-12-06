@@ -191,9 +191,10 @@ final class ContractTest extends TestCase
     private static function gen(): array
     {
         if (!isset(self::$gen)) {
+            $document = readJson(SCHEMA_PATH);
             /** @var array<string, array<string, mixed>> $definitions */
-            $definitions = readJson(SCHEMA_PATH)['$defs'];
-            self::$gen = ['model' => buildModel($definitions), 'direct' => collectDirectReferences($definitions)];
+            $definitions = $document['$defs'];
+            self::$gen = ['model' => buildModel($definitions), 'direct' => collectDirectReferences($definitions, $document)];
         }
 
         return self::$gen;

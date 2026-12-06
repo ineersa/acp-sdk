@@ -31,6 +31,9 @@ final class AuthenticateRequest implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('methodId', $data)) {
+            throw new \InvalidArgumentException('AuthenticateRequest.methodId is required.');
+        }
         $methodId = \is_string($v = $data['methodId'] ?? null) ? $v : throw new \InvalidArgumentException('AuthenticateRequest.methodId must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -43,6 +46,6 @@ final class AuthenticateRequest implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['methodId' => $this->methodId]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

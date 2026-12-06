@@ -36,6 +36,9 @@ final class PlanUpdate extends SessionUpdate
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('plan', $data)) {
+            throw new \InvalidArgumentException('PlanUpdate.plan is required.');
+        }
         $plan = \is_array($v = $data['plan'] ?? null) ? PlanUpdateContent::fromArray($v) : throw new \InvalidArgumentException('PlanUpdate.plan must be an object.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -48,6 +51,6 @@ final class PlanUpdate extends SessionUpdate
     public function jsonSerialize(): array
     {
         return ['sessionUpdate' => 'plan_update', 'plan' => $this->plan->jsonSerialize()]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

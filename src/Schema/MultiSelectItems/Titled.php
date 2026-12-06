@@ -34,8 +34,11 @@ final class Titled extends MultiSelectItems
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('anyOf', $data)) {
+            throw new \InvalidArgumentException('MultiSelectItems.anyOf is required.');
+        }
         $v = $data['anyOf'] ?? null;
-        if (!\is_array($v)) {
+        if (!\is_array($v) || !array_is_list($v)) {
             throw new \InvalidArgumentException('MultiSelectItems.anyOf must be an array.');
         }
         $anyOf = [];
@@ -53,6 +56,6 @@ final class Titled extends MultiSelectItems
     public function jsonSerialize(): array
     {
         return ['anyOf' => array_map(static fn (EnumOption $item): array => $item->jsonSerialize(), $this->anyOf)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

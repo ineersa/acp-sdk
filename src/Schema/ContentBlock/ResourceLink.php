@@ -48,7 +48,13 @@ final class ResourceLink extends ContentBlock
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('name', $data)) {
+            throw new \InvalidArgumentException('ResourceLink.name is required.');
+        }
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('ResourceLink.name must be a string.');
+        if (!\array_key_exists('uri', $data)) {
+            throw new \InvalidArgumentException('ResourceLink.uri is required.');
+        }
         $uri = \is_string($v = $data['uri'] ?? null) ? $v : throw new \InvalidArgumentException('ResourceLink.uri must be a string.');
         try {
             $annotations = null === ($v = $data['annotations'] ?? null) ? null : (\is_array($v) ? Annotations::fromArray($v) : throw new \InvalidArgumentException('ResourceLink.annotations must be an object.'));
@@ -57,7 +63,7 @@ final class ResourceLink extends ContentBlock
         }
         $description = \is_string($v = $data['description'] ?? null) ? $v : null;
         $mimeType = \is_string($v = $data['mimeType'] ?? null) ? $v : null;
-        $size = \is_int($v = $data['size'] ?? null) ? $v : null;
+        $size = (\is_int($v = $data['size'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : null;
         $title = \is_string($v = $data['title'] ?? null) ? $v : null;
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -75,6 +81,6 @@ final class ResourceLink extends ContentBlock
             + (null !== $this->mimeType ? ['mimeType' => $this->mimeType] : [])
             + (null !== $this->size ? ['size' => $this->size] : [])
             + (null !== $this->title ? ['title' => $this->title] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

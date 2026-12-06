@@ -22,7 +22,7 @@ use Ineersa\AcpSdk\Schema\SessionUpdate;
 final class ConfigOptionUpdate extends SessionUpdate
 {
     /**
-     * @param list<SessionConfigOption> $configOptions The full set of configuration options and their current values. Invalid items are dropped; a missing or invalid array becomes an empty list.
+     * @param list<SessionConfigOption> $configOptions The full set of configuration options and their current values. Invalid items are dropped; an invalid array becomes an empty list.
      * @param array<string, mixed>|null $meta          The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
     public function __construct(
@@ -36,8 +36,11 @@ final class ConfigOptionUpdate extends SessionUpdate
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('configOptions', $data)) {
+            throw new \InvalidArgumentException('ConfigOptionUpdate.configOptions is required.');
+        }
         $configOptions = [];
-        if (\is_array($v = $data['configOptions'] ?? null)) {
+        if (\is_array($v = $data['configOptions'] ?? null) && array_is_list($v)) {
             foreach ($v as $item) {
                 try {
                     $configOptions[] = \is_array($item) ? SessionConfigOption::fromArray($item) : throw new \InvalidArgumentException('ConfigOptionUpdate.configOptions items must be objects.');
@@ -56,7 +59,7 @@ final class ConfigOptionUpdate extends SessionUpdate
      */
     public function jsonSerialize(): array
     {
-        return ['sessionUpdate' => 'config_option_update', 'configOptions' => array_map(static fn (SessionConfigOption $item): array => $item->jsonSerialize(), $this->configOptions)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+        return ['sessionUpdate' => 'config_option_update', 'configOptions' => array_map(static fn (SessionConfigOption $item): array|\stdClass => $item->jsonSerialize(), $this->configOptions)]
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

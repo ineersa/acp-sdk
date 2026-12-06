@@ -52,6 +52,6 @@ final class SessionInfoUpdate extends SessionUpdate
         return ['sessionUpdate' => 'session_info_update']
             + (null !== $this->title ? ['title' => $this->title] : [])
             + (null !== $this->updatedAt ? ['updatedAt' => $this->updatedAt] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

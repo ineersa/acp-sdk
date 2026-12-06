@@ -25,7 +25,7 @@ final class CompactionUpdate extends SessionUpdate
     /**
      * @param                           $compactionId the Agent-owned ID of this compaction, unique within the session
      * @param                           $status       current lifecycle status
-     * @param list<ContentBlock>|null   $summary      Complete replacement user-displayable summary content for the compaction. Invalid values are treated as absent. Invalid items are dropped; a missing or invalid array is treated as absent.
+     * @param list<ContentBlock>|null   $summary      Complete replacement user-displayable summary content for the compaction. Invalid items are dropped; an invalid array is treated as absent.
      * @param                           $error        Human-readable error details for the compaction. Invalid values are treated as absent.
      * @param array<string, mixed>|null $meta         Extensible metadata patch for this compaction. Invalid values are treated as absent.
      */
@@ -43,10 +43,16 @@ final class CompactionUpdate extends SessionUpdate
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('compactionId', $data)) {
+            throw new \InvalidArgumentException('CompactionUpdate.compactionId is required.');
+        }
         $compactionId = \is_string($v = $data['compactionId'] ?? null) ? $v : throw new \InvalidArgumentException('CompactionUpdate.compactionId must be a string.');
+        if (!\array_key_exists('status', $data)) {
+            throw new \InvalidArgumentException('CompactionUpdate.status is required.');
+        }
         $status = \is_string($v = $data['status'] ?? null) ? (CompactionStatus::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('CompactionUpdate.status must be a string.');
         $summary = null;
-        if (\is_array($v = $data['summary'] ?? null)) {
+        if (\is_array($v = $data['summary'] ?? null) && array_is_list($v)) {
             $summary = [];
             foreach ($v as $item) {
                 try {
@@ -68,8 +74,8 @@ final class CompactionUpdate extends SessionUpdate
     public function jsonSerialize(): array
     {
         return ['sessionUpdate' => 'compaction_update', 'compactionId' => $this->compactionId, 'status' => ($this->status instanceof CompactionStatus ? $this->status->value : $this->status)]
-            + (null !== $this->summary ? ['summary' => array_map(static fn (ContentBlock $item): array => $item->jsonSerialize(), $this->summary)] : [])
+            + (null !== $this->summary ? ['summary' => array_map(static fn (ContentBlock $item): array|\stdClass => $item->jsonSerialize(), $this->summary)] : [])
             + (null !== $this->error ? ['error' => $this->error] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

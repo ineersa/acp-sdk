@@ -38,7 +38,13 @@ final class CompactionSummaryChunk extends SessionUpdate
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('compactionId', $data)) {
+            throw new \InvalidArgumentException('CompactionSummaryChunk.compactionId is required.');
+        }
         $compactionId = \is_string($v = $data['compactionId'] ?? null) ? $v : throw new \InvalidArgumentException('CompactionSummaryChunk.compactionId must be a string.');
+        if (!\array_key_exists('content', $data)) {
+            throw new \InvalidArgumentException('CompactionSummaryChunk.content is required.');
+        }
         $content = \is_array($v = $data['content'] ?? null) ? ContentBlock::fromArray($v) : throw new \InvalidArgumentException('CompactionSummaryChunk.content must be an object.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -51,6 +57,6 @@ final class CompactionSummaryChunk extends SessionUpdate
     public function jsonSerialize(): array
     {
         return ['sessionUpdate' => 'compaction_summary_chunk', 'compactionId' => $this->compactionId, 'content' => $this->content->jsonSerialize()]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

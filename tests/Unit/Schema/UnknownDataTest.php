@@ -11,6 +11,8 @@ namespace Ineersa\AcpSdk\Tests\Unit\Schema;
 
 use Ineersa\AcpSdk\Schema\AuthMethod;
 use Ineersa\AcpSdk\Schema\AuthMethod\Agent;
+use Ineersa\AcpSdk\Schema\CreateElicitationRequest;
+use Ineersa\AcpSdk\Schema\CreateElicitationRequest\Other as OtherElicitationMode;
 use Ineersa\AcpSdk\Schema\Error;
 use Ineersa\AcpSdk\Schema\McpServer;
 use Ineersa\AcpSdk\Schema\McpServer\Stdio;
@@ -73,6 +75,28 @@ final class UnknownDataTest extends TestCase
         $this->assertInstanceOf(Other::class, $update);
         $this->assertSame('brand_new_state', $update->state);
         $this->assertSame(['state' => 'brand_new_state'], $update->jsonSerialize());
+    }
+
+    public function testOpenVariantKeepsPropertiesOutsideTheSchema(): void
+    {
+        $data = ['state' => 'brand_new_state', 'futureField' => ['nested' => true]];
+
+        $update = StateUpdate::fromArray($data);
+
+        $this->assertInstanceOf(Other::class, $update);
+        $this->assertSame(['futureField' => ['nested' => true]], $update->additional);
+        $this->assertSame($data, $update->jsonSerialize());
+    }
+
+    public function testOpenElicitationModeKeepsPropertiesOutsideTheSchema(): void
+    {
+        $data = ['mode' => 'future_mode', 'message' => 'm', 'futureOption' => ['nested' => true]];
+
+        $request = CreateElicitationRequest::fromArray($data);
+
+        $this->assertInstanceOf(OtherElicitationMode::class, $request);
+        $this->assertSame(['futureOption' => ['nested' => true]], $request->additional);
+        $this->assertSame(['message' => 'm', 'mode' => 'future_mode', 'futureOption' => ['nested' => true]], $request->jsonSerialize());
     }
 
     public function testUntaggedVariantsAreMatchedByTheirShape(): void

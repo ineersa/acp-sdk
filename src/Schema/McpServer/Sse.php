@@ -24,7 +24,7 @@ final class Sse extends McpServer
     /**
      * @param                           $name    human-readable name identifying this MCP server
      * @param                           $url     URL to the MCP server
-     * @param list<HttpHeader>          $headers HTTP headers to set when making requests to the MCP server. `null` is treated as an empty list.
+     * @param list<HttpHeader>          $headers HTTP headers to set when making requests to the MCP server. `null` or a missing value is treated as an empty list.
      * @param array<string, mixed>|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
     public function __construct(
@@ -40,11 +40,17 @@ final class Sse extends McpServer
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('name', $data)) {
+            throw new \InvalidArgumentException('Sse.name is required.');
+        }
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('Sse.name must be a string.');
+        if (!\array_key_exists('url', $data)) {
+            throw new \InvalidArgumentException('Sse.url is required.');
+        }
         $url = \is_string($v = $data['url'] ?? null) ? $v : throw new \InvalidArgumentException('Sse.url must be a string.');
         $headers = [];
         if (null !== ($v = $data['headers'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('Sse.headers must be an array.');
             }
             foreach ($v as $item) {
@@ -62,6 +68,6 @@ final class Sse extends McpServer
     public function jsonSerialize(): array
     {
         return ['type' => 'sse', 'name' => $this->name, 'url' => $this->url, 'headers' => array_map(static fn (HttpHeader $item): array => $item->jsonSerialize(), $this->headers)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

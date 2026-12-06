@@ -17,7 +17,7 @@ namespace Ineersa\AcpSdk\Schema;
 final class Annotations implements \JsonSerializable
 {
     /**
-     * @param list<Role|string>|null    $audience     Intended recipients for this content, such as the user or assistant. Invalid values are treated as absent. Invalid items are dropped; a missing or invalid array is treated as absent.
+     * @param list<Role|string>|null    $audience     Intended recipients for this content, such as the user or assistant. Invalid items are dropped; an invalid array is treated as absent.
      * @param                           $lastModified Timestamp indicating when the underlying resource was last modified. Invalid values are treated as absent.
      * @param                           $priority     Relative importance of this content when clients choose what to surface. Invalid values are treated as absent.
      * @param array<string, mixed>|null $meta         The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
@@ -36,7 +36,7 @@ final class Annotations implements \JsonSerializable
     public static function fromArray(array $data): self
     {
         $audience = null;
-        if (\is_array($v = $data['audience'] ?? null)) {
+        if (\is_array($v = $data['audience'] ?? null) && array_is_list($v)) {
             $audience = [];
             foreach ($v as $item) {
                 try {
@@ -54,13 +54,15 @@ final class Annotations implements \JsonSerializable
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\stdClass
      */
-    public function jsonSerialize(): array
+    public function jsonSerialize(): array|\stdClass
     {
-        return (null !== $this->audience ? ['audience' => array_map(static fn (Role|string $item): string => $item instanceof Role ? $item->value : $item, $this->audience)] : [])
+        $data = (null !== $this->audience ? ['audience' => array_map(static fn (Role|string $item): string => $item instanceof Role ? $item->value : $item, $this->audience)] : [])
             + (null !== $this->lastModified ? ['lastModified' => $this->lastModified] : [])
             + (null !== $this->priority ? ['priority' => $this->priority] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+
+        return [] === $data ? new \stdClass() : $data;
     }
 }

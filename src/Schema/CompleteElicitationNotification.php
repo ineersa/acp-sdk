@@ -31,6 +31,9 @@ final class CompleteElicitationNotification implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('elicitationId', $data)) {
+            throw new \InvalidArgumentException('CompleteElicitationNotification.elicitationId is required.');
+        }
         $elicitationId = \is_string($v = $data['elicitationId'] ?? null) ? $v : throw new \InvalidArgumentException('CompleteElicitationNotification.elicitationId must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -43,6 +46,6 @@ final class CompleteElicitationNotification implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['elicitationId' => $this->elicitationId]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

@@ -33,7 +33,13 @@ final class SetSessionModeRequest implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('SetSessionModeRequest.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('SetSessionModeRequest.sessionId must be a string.');
+        if (!\array_key_exists('modeId', $data)) {
+            throw new \InvalidArgumentException('SetSessionModeRequest.modeId is required.');
+        }
         $modeId = \is_string($v = $data['modeId'] ?? null) ? $v : throw new \InvalidArgumentException('SetSessionModeRequest.modeId must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -46,6 +52,6 @@ final class SetSessionModeRequest implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['sessionId' => $this->sessionId, 'modeId' => $this->modeId]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

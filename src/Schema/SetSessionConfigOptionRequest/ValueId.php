@@ -37,8 +37,17 @@ final class ValueId extends SetSessionConfigOptionRequest
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('SetSessionConfigOptionRequest.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('SetSessionConfigOptionRequest.sessionId must be a string.');
+        if (!\array_key_exists('configId', $data)) {
+            throw new \InvalidArgumentException('SetSessionConfigOptionRequest.configId is required.');
+        }
         $configId = \is_string($v = $data['configId'] ?? null) ? $v : throw new \InvalidArgumentException('SetSessionConfigOptionRequest.configId must be a string.');
+        if (!\array_key_exists('value', $data)) {
+            throw new \InvalidArgumentException('SetSessionConfigOptionRequest.value is required.');
+        }
         $value = \is_string($v = $data['value'] ?? null) ? $v : throw new \InvalidArgumentException('SetSessionConfigOptionRequest.value must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -51,6 +60,6 @@ final class ValueId extends SetSessionConfigOptionRequest
     public function jsonSerialize(): array
     {
         return ['sessionId' => $this->sessionId, 'configId' => $this->configId, 'value' => $this->value]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

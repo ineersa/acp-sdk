@@ -44,13 +44,15 @@ final class PromptCapabilities implements \JsonSerializable
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\stdClass
      */
-    public function jsonSerialize(): array
+    public function jsonSerialize(): array|\stdClass
     {
-        return (null !== $this->image ? ['image' => $this->image] : [])
+        $data = (null !== $this->image ? ['image' => $this->image] : [])
             + (null !== $this->audio ? ['audio' => $this->audio] : [])
             + (null !== $this->embeddedContext ? ['embeddedContext' => $this->embeddedContext] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+
+        return [] === $data ? new \stdClass() : $data;
     }
 }

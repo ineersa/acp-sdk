@@ -31,6 +31,9 @@ final class UnstructuredCommandInput implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('hint', $data)) {
+            throw new \InvalidArgumentException('UnstructuredCommandInput.hint is required.');
+        }
         $hint = \is_string($v = $data['hint'] ?? null) ? $v : throw new \InvalidArgumentException('UnstructuredCommandInput.hint must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -43,6 +46,6 @@ final class UnstructuredCommandInput implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['hint' => $this->hint]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

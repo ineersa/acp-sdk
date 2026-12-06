@@ -77,16 +77,18 @@ final class SessionCapabilities implements \JsonSerializable
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\stdClass
      */
-    public function jsonSerialize(): array
+    public function jsonSerialize(): array|\stdClass
     {
-        return (null !== $this->list ? ['list' => $this->list->jsonSerialize()] : [])
+        $data = (null !== $this->list ? ['list' => $this->list->jsonSerialize()] : [])
             + (null !== $this->delete ? ['delete' => $this->delete->jsonSerialize()] : [])
             + (null !== $this->additionalDirectories ? ['additionalDirectories' => $this->additionalDirectories->jsonSerialize()] : [])
             + (null !== $this->systemPrompt ? ['systemPrompt' => $this->systemPrompt->jsonSerialize()] : [])
             + (null !== $this->resume ? ['resume' => $this->resume->jsonSerialize()] : [])
             + (null !== $this->close ? ['close' => $this->close->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+
+        return [] === $data ? new \stdClass() : $data;
     }
 }

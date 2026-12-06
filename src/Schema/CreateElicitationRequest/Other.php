@@ -24,6 +24,7 @@ final class Other extends CreateElicitationRequest
      * @param                           $sessionId  the session this elicitation is tied to
      * @param                           $toolCallId Optional tool call within the session. Optional. Omitted and `null` are equivalent and mean the elicitation is scoped to the session without a specific tool call. Invalid values are treated as absent.
      * @param                           $requestId  the request this elicitation is tied to
+     * @param array<string, mixed>      $additional Properties outside this variant's schema, kept verbatim
      */
     public function __construct(
         public readonly string $message,
@@ -32,6 +33,7 @@ final class Other extends CreateElicitationRequest
         public readonly ?string $sessionId = null,
         public readonly ?string $toolCallId = null,
         public readonly string|int|null $requestId = null,
+        public readonly array $additional = [],
     ) {
     }
 
@@ -40,14 +42,21 @@ final class Other extends CreateElicitationRequest
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('message', $data)) {
+            throw new \InvalidArgumentException('CreateElicitationRequest.message is required.');
+        }
         $message = \is_string($v = $data['message'] ?? null) ? $v : throw new \InvalidArgumentException('CreateElicitationRequest.message must be a string.');
+        if (!\array_key_exists('mode', $data)) {
+            throw new \InvalidArgumentException('CreateElicitationRequest.mode is required.');
+        }
         $mode = \is_string($v = $data['mode'] ?? null) ? $v : throw new \InvalidArgumentException('CreateElicitationRequest.mode must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
         $sessionId = null === ($v = $data['sessionId'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('CreateElicitationRequest.sessionId must be a string.'));
         $toolCallId = \is_string($v = $data['toolCallId'] ?? null) ? $v : null;
-        $requestId = null === ($v = $data['requestId'] ?? null) ? null : ((\is_string($v) || \is_int($v)) ? $v : throw new \InvalidArgumentException('CreateElicitationRequest.requestId must be one of: a string, a number.'));
+        $requestId = null === ($v = $data['requestId'] ?? null) ? null : ((\is_string($v) || (\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX))) ? (\is_float($v) ? (int) $v : $v) : throw new \InvalidArgumentException('CreateElicitationRequest.requestId must be one of: a string, a number.'));
+        $additional = array_diff_key($data, array_flip(['message', 'mode', '_meta', 'sessionId', 'toolCallId', 'requestId']));
 
-        return new self($message, $mode, $meta, $sessionId, $toolCallId, $requestId);
+        return new self($message, $mode, $meta, $sessionId, $toolCallId, $requestId, $additional);
     }
 
     /**
@@ -56,9 +65,10 @@ final class Other extends CreateElicitationRequest
     public function jsonSerialize(): array
     {
         return ['message' => $this->message, 'mode' => $this->mode]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : [])
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : [])
             + (null !== $this->sessionId ? ['sessionId' => $this->sessionId] : [])
             + (null !== $this->toolCallId ? ['toolCallId' => $this->toolCallId] : [])
-            + (null !== $this->requestId ? ['requestId' => $this->requestId] : []);
+            + (null !== $this->requestId ? ['requestId' => $this->requestId] : [])
+            + $this->additional;
     }
 }

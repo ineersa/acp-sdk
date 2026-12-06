@@ -33,7 +33,13 @@ final class Error implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
-        $code = \is_int($v = $data['code'] ?? null) ? (ErrorCode::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('Error.code must be an integer.');
+        if (!\array_key_exists('code', $data)) {
+            throw new \InvalidArgumentException('Error.code is required.');
+        }
+        $code = (\is_int($v = $data['code'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (ErrorCode::tryFrom((int) $v) ?? (int) $v) : throw new \InvalidArgumentException('Error.code must be an integer.');
+        if (!\array_key_exists('message', $data)) {
+            throw new \InvalidArgumentException('Error.message is required.');
+        }
         $message = \is_string($v = $data['message'] ?? null) ? $v : throw new \InvalidArgumentException('Error.message must be a string.');
         $dataValue = $data['data'] ?? null;
 

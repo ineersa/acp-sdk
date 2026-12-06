@@ -33,9 +33,15 @@ final class PromptRequest implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('PromptRequest.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('PromptRequest.sessionId must be a string.');
+        if (!\array_key_exists('prompt', $data)) {
+            throw new \InvalidArgumentException('PromptRequest.prompt is required.');
+        }
         $v = $data['prompt'] ?? null;
-        if (!\is_array($v)) {
+        if (!\is_array($v) || !array_is_list($v)) {
             throw new \InvalidArgumentException('PromptRequest.prompt must be an array.');
         }
         $prompt = [];
@@ -52,7 +58,7 @@ final class PromptRequest implements \JsonSerializable
      */
     public function jsonSerialize(): array
     {
-        return ['sessionId' => $this->sessionId, 'prompt' => array_map(static fn (ContentBlock $item): array => $item->jsonSerialize(), $this->prompt)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+        return ['sessionId' => $this->sessionId, 'prompt' => array_map(static fn (ContentBlock $item): array|\stdClass => $item->jsonSerialize(), $this->prompt)]
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

@@ -35,7 +35,13 @@ final class SessionConfigSelectOption implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('value', $data)) {
+            throw new \InvalidArgumentException('SessionConfigSelectOption.value is required.');
+        }
         $value = \is_string($v = $data['value'] ?? null) ? $v : throw new \InvalidArgumentException('SessionConfigSelectOption.value must be a string.');
+        if (!\array_key_exists('name', $data)) {
+            throw new \InvalidArgumentException('SessionConfigSelectOption.name is required.');
+        }
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('SessionConfigSelectOption.name must be a string.');
         $description = \is_string($v = $data['description'] ?? null) ? $v : null;
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
@@ -50,6 +56,6 @@ final class SessionConfigSelectOption implements \JsonSerializable
     {
         return ['value' => $this->value, 'name' => $this->name]
             + (null !== $this->description ? ['description' => $this->description] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

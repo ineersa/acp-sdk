@@ -55,14 +55,14 @@ final class StringType extends ElicitationPropertySchema
     {
         $title = \is_string($v = $data['title'] ?? null) ? $v : null;
         $description = \is_string($v = $data['description'] ?? null) ? $v : null;
-        $minLength = null === ($v = $data['minLength'] ?? null) ? null : (\is_int($v) ? $v : throw new \InvalidArgumentException('StringType.minLength must be an integer.'));
-        $maxLength = null === ($v = $data['maxLength'] ?? null) ? null : (\is_int($v) ? $v : throw new \InvalidArgumentException('StringType.maxLength must be an integer.'));
+        $minLength = null === ($v = $data['minLength'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('StringType.minLength must be an integer.'));
+        $maxLength = null === ($v = $data['maxLength'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('StringType.maxLength must be an integer.'));
         $pattern = null === ($v = $data['pattern'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('StringType.pattern must be a string.'));
         $format = null === ($v = $data['format'] ?? null) ? null : (\is_string($v) ? (StringFormat::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('StringType.format must be a string.'));
         $default = \is_string($v = $data['default'] ?? null) ? $v : null;
         $enum = null;
         if (null !== ($v = $data['enum'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('StringType.enum must be an array.');
             }
             $enum = [];
@@ -72,7 +72,7 @@ final class StringType extends ElicitationPropertySchema
         }
         $oneOf = null;
         if (null !== ($v = $data['oneOf'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('StringType.oneOf must be an array.');
             }
             $oneOf = [];
@@ -100,6 +100,6 @@ final class StringType extends ElicitationPropertySchema
             + (null !== $this->default ? ['default' => $this->default] : [])
             + (null !== $this->enum ? ['enum' => $this->enum] : [])
             + (null !== $this->oneOf ? ['oneOf' => array_map(static fn (EnumOption $item): array => $item->jsonSerialize(), $this->oneOf)] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

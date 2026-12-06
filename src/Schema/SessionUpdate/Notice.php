@@ -40,7 +40,13 @@ final class Notice extends SessionUpdate
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('severity', $data)) {
+            throw new \InvalidArgumentException('Notice.severity is required.');
+        }
         $severity = \is_string($v = $data['severity'] ?? null) ? (NoticeSeverity::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('Notice.severity must be a string.');
+        if (!\array_key_exists('title', $data)) {
+            throw new \InvalidArgumentException('Notice.title is required.');
+        }
         $title = \is_string($v = $data['title'] ?? null) ? $v : throw new \InvalidArgumentException('Notice.title must be a string.');
         $description = \is_string($v = $data['description'] ?? null) ? $v : null;
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
@@ -55,6 +61,6 @@ final class Notice extends SessionUpdate
     {
         return ['sessionUpdate' => 'notice', 'severity' => ($this->severity instanceof NoticeSeverity ? $this->severity->value : $this->severity), 'title' => $this->title]
             + (null !== $this->description ? ['description' => $this->description] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

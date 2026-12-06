@@ -22,7 +22,7 @@ use Ineersa\AcpSdk\Schema\SessionUpdate;
 final class AvailableCommandsUpdate extends SessionUpdate
 {
     /**
-     * @param list<AvailableCommand>    $availableCommands Commands the agent can execute. Invalid items are dropped; a missing or invalid array becomes an empty list.
+     * @param list<AvailableCommand>    $availableCommands Commands the agent can execute. Invalid items are dropped; an invalid array becomes an empty list.
      * @param array<string, mixed>|null $meta              The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
     public function __construct(
@@ -36,8 +36,11 @@ final class AvailableCommandsUpdate extends SessionUpdate
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('availableCommands', $data)) {
+            throw new \InvalidArgumentException('AvailableCommandsUpdate.availableCommands is required.');
+        }
         $availableCommands = [];
-        if (\is_array($v = $data['availableCommands'] ?? null)) {
+        if (\is_array($v = $data['availableCommands'] ?? null) && array_is_list($v)) {
             foreach ($v as $item) {
                 try {
                     $availableCommands[] = \is_array($item) ? AvailableCommand::fromArray($item) : throw new \InvalidArgumentException('AvailableCommandsUpdate.availableCommands items must be objects.');
@@ -57,6 +60,6 @@ final class AvailableCommandsUpdate extends SessionUpdate
     public function jsonSerialize(): array
     {
         return ['sessionUpdate' => 'available_commands_update', 'availableCommands' => array_map(static fn (AvailableCommand $item): array => $item->jsonSerialize(), $this->availableCommands)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

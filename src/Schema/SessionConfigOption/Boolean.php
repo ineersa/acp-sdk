@@ -44,8 +44,17 @@ final class Boolean extends SessionConfigOption
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('id', $data)) {
+            throw new \InvalidArgumentException('Boolean.id is required.');
+        }
         $id = \is_string($v = $data['id'] ?? null) ? $v : throw new \InvalidArgumentException('Boolean.id must be a string.');
+        if (!\array_key_exists('name', $data)) {
+            throw new \InvalidArgumentException('Boolean.name is required.');
+        }
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('Boolean.name must be a string.');
+        if (!\array_key_exists('currentValue', $data)) {
+            throw new \InvalidArgumentException('Boolean.currentValue is required.');
+        }
         $currentValue = \is_bool($v = $data['currentValue'] ?? null) ? $v : throw new \InvalidArgumentException('Boolean.currentValue must be a boolean.');
         $description = \is_string($v = $data['description'] ?? null) ? $v : null;
         $category = \is_string($v = $data['category'] ?? null) ? (SessionConfigOptionCategory::tryFrom($v) ?? $v) : null;
@@ -62,6 +71,6 @@ final class Boolean extends SessionConfigOption
         return ['type' => 'boolean', 'id' => $this->id, 'name' => $this->name, 'currentValue' => $this->currentValue]
             + (null !== $this->description ? ['description' => $this->description] : [])
             + (null !== $this->category ? ['category' => ($this->category instanceof SessionConfigOptionCategory ? $this->category->value : $this->category)] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

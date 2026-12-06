@@ -27,7 +27,7 @@ final class ArrayType extends ElicitationPropertySchema
      * @param                           $description Human-readable description. Optional. Omitted and `null` are equivalent and mean no description is provided. Invalid values are treated as absent.
      * @param                           $minItems    Minimum number of items to select. Optional. Omitted and `null` are equivalent and mean there is no minimum selection count.
      * @param                           $maxItems    Maximum number of items to select. Optional. Omitted and `null` are equivalent and mean there is no maximum selection count.
-     * @param list<string>|null         $default     Default selected values. Optional. Omitted and `null` are equivalent and mean no default selections are provided. Invalid values are treated as absent. Invalid items are dropped; a missing or invalid array is treated as absent.
+     * @param list<string>|null         $default     Default selected values. Optional. Omitted and `null` are equivalent and mean no default selections are provided. Invalid items are dropped; an invalid array is treated as absent.
      * @param array<string, mixed>|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
     public function __construct(
@@ -46,13 +46,16 @@ final class ArrayType extends ElicitationPropertySchema
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('items', $data)) {
+            throw new \InvalidArgumentException('ArrayType.items is required.');
+        }
         $items = \is_array($v = $data['items'] ?? null) ? MultiSelectItems::fromArray($v) : throw new \InvalidArgumentException('ArrayType.items must be an object.');
         $title = \is_string($v = $data['title'] ?? null) ? $v : null;
         $description = \is_string($v = $data['description'] ?? null) ? $v : null;
-        $minItems = null === ($v = $data['minItems'] ?? null) ? null : (\is_int($v) ? $v : throw new \InvalidArgumentException('ArrayType.minItems must be an integer.'));
-        $maxItems = null === ($v = $data['maxItems'] ?? null) ? null : (\is_int($v) ? $v : throw new \InvalidArgumentException('ArrayType.maxItems must be an integer.'));
+        $minItems = null === ($v = $data['minItems'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('ArrayType.minItems must be an integer.'));
+        $maxItems = null === ($v = $data['maxItems'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('ArrayType.maxItems must be an integer.'));
         $default = null;
-        if (\is_array($v = $data['default'] ?? null)) {
+        if (\is_array($v = $data['default'] ?? null) && array_is_list($v)) {
             $default = [];
             foreach ($v as $item) {
                 try {
@@ -78,6 +81,6 @@ final class ArrayType extends ElicitationPropertySchema
             + (null !== $this->minItems ? ['minItems' => $this->minItems] : [])
             + (null !== $this->maxItems ? ['maxItems' => $this->maxItems] : [])
             + (null !== $this->default ? ['default' => $this->default] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

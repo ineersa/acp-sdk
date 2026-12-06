@@ -66,15 +66,17 @@ final class AgentCapabilities implements \JsonSerializable
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\stdClass
      */
-    public function jsonSerialize(): array
+    public function jsonSerialize(): array|\stdClass
     {
-        return (null !== $this->loadSession ? ['loadSession' => $this->loadSession] : [])
+        $data = (null !== $this->loadSession ? ['loadSession' => $this->loadSession] : [])
             + (null !== $this->promptCapabilities ? ['promptCapabilities' => $this->promptCapabilities->jsonSerialize()] : [])
             + (null !== $this->mcpCapabilities ? ['mcpCapabilities' => $this->mcpCapabilities->jsonSerialize()] : [])
             + (null !== $this->sessionCapabilities ? ['sessionCapabilities' => $this->sessionCapabilities->jsonSerialize()] : [])
             + (null !== $this->auth ? ['auth' => $this->auth->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+
+        return [] === $data ? new \stdClass() : $data;
     }
 }

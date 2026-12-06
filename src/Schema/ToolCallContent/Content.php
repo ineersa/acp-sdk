@@ -36,6 +36,9 @@ final class Content extends ToolCallContent
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('content', $data)) {
+            throw new \InvalidArgumentException('Content.content is required.');
+        }
         $content = \is_array($v = $data['content'] ?? null) ? ContentBlock::fromArray($v) : throw new \InvalidArgumentException('Content.content must be an object.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -48,6 +51,6 @@ final class Content extends ToolCallContent
     public function jsonSerialize(): array
     {
         return ['type' => 'content', 'content' => $this->content->jsonSerialize()]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

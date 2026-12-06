@@ -35,10 +35,12 @@ final class BooleanConfigOptionCapabilities implements \JsonSerializable
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\stdClass
      */
-    public function jsonSerialize(): array
+    public function jsonSerialize(): array|\stdClass
     {
-        return null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : [];
+        $data = null !== $this->meta ? ['_meta' => (object) $this->meta] : [];
+
+        return [] === $data ? new \stdClass() : $data;
     }
 }

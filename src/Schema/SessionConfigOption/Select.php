@@ -48,23 +48,46 @@ final class Select extends SessionConfigOption
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('id', $data)) {
+            throw new \InvalidArgumentException('Select.id is required.');
+        }
         $id = \is_string($v = $data['id'] ?? null) ? $v : throw new \InvalidArgumentException('Select.id must be a string.');
+        if (!\array_key_exists('name', $data)) {
+            throw new \InvalidArgumentException('Select.name is required.');
+        }
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('Select.name must be a string.');
+        if (!\array_key_exists('currentValue', $data)) {
+            throw new \InvalidArgumentException('Select.currentValue is required.');
+        }
         $currentValue = \is_string($v = $data['currentValue'] ?? null) ? $v : throw new \InvalidArgumentException('Select.currentValue must be a string.');
+        if (!\array_key_exists('options', $data)) {
+            throw new \InvalidArgumentException('Select.options is required.');
+        }
         $v = $data['options'] ?? null;
-        if (!\is_array($v)) {
+        if (!\is_array($v) || !array_is_list($v)) {
             throw new \InvalidArgumentException('Select.options must be an array.');
         }
-        $options = [];
-        foreach ($v as $item) {
-            if (!\is_array($item)) {
-                throw new \InvalidArgumentException('Select.options items must be objects.');
-            }
+        $options = null;
+        foreach ([SessionConfigSelectOption::class, SessionConfigSelectGroup::class] as $candidate) {
+            $candidateValues = [];
+
             try {
-                $options[] = SessionConfigSelectOption::fromArray($item);
+                foreach ($v as $item) {
+                    if (!\is_array($item)) {
+                        throw new \InvalidArgumentException('Select.options items must be objects.');
+                    }
+                    $candidateValues[] = $candidate::fromArray($item);
+                }
             } catch (\InvalidArgumentException) {
-                $options[] = SessionConfigSelectGroup::fromArray($item);
+                continue;
             }
+            $options = $candidateValues;
+
+            break;
+        }
+
+        if (null === $options) {
+            throw new \InvalidArgumentException('Select.options items must be a list of SessionConfigSelectOption or SessionConfigSelectGroup objects.');
         }
         $description = \is_string($v = $data['description'] ?? null) ? $v : null;
         $category = \is_string($v = $data['category'] ?? null) ? (SessionConfigOptionCategory::tryFrom($v) ?? $v) : null;
@@ -81,6 +104,6 @@ final class Select extends SessionConfigOption
         return ['type' => 'select', 'id' => $this->id, 'name' => $this->name, 'currentValue' => $this->currentValue, 'options' => array_map(static fn (SessionConfigSelectOption|SessionConfigSelectGroup $item): array => $item->jsonSerialize(), $this->options)]
             + (null !== $this->description ? ['description' => $this->description] : [])
             + (null !== $this->category ? ['category' => ($this->category instanceof SessionConfigOptionCategory ? $this->category->value : $this->category)] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

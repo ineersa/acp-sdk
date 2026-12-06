@@ -35,7 +35,10 @@ final class InitializeRequest implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
-        $protocolVersion = \is_int($v = $data['protocolVersion'] ?? null) ? $v : throw new \InvalidArgumentException('InitializeRequest.protocolVersion must be an integer.');
+        if (!\array_key_exists('protocolVersion', $data)) {
+            throw new \InvalidArgumentException('InitializeRequest.protocolVersion is required.');
+        }
+        $protocolVersion = (\is_int($v = $data['protocolVersion'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('InitializeRequest.protocolVersion must be an integer.');
         try {
             $clientCapabilities = null === ($v = $data['clientCapabilities'] ?? null) ? null : (\is_array($v) ? ClientCapabilities::fromArray($v) : throw new \InvalidArgumentException('InitializeRequest.clientCapabilities must be an object.'));
         } catch (\InvalidArgumentException) {
@@ -59,6 +62,6 @@ final class InitializeRequest implements \JsonSerializable
         return ['protocolVersion' => $this->protocolVersion]
             + (null !== $this->clientCapabilities ? ['clientCapabilities' => $this->clientCapabilities->jsonSerialize()] : [])
             + (null !== $this->clientInfo ? ['clientInfo' => $this->clientInfo->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

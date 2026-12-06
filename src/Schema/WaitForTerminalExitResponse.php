@@ -33,7 +33,7 @@ final class WaitForTerminalExitResponse implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
-        $exitCode = \is_int($v = $data['exitCode'] ?? null) ? $v : null;
+        $exitCode = (\is_int($v = $data['exitCode'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : null;
         $signal = \is_string($v = $data['signal'] ?? null) ? $v : null;
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -41,12 +41,14 @@ final class WaitForTerminalExitResponse implements \JsonSerializable
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\stdClass
      */
-    public function jsonSerialize(): array
+    public function jsonSerialize(): array|\stdClass
     {
-        return (null !== $this->exitCode ? ['exitCode' => $this->exitCode] : [])
+        $data = (null !== $this->exitCode ? ['exitCode' => $this->exitCode] : [])
             + (null !== $this->signal ? ['signal' => $this->signal] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+
+        return [] === $data ? new \stdClass() : $data;
     }
 }

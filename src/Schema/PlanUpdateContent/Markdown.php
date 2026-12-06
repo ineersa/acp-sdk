@@ -39,7 +39,13 @@ final class Markdown extends PlanUpdateContent
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('planId', $data)) {
+            throw new \InvalidArgumentException('Markdown.planId is required.');
+        }
         $planId = \is_string($v = $data['planId'] ?? null) ? $v : throw new \InvalidArgumentException('Markdown.planId must be a string.');
+        if (!\array_key_exists('content', $data)) {
+            throw new \InvalidArgumentException('Markdown.content is required.');
+        }
         $content = \is_string($v = $data['content'] ?? null) ? $v : throw new \InvalidArgumentException('Markdown.content must be a string.');
         $path = \is_string($v = $data['path'] ?? null) ? $v : null;
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
@@ -54,6 +60,6 @@ final class Markdown extends PlanUpdateContent
     {
         return ['type' => 'markdown', 'planId' => $this->planId, 'content' => $this->content]
             + (null !== $this->path ? ['path' => $this->path] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

@@ -33,8 +33,11 @@ final class ToolCallLocation implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('path', $data)) {
+            throw new \InvalidArgumentException('ToolCallLocation.path is required.');
+        }
         $path = \is_string($v = $data['path'] ?? null) ? $v : throw new \InvalidArgumentException('ToolCallLocation.path must be a string.');
-        $line = \is_int($v = $data['line'] ?? null) ? $v : null;
+        $line = (\is_int($v = $data['line'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : null;
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
         return new self($path, $line, $meta);
@@ -47,6 +50,6 @@ final class ToolCallLocation implements \JsonSerializable
     {
         return ['path' => $this->path]
             + (null !== $this->line ? ['line' => $this->line] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

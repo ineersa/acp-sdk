@@ -35,6 +35,9 @@ final class Terminal extends ToolCallContent
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('terminalId', $data)) {
+            throw new \InvalidArgumentException('Terminal.terminalId is required.');
+        }
         $terminalId = \is_string($v = $data['terminalId'] ?? null) ? $v : throw new \InvalidArgumentException('Terminal.terminalId must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -47,6 +50,6 @@ final class Terminal extends ToolCallContent
     public function jsonSerialize(): array
     {
         return ['type' => 'terminal', 'terminalId' => $this->terminalId]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

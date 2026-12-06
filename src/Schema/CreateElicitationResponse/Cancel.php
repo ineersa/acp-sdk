@@ -44,6 +44,6 @@ final class Cancel extends CreateElicitationResponse
     public function jsonSerialize(): array
     {
         return ['action' => 'cancel']
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

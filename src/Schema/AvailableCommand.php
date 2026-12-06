@@ -35,7 +35,13 @@ final class AvailableCommand implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('name', $data)) {
+            throw new \InvalidArgumentException('AvailableCommand.name is required.');
+        }
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('AvailableCommand.name must be a string.');
+        if (!\array_key_exists('description', $data)) {
+            throw new \InvalidArgumentException('AvailableCommand.description is required.');
+        }
         $description = \is_string($v = $data['description'] ?? null) ? $v : throw new \InvalidArgumentException('AvailableCommand.description must be a string.');
         try {
             $input = null === ($v = $data['input'] ?? null) ? null : (\is_array($v) ? UnstructuredCommandInput::fromArray($v) : throw new \InvalidArgumentException('AvailableCommand.input must be an object.'));
@@ -54,6 +60,6 @@ final class AvailableCommand implements \JsonSerializable
     {
         return ['name' => $this->name, 'description' => $this->description]
             + (null !== $this->input ? ['input' => $this->input->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

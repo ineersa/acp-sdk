@@ -18,8 +18,12 @@ use Ineersa\AcpSdk\Schema\StateUpdate;
  */
 final class Other extends StateUpdate
 {
+    /**
+     * @param array<string, mixed> $additional Properties outside this variant's schema, kept verbatim
+     */
     public function __construct(
         public readonly string $state,
+        public readonly array $additional = [],
     ) {
     }
 
@@ -28,9 +32,13 @@ final class Other extends StateUpdate
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('state', $data)) {
+            throw new \InvalidArgumentException('StateUpdate.state is required.');
+        }
         $state = \is_string($v = $data['state'] ?? null) ? $v : throw new \InvalidArgumentException('StateUpdate.state must be a string.');
+        $additional = array_diff_key($data, array_flip(['state']));
 
-        return new self($state);
+        return new self($state, $additional);
     }
 
     /**
@@ -38,6 +46,7 @@ final class Other extends StateUpdate
      */
     public function jsonSerialize(): array
     {
-        return ['state' => $this->state];
+        return ['state' => $this->state]
+            + $this->additional;
     }
 }

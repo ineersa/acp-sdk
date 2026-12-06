@@ -44,6 +44,6 @@ final class Unknown extends StateUpdate
     public function jsonSerialize(): array
     {
         return ['state' => 'unknown']
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

@@ -53,7 +53,7 @@ final class ElicitationSchema implements \JsonSerializable
         }
         $required = null;
         if (null !== ($v = $data['required'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('ElicitationSchema.required must be an array.');
             }
             $required = [];
@@ -68,15 +68,17 @@ final class ElicitationSchema implements \JsonSerializable
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\stdClass
      */
-    public function jsonSerialize(): array
+    public function jsonSerialize(): array|\stdClass
     {
-        return (null !== $this->type ? ['type' => ($this->type instanceof ElicitationSchemaType ? $this->type->value : $this->type)] : [])
+        $data = (null !== $this->type ? ['type' => ($this->type instanceof ElicitationSchemaType ? $this->type->value : $this->type)] : [])
             + (null !== $this->title ? ['title' => $this->title] : [])
-            + (null !== $this->properties ? ['properties' => ([] === $this->properties ? new \stdClass() : array_map(static fn (ElicitationPropertySchema $item): array => $item->jsonSerialize(), $this->properties))] : [])
+            + (null !== $this->properties ? ['properties' => (object) array_map(static fn (ElicitationPropertySchema $item): array|\stdClass => $item->jsonSerialize(), $this->properties)] : [])
             + (null !== $this->required ? ['required' => $this->required] : [])
             + (null !== $this->description ? ['description' => $this->description] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+
+        return [] === $data ? new \stdClass() : $data;
     }
 }

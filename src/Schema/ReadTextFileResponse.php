@@ -31,6 +31,9 @@ final class ReadTextFileResponse implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('content', $data)) {
+            throw new \InvalidArgumentException('ReadTextFileResponse.content is required.');
+        }
         $content = \is_string($v = $data['content'] ?? null) ? $v : throw new \InvalidArgumentException('ReadTextFileResponse.content must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -43,6 +46,6 @@ final class ReadTextFileResponse implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['content' => $this->content]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

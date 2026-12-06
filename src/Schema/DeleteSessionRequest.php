@@ -31,6 +31,9 @@ final class DeleteSessionRequest implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('DeleteSessionRequest.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('DeleteSessionRequest.sessionId must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -43,6 +46,6 @@ final class DeleteSessionRequest implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['sessionId' => $this->sessionId]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

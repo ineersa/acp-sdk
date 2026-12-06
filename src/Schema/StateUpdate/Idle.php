@@ -55,7 +55,7 @@ final class Idle extends StateUpdate
     public function jsonSerialize(): array
     {
         return ['state' => 'idle']
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : [])
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : [])
             + (null !== $this->stopReason ? ['stopReason' => $this->stopReason] : [])
             + (null !== $this->error ? ['error' => $this->error->jsonSerialize()] : []);
     }

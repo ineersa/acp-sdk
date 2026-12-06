@@ -19,8 +19,8 @@ final class CreateTerminalRequest implements \JsonSerializable
     /**
      * @param                           $sessionId       the session ID for this request
      * @param                           $command         the command to execute
-     * @param list<string>|null         $args            Array of command arguments. `null` is treated as absent.
-     * @param list<EnvVariable>|null    $env             Environment variables for the command. `null` is treated as absent.
+     * @param list<string>|null         $args            Array of command arguments. `null` is treated as an empty list.
+     * @param list<EnvVariable>|null    $env             Environment variables for the command. `null` is treated as an empty list.
      * @param                           $cwd             Working directory for the command. Must be an absolute path.
      * @param                           $outputByteLimit Maximum number of output bytes to retain. When the limit is exceeded, the Client truncates from the beginning of the output to stay within the limit. The Client MUST ensure truncation happens at a character boundary to maintain valid string output, even if this means the retained output is slightly less than the specified limit.
      * @param array<string, mixed>|null $meta            The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
@@ -41,11 +41,17 @@ final class CreateTerminalRequest implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('CreateTerminalRequest.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('CreateTerminalRequest.sessionId must be a string.');
+        if (!\array_key_exists('command', $data)) {
+            throw new \InvalidArgumentException('CreateTerminalRequest.command is required.');
+        }
         $command = \is_string($v = $data['command'] ?? null) ? $v : throw new \InvalidArgumentException('CreateTerminalRequest.command must be a string.');
         $args = null;
         if (null !== ($v = $data['args'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('CreateTerminalRequest.args must be an array.');
             }
             $args = [];
@@ -55,7 +61,7 @@ final class CreateTerminalRequest implements \JsonSerializable
         }
         $env = null;
         if (null !== ($v = $data['env'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('CreateTerminalRequest.env must be an array.');
             }
             $env = [];
@@ -64,7 +70,7 @@ final class CreateTerminalRequest implements \JsonSerializable
             }
         }
         $cwd = null === ($v = $data['cwd'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('CreateTerminalRequest.cwd must be a string.'));
-        $outputByteLimit = null === ($v = $data['outputByteLimit'] ?? null) ? null : (\is_int($v) ? $v : throw new \InvalidArgumentException('CreateTerminalRequest.outputByteLimit must be an integer.'));
+        $outputByteLimit = null === ($v = $data['outputByteLimit'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('CreateTerminalRequest.outputByteLimit must be an integer.'));
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
         return new self($sessionId, $command, $args, $env, $cwd, $outputByteLimit, $meta);
@@ -80,6 +86,6 @@ final class CreateTerminalRequest implements \JsonSerializable
             + (null !== $this->env ? ['env' => array_map(static fn (EnvVariable $item): array => $item->jsonSerialize(), $this->env)] : [])
             + (null !== $this->cwd ? ['cwd' => $this->cwd] : [])
             + (null !== $this->outputByteLimit ? ['outputByteLimit' => $this->outputByteLimit] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

@@ -35,8 +35,17 @@ final class WriteTextFileRequest implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('WriteTextFileRequest.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('WriteTextFileRequest.sessionId must be a string.');
+        if (!\array_key_exists('path', $data)) {
+            throw new \InvalidArgumentException('WriteTextFileRequest.path is required.');
+        }
         $path = \is_string($v = $data['path'] ?? null) ? $v : throw new \InvalidArgumentException('WriteTextFileRequest.path must be a string.');
+        if (!\array_key_exists('content', $data)) {
+            throw new \InvalidArgumentException('WriteTextFileRequest.content is required.');
+        }
         $content = \is_string($v = $data['content'] ?? null) ? $v : throw new \InvalidArgumentException('WriteTextFileRequest.content must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -49,6 +58,6 @@ final class WriteTextFileRequest implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['sessionId' => $this->sessionId, 'path' => $this->path, 'content' => $this->content]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

@@ -38,6 +38,9 @@ final class Text extends ContentBlock
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('text', $data)) {
+            throw new \InvalidArgumentException('Text.text is required.');
+        }
         $text = \is_string($v = $data['text'] ?? null) ? $v : throw new \InvalidArgumentException('Text.text must be a string.');
         try {
             $annotations = null === ($v = $data['annotations'] ?? null) ? null : (\is_array($v) ? Annotations::fromArray($v) : throw new \InvalidArgumentException('Text.annotations must be an object.'));
@@ -56,6 +59,6 @@ final class Text extends ContentBlock
     {
         return ['type' => 'text', 'text' => $this->text]
             + (null !== $this->annotations ? ['annotations' => $this->annotations->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

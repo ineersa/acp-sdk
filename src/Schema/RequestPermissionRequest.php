@@ -35,10 +35,19 @@ final class RequestPermissionRequest implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('RequestPermissionRequest.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('RequestPermissionRequest.sessionId must be a string.');
+        if (!\array_key_exists('toolCall', $data)) {
+            throw new \InvalidArgumentException('RequestPermissionRequest.toolCall is required.');
+        }
         $toolCall = \is_array($v = $data['toolCall'] ?? null) ? ToolCallUpdate::fromArray($v) : throw new \InvalidArgumentException('RequestPermissionRequest.toolCall must be an object.');
+        if (!\array_key_exists('options', $data)) {
+            throw new \InvalidArgumentException('RequestPermissionRequest.options is required.');
+        }
         $v = $data['options'] ?? null;
-        if (!\is_array($v)) {
+        if (!\is_array($v) || !array_is_list($v)) {
             throw new \InvalidArgumentException('RequestPermissionRequest.options must be an array.');
         }
         $options = [];
@@ -56,6 +65,6 @@ final class RequestPermissionRequest implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['sessionId' => $this->sessionId, 'toolCall' => $this->toolCall->jsonSerialize(), 'options' => array_map(static fn (PermissionOption $item): array => $item->jsonSerialize(), $this->options)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

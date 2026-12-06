@@ -44,6 +44,6 @@ final class Decline extends CreateElicitationResponse
     public function jsonSerialize(): array
     {
         return ['action' => 'decline']
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

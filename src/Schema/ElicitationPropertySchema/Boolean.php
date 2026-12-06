@@ -56,6 +56,6 @@ final class Boolean extends ElicitationPropertySchema
             + (null !== $this->title ? ['title' => $this->title] : [])
             + (null !== $this->description ? ['description' => $this->description] : [])
             + (null !== $this->default ? ['default' => $this->default] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

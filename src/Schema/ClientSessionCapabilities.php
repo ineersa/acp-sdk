@@ -56,13 +56,15 @@ final class ClientSessionCapabilities implements \JsonSerializable
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\stdClass
      */
-    public function jsonSerialize(): array
+    public function jsonSerialize(): array|\stdClass
     {
-        return (null !== $this->compaction ? ['compaction' => $this->compaction->jsonSerialize()] : [])
+        $data = (null !== $this->compaction ? ['compaction' => $this->compaction->jsonSerialize()] : [])
             + (null !== $this->configOptions ? ['configOptions' => $this->configOptions->jsonSerialize()] : [])
             + (null !== $this->notices ? ['notices' => $this->notices->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+
+        return [] === $data ? new \stdClass() : $data;
     }
 }

@@ -38,10 +38,14 @@ abstract class SetSessionConfigOptionRequest implements \JsonSerializable
             return $variant::fromArray($data);
         }
 
-        try {
-            return SetSessionConfigOptionRequest\ValueId::fromArray($data);
-        } catch (\InvalidArgumentException) {
-            return new SetSessionConfigOptionRequest\UnknownSetSessionConfigOptionRequest($data);
+        if (null === $tag) {
+            try {
+                return SetSessionConfigOptionRequest\ValueId::fromArray($data);
+            } catch (\InvalidArgumentException) {
+                return new SetSessionConfigOptionRequest\UnknownSetSessionConfigOptionRequest($data);
+            }
         }
+
+        return new SetSessionConfigOptionRequest\UnknownSetSessionConfigOptionRequest($data);
     }
 }

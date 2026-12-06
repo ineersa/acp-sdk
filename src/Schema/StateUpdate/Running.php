@@ -44,6 +44,6 @@ final class Running extends StateUpdate
     public function jsonSerialize(): array
     {
         return ['state' => 'running']
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

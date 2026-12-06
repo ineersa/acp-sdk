@@ -35,6 +35,9 @@ final class CurrentModeUpdate extends SessionUpdate
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('currentModeId', $data)) {
+            throw new \InvalidArgumentException('CurrentModeUpdate.currentModeId is required.');
+        }
         $currentModeId = \is_string($v = $data['currentModeId'] ?? null) ? $v : throw new \InvalidArgumentException('CurrentModeUpdate.currentModeId must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -47,6 +50,6 @@ final class CurrentModeUpdate extends SessionUpdate
     public function jsonSerialize(): array
     {
         return ['sessionUpdate' => 'current_mode_update', 'currentModeId' => $this->currentModeId]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

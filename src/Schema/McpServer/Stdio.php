@@ -22,8 +22,8 @@ final class Stdio extends McpServer
     /**
      * @param                           $name    human-readable name identifying this MCP server
      * @param                           $command absolute path to the MCP server executable
-     * @param list<string>              $args    Command-line arguments to pass to the MCP server. `null` is treated as an empty list.
-     * @param list<EnvVariable>         $env     Environment variables to set when launching the MCP server. `null` is treated as an empty list.
+     * @param list<string>              $args    Command-line arguments to pass to the MCP server. `null` or a missing value is treated as an empty list.
+     * @param list<EnvVariable>         $env     Environment variables to set when launching the MCP server. `null` or a missing value is treated as an empty list.
      * @param array<string, mixed>|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
     public function __construct(
@@ -40,11 +40,17 @@ final class Stdio extends McpServer
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('name', $data)) {
+            throw new \InvalidArgumentException('McpServer.name is required.');
+        }
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('McpServer.name must be a string.');
+        if (!\array_key_exists('command', $data)) {
+            throw new \InvalidArgumentException('McpServer.command is required.');
+        }
         $command = \is_string($v = $data['command'] ?? null) ? $v : throw new \InvalidArgumentException('McpServer.command must be a string.');
         $args = [];
         if (null !== ($v = $data['args'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('McpServer.args must be an array.');
             }
             foreach ($v as $item) {
@@ -53,7 +59,7 @@ final class Stdio extends McpServer
         }
         $env = [];
         if (null !== ($v = $data['env'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('McpServer.env must be an array.');
             }
             foreach ($v as $item) {
@@ -71,6 +77,6 @@ final class Stdio extends McpServer
     public function jsonSerialize(): array
     {
         return ['name' => $this->name, 'command' => $this->command, 'args' => $this->args, 'env' => array_map(static fn (EnvVariable $item): array => $item->jsonSerialize(), $this->env)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

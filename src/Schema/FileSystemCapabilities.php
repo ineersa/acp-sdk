@@ -41,12 +41,14 @@ final class FileSystemCapabilities implements \JsonSerializable
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\stdClass
      */
-    public function jsonSerialize(): array
+    public function jsonSerialize(): array|\stdClass
     {
-        return (null !== $this->readTextFile ? ['readTextFile' => $this->readTextFile] : [])
+        $data = (null !== $this->readTextFile ? ['readTextFile' => $this->readTextFile] : [])
             + (null !== $this->writeTextFile ? ['writeTextFile' => $this->writeTextFile] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+
+        return [] === $data ? new \stdClass() : $data;
     }
 }

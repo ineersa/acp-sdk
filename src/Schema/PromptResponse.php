@@ -31,6 +31,9 @@ final class PromptResponse implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('stopReason', $data)) {
+            throw new \InvalidArgumentException('PromptResponse.stopReason is required.');
+        }
         $stopReason = \is_string($v = $data['stopReason'] ?? null) ? (StopReason::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('PromptResponse.stopReason must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -43,6 +46,6 @@ final class PromptResponse implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['stopReason' => ($this->stopReason instanceof StopReason ? $this->stopReason->value : $this->stopReason)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

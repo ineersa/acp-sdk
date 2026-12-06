@@ -35,8 +35,17 @@ final class PlanEntry implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('content', $data)) {
+            throw new \InvalidArgumentException('PlanEntry.content is required.');
+        }
         $content = \is_string($v = $data['content'] ?? null) ? $v : throw new \InvalidArgumentException('PlanEntry.content must be a string.');
+        if (!\array_key_exists('priority', $data)) {
+            throw new \InvalidArgumentException('PlanEntry.priority is required.');
+        }
         $priority = \is_string($v = $data['priority'] ?? null) ? (PlanEntryPriority::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('PlanEntry.priority must be a string.');
+        if (!\array_key_exists('status', $data)) {
+            throw new \InvalidArgumentException('PlanEntry.status is required.');
+        }
         $status = \is_string($v = $data['status'] ?? null) ? (PlanEntryStatus::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('PlanEntry.status must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -49,6 +58,6 @@ final class PlanEntry implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['content' => $this->content, 'priority' => ($this->priority instanceof PlanEntryPriority ? $this->priority->value : $this->priority), 'status' => ($this->status instanceof PlanEntryStatus ? $this->status->value : $this->status)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

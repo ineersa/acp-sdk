@@ -19,7 +19,7 @@ final class SessionInfo implements \JsonSerializable
     /**
      * @param                           $sessionId             Unique identifier for the session
      * @param                           $cwd                   The working directory for this session. Must be an absolute path.
-     * @param list<string>|null         $additionalDirectories Additional workspace roots reported for this session. Each path MUST be absolute. When present, this is the complete ordered additional-root list reported by the Agent. Omitted and empty values are equivalent: the response reports no additional roots. Invalid values are treated as absent. Invalid items are dropped; a missing or invalid array is treated as absent.
+     * @param list<string>|null         $additionalDirectories Additional workspace roots reported for this session. Each path MUST be absolute. When present, this is the complete ordered additional-root list reported by the Agent. Omitted and empty values are equivalent: the response reports no additional roots. Invalid items are dropped; an invalid array is treated as absent.
      * @param                           $title                 Human-readable title for the session. Invalid values are treated as absent.
      * @param                           $updatedAt             ISO 8601 timestamp of last activity. Invalid values are treated as absent.
      * @param array<string, mixed>|null $meta                  The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
@@ -39,10 +39,16 @@ final class SessionInfo implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('SessionInfo.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('SessionInfo.sessionId must be a string.');
+        if (!\array_key_exists('cwd', $data)) {
+            throw new \InvalidArgumentException('SessionInfo.cwd is required.');
+        }
         $cwd = \is_string($v = $data['cwd'] ?? null) ? $v : throw new \InvalidArgumentException('SessionInfo.cwd must be a string.');
         $additionalDirectories = null;
-        if (\is_array($v = $data['additionalDirectories'] ?? null)) {
+        if (\is_array($v = $data['additionalDirectories'] ?? null) && array_is_list($v)) {
             $additionalDirectories = [];
             foreach ($v as $item) {
                 try {
@@ -68,6 +74,6 @@ final class SessionInfo implements \JsonSerializable
             + (null !== $this->additionalDirectories ? ['additionalDirectories' => $this->additionalDirectories] : [])
             + (null !== $this->title ? ['title' => $this->title] : [])
             + (null !== $this->updatedAt ? ['updatedAt' => $this->updatedAt] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

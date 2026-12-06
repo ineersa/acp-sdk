@@ -44,6 +44,6 @@ final class RequiresAction extends StateUpdate
     public function jsonSerialize(): array
     {
         return ['state' => 'requires_action']
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

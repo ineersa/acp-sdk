@@ -19,7 +19,7 @@ final class SessionConfigSelectGroup implements \JsonSerializable
     /**
      * @param                                 $group   unique identifier for this group
      * @param                                 $name    human-readable label for this group
-     * @param list<SessionConfigSelectOption> $options The set of option values in this group. Invalid items are dropped; a missing or invalid array becomes an empty list.
+     * @param list<SessionConfigSelectOption> $options The set of option values in this group. Invalid items are dropped; an invalid array becomes an empty list.
      * @param array<string, mixed>|null       $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
     public function __construct(
@@ -35,10 +35,19 @@ final class SessionConfigSelectGroup implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('group', $data)) {
+            throw new \InvalidArgumentException('SessionConfigSelectGroup.group is required.');
+        }
         $group = \is_string($v = $data['group'] ?? null) ? $v : throw new \InvalidArgumentException('SessionConfigSelectGroup.group must be a string.');
+        if (!\array_key_exists('name', $data)) {
+            throw new \InvalidArgumentException('SessionConfigSelectGroup.name is required.');
+        }
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('SessionConfigSelectGroup.name must be a string.');
+        if (!\array_key_exists('options', $data)) {
+            throw new \InvalidArgumentException('SessionConfigSelectGroup.options is required.');
+        }
         $options = [];
-        if (\is_array($v = $data['options'] ?? null)) {
+        if (\is_array($v = $data['options'] ?? null) && array_is_list($v)) {
             foreach ($v as $item) {
                 try {
                     $options[] = \is_array($item) ? SessionConfigSelectOption::fromArray($item) : throw new \InvalidArgumentException('SessionConfigSelectGroup.options items must be objects.');
@@ -58,6 +67,6 @@ final class SessionConfigSelectGroup implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['group' => $this->group, 'name' => $this->name, 'options' => array_map(static fn (SessionConfigSelectOption $item): array => $item->jsonSerialize(), $this->options)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

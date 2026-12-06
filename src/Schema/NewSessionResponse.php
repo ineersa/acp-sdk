@@ -19,7 +19,7 @@ final class NewSessionResponse implements \JsonSerializable
     /**
      * @param                                $sessionId     Unique identifier for the created session. Used in all subsequent requests for this conversation.
      * @param                                $modes         Initial mode state if supported by the Agent See protocol docs: [Session Modes](https://agentclientprotocol.com/protocol/v1/session-modes). Invalid values are treated as absent.
-     * @param list<SessionConfigOption>|null $configOptions Initial session configuration options if supported by the Agent. Invalid values are treated as absent. Invalid items are dropped; a missing or invalid array is treated as absent.
+     * @param list<SessionConfigOption>|null $configOptions Initial session configuration options if supported by the Agent. Invalid items are dropped; an invalid array is treated as absent.
      * @param array<string, mixed>|null      $meta          The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
     public function __construct(
@@ -35,6 +35,9 @@ final class NewSessionResponse implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('NewSessionResponse.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('NewSessionResponse.sessionId must be a string.');
         try {
             $modes = null === ($v = $data['modes'] ?? null) ? null : (\is_array($v) ? SessionModeState::fromArray($v) : throw new \InvalidArgumentException('NewSessionResponse.modes must be an object.'));
@@ -42,7 +45,7 @@ final class NewSessionResponse implements \JsonSerializable
             $modes = null;
         }
         $configOptions = null;
-        if (\is_array($v = $data['configOptions'] ?? null)) {
+        if (\is_array($v = $data['configOptions'] ?? null) && array_is_list($v)) {
             $configOptions = [];
             foreach ($v as $item) {
                 try {
@@ -64,7 +67,7 @@ final class NewSessionResponse implements \JsonSerializable
     {
         return ['sessionId' => $this->sessionId]
             + (null !== $this->modes ? ['modes' => $this->modes->jsonSerialize()] : [])
-            + (null !== $this->configOptions ? ['configOptions' => array_map(static fn (SessionConfigOption $item): array => $item->jsonSerialize(), $this->configOptions)] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->configOptions ? ['configOptions' => array_map(static fn (SessionConfigOption $item): array|\stdClass => $item->jsonSerialize(), $this->configOptions)] : [])
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

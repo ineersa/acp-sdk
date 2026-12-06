@@ -35,7 +35,13 @@ final class TerminalOutputResponse implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('output', $data)) {
+            throw new \InvalidArgumentException('TerminalOutputResponse.output is required.');
+        }
         $output = \is_string($v = $data['output'] ?? null) ? $v : throw new \InvalidArgumentException('TerminalOutputResponse.output must be a string.');
+        if (!\array_key_exists('truncated', $data)) {
+            throw new \InvalidArgumentException('TerminalOutputResponse.truncated is required.');
+        }
         $truncated = \is_bool($v = $data['truncated'] ?? null) ? $v : throw new \InvalidArgumentException('TerminalOutputResponse.truncated must be a boolean.');
         try {
             $exitStatus = null === ($v = $data['exitStatus'] ?? null) ? null : (\is_array($v) ? TerminalExitStatus::fromArray($v) : throw new \InvalidArgumentException('TerminalOutputResponse.exitStatus must be an object.'));
@@ -54,6 +60,6 @@ final class TerminalOutputResponse implements \JsonSerializable
     {
         return ['output' => $this->output, 'truncated' => $this->truncated]
             + (null !== $this->exitStatus ? ['exitStatus' => $this->exitStatus->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

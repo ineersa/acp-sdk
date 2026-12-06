@@ -34,10 +34,14 @@ abstract class AuthMethod implements \JsonSerializable
             return $variant::fromArray($data);
         }
 
-        try {
-            return AuthMethod\Agent::fromArray($data);
-        } catch (\InvalidArgumentException) {
-            return new AuthMethod\UnknownAuthMethod($data);
+        if (null === $tag) {
+            try {
+                return AuthMethod\Agent::fromArray($data);
+            } catch (\InvalidArgumentException) {
+                return new AuthMethod\UnknownAuthMethod($data);
+            }
         }
+
+        return new AuthMethod\UnknownAuthMethod($data);
     }
 }

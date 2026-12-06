@@ -18,7 +18,7 @@ final class SessionModeState implements \JsonSerializable
 {
     /**
      * @param                           $currentModeId  the current mode the Agent is in
-     * @param list<SessionMode>         $availableModes The set of modes that the Agent can operate in. Invalid items are dropped; a missing or invalid array becomes an empty list.
+     * @param list<SessionMode>         $availableModes The set of modes that the Agent can operate in. Invalid items are dropped; an invalid array becomes an empty list.
      * @param array<string, mixed>|null $meta           The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
     public function __construct(
@@ -33,9 +33,15 @@ final class SessionModeState implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('currentModeId', $data)) {
+            throw new \InvalidArgumentException('SessionModeState.currentModeId is required.');
+        }
         $currentModeId = \is_string($v = $data['currentModeId'] ?? null) ? $v : throw new \InvalidArgumentException('SessionModeState.currentModeId must be a string.');
+        if (!\array_key_exists('availableModes', $data)) {
+            throw new \InvalidArgumentException('SessionModeState.availableModes is required.');
+        }
         $availableModes = [];
-        if (\is_array($v = $data['availableModes'] ?? null)) {
+        if (\is_array($v = $data['availableModes'] ?? null) && array_is_list($v)) {
             foreach ($v as $item) {
                 try {
                     $availableModes[] = \is_array($item) ? SessionMode::fromArray($item) : throw new \InvalidArgumentException('SessionModeState.availableModes items must be objects.');
@@ -55,6 +61,6 @@ final class SessionModeState implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['currentModeId' => $this->currentModeId, 'availableModes' => array_map(static fn (SessionMode $item): array => $item->jsonSerialize(), $this->availableModes)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

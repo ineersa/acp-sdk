@@ -39,8 +39,17 @@ final class Boolean extends SetSessionConfigOptionRequest
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('Boolean.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('Boolean.sessionId must be a string.');
+        if (!\array_key_exists('configId', $data)) {
+            throw new \InvalidArgumentException('Boolean.configId is required.');
+        }
         $configId = \is_string($v = $data['configId'] ?? null) ? $v : throw new \InvalidArgumentException('Boolean.configId must be a string.');
+        if (!\array_key_exists('value', $data)) {
+            throw new \InvalidArgumentException('Boolean.value is required.');
+        }
         $value = \is_bool($v = $data['value'] ?? null) ? $v : throw new \InvalidArgumentException('Boolean.value must be a boolean.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -53,6 +62,6 @@ final class Boolean extends SetSessionConfigOptionRequest
     public function jsonSerialize(): array
     {
         return ['type' => 'boolean', 'sessionId' => $this->sessionId, 'configId' => $this->configId, 'value' => $this->value]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

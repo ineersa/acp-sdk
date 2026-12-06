@@ -33,7 +33,13 @@ final class Cost implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('amount', $data)) {
+            throw new \InvalidArgumentException('Cost.amount is required.');
+        }
         $amount = (\is_int($v = $data['amount'] ?? null) || \is_float($v)) ? $v : throw new \InvalidArgumentException('Cost.amount must be a number.');
+        if (!\array_key_exists('currency', $data)) {
+            throw new \InvalidArgumentException('Cost.currency is required.');
+        }
         $currency = \is_string($v = $data['currency'] ?? null) ? $v : throw new \InvalidArgumentException('Cost.currency must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -46,6 +52,6 @@ final class Cost implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['amount' => $this->amount, 'currency' => $this->currency]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

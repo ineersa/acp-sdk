@@ -35,8 +35,17 @@ final class PermissionOption implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('optionId', $data)) {
+            throw new \InvalidArgumentException('PermissionOption.optionId is required.');
+        }
         $optionId = \is_string($v = $data['optionId'] ?? null) ? $v : throw new \InvalidArgumentException('PermissionOption.optionId must be a string.');
+        if (!\array_key_exists('name', $data)) {
+            throw new \InvalidArgumentException('PermissionOption.name is required.');
+        }
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('PermissionOption.name must be a string.');
+        if (!\array_key_exists('kind', $data)) {
+            throw new \InvalidArgumentException('PermissionOption.kind is required.');
+        }
         $kind = \is_string($v = $data['kind'] ?? null) ? (PermissionOptionKind::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('PermissionOption.kind must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -49,6 +58,6 @@ final class PermissionOption implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['optionId' => $this->optionId, 'name' => $this->name, 'kind' => ($this->kind instanceof PermissionOptionKind ? $this->kind->value : $this->kind)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

@@ -17,10 +17,10 @@ namespace Ineersa\AcpSdk\Schema;
 final class LoadSessionRequest implements \JsonSerializable
 {
     /**
-     * @param list<McpServer>           $mcpServers            List of MCP servers to connect to for this session. `null` is treated as an empty list.
+     * @param list<McpServer>           $mcpServers            List of MCP servers to connect to for this session. `null` or a missing value is treated as an empty list.
      * @param                           $cwd                   The working directory for this session. Must be an absolute path.
      * @param                           $sessionId             the ID of the session to load
-     * @param list<string>|null         $additionalDirectories Additional workspace roots to activate for this session. Each path MUST be absolute. When omitted or empty, no additional roots are activated. When non-empty, this is the complete resulting additional-root list for the loaded session. It MAY differ from any previously used or reported list as long as the request `cwd` matches the session's `cwd`. `null` is treated as absent.
+     * @param list<string>|null         $additionalDirectories Additional workspace roots to activate for this session. Each path MUST be absolute. When omitted or empty, no additional roots are activated. When non-empty, this is the complete resulting additional-root list for the loaded session. It MAY differ from any previously used or reported list as long as the request `cwd` matches the session's `cwd`. `null` is treated as an empty list.
      * @param                           $systemPrompt          System-level instructions for the loaded session. Optional. Omitted and `null` are equivalent. The Agent MAY then keep a system prompt it stored with the session or use its default instructions. Clients MUST only send this when the Agent advertises `sessionCapabilities.systemPrompt`, and SHOULD send the same value they used when the session was created.
      * @param array<string, mixed>|null $meta                  The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
@@ -41,18 +41,24 @@ final class LoadSessionRequest implements \JsonSerializable
     {
         $mcpServers = [];
         if (null !== ($v = $data['mcpServers'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('LoadSessionRequest.mcpServers must be an array.');
             }
             foreach ($v as $item) {
                 $mcpServers[] = \is_array($item) ? McpServer::fromArray($item) : throw new \InvalidArgumentException('LoadSessionRequest.mcpServers items must be objects.');
             }
         }
+        if (!\array_key_exists('cwd', $data)) {
+            throw new \InvalidArgumentException('LoadSessionRequest.cwd is required.');
+        }
         $cwd = \is_string($v = $data['cwd'] ?? null) ? $v : throw new \InvalidArgumentException('LoadSessionRequest.cwd must be a string.');
+        if (!\array_key_exists('sessionId', $data)) {
+            throw new \InvalidArgumentException('LoadSessionRequest.sessionId is required.');
+        }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('LoadSessionRequest.sessionId must be a string.');
         $additionalDirectories = null;
         if (null !== ($v = $data['additionalDirectories'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('LoadSessionRequest.additionalDirectories must be an array.');
             }
             $additionalDirectories = [];
@@ -71,9 +77,9 @@ final class LoadSessionRequest implements \JsonSerializable
      */
     public function jsonSerialize(): array
     {
-        return ['mcpServers' => array_map(static fn (McpServer $item): array => $item->jsonSerialize(), $this->mcpServers), 'cwd' => $this->cwd, 'sessionId' => $this->sessionId]
+        return ['mcpServers' => array_map(static fn (McpServer $item): array|\stdClass => $item->jsonSerialize(), $this->mcpServers), 'cwd' => $this->cwd, 'sessionId' => $this->sessionId]
             + (null !== $this->additionalDirectories ? ['additionalDirectories' => $this->additionalDirectories] : [])
             + (null !== $this->systemPrompt ? ['systemPrompt' => $this->systemPrompt->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

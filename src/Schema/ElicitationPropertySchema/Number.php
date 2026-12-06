@@ -64,6 +64,6 @@ final class Number extends ElicitationPropertySchema
             + (null !== $this->minimum ? ['minimum' => $this->minimum] : [])
             + (null !== $this->maximum ? ['maximum' => $this->maximum] : [])
             + (null !== $this->default ? ['default' => $this->default] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

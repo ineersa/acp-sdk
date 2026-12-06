@@ -33,9 +33,15 @@ final class SystemPrompt implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('mode', $data)) {
+            throw new \InvalidArgumentException('SystemPrompt.mode is required.');
+        }
         $mode = \is_string($v = $data['mode'] ?? null) ? (SystemPromptMode::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('SystemPrompt.mode must be a string.');
+        if (!\array_key_exists('content', $data)) {
+            throw new \InvalidArgumentException('SystemPrompt.content is required.');
+        }
         $v = $data['content'] ?? null;
-        if (!\is_array($v)) {
+        if (!\is_array($v) || !array_is_list($v)) {
             throw new \InvalidArgumentException('SystemPrompt.content must be an array.');
         }
         $content = [];
@@ -52,7 +58,7 @@ final class SystemPrompt implements \JsonSerializable
      */
     public function jsonSerialize(): array
     {
-        return ['mode' => ($this->mode instanceof SystemPromptMode ? $this->mode->value : $this->mode), 'content' => array_map(static fn (ContentBlock $item): array => $item->jsonSerialize(), $this->content)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+        return ['mode' => ($this->mode instanceof SystemPromptMode ? $this->mode->value : $this->mode), 'content' => array_map(static fn (ContentBlock $item): array|\stdClass => $item->jsonSerialize(), $this->content)]
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

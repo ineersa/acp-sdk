@@ -24,8 +24,8 @@ final class Terminal extends AuthMethod
      * @param                            $id          unique identifier for this authentication method
      * @param                            $name        human-readable name of the authentication method
      * @param                            $description Optional human-readable description of this authentication method. Invalid values are treated as absent.
-     * @param list<string>|null          $args        Additional arguments to append to the configured agent invocation for terminal auth. `null` is treated as absent.
-     * @param array<string, string>|null $env         Additional environment variables to set on the configured agent invocation for terminal auth. These values override same-named variables in the base launch configuration. `null` is treated as absent.
+     * @param list<string>|null          $args        Additional arguments to append to the configured agent invocation for terminal auth. `null` is treated as an empty list.
+     * @param array<string, string>|null $env         Additional environment variables to set on the configured agent invocation for terminal auth. These values override same-named variables in the base launch configuration. `null` is treated as an empty map.
      * @param array<string, mixed>|null  $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
     public function __construct(
@@ -43,12 +43,18 @@ final class Terminal extends AuthMethod
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('id', $data)) {
+            throw new \InvalidArgumentException('Terminal.id is required.');
+        }
         $id = \is_string($v = $data['id'] ?? null) ? $v : throw new \InvalidArgumentException('Terminal.id must be a string.');
+        if (!\array_key_exists('name', $data)) {
+            throw new \InvalidArgumentException('Terminal.name is required.');
+        }
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('Terminal.name must be a string.');
         $description = \is_string($v = $data['description'] ?? null) ? $v : null;
         $args = null;
         if (null !== ($v = $data['args'] ?? null)) {
-            if (!\is_array($v)) {
+            if (!\is_array($v) || !array_is_list($v)) {
                 throw new \InvalidArgumentException('Terminal.args must be an array.');
             }
             $args = [];
@@ -57,13 +63,15 @@ final class Terminal extends AuthMethod
             }
         }
         $env = null;
-        if (null !== ($v = $data['env'] ?? null)) {
-            if (!\is_array($v)) {
-                throw new \InvalidArgumentException('Terminal.env must be an object.');
-            }
+        if (\array_key_exists('env', $data)) {
             $env = [];
-            foreach ($v as $key => $item) {
-                $env[(string) $key] = \is_string($item) ? $item : throw new \InvalidArgumentException('Terminal.env values must be a string.');
+            if (null !== ($v = $data['env'] ?? null)) {
+                if (!\is_array($v)) {
+                    throw new \InvalidArgumentException('Terminal.env must be an object.');
+                }
+                foreach ($v as $key => $item) {
+                    $env[(string) $key] = \is_string($item) ? $item : throw new \InvalidArgumentException('Terminal.env values must be a string.');
+                }
             }
         }
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
@@ -79,7 +87,7 @@ final class Terminal extends AuthMethod
         return ['type' => 'terminal', 'id' => $this->id, 'name' => $this->name]
             + (null !== $this->description ? ['description' => $this->description] : [])
             + (null !== $this->args ? ['args' => $this->args] : [])
-            + (null !== $this->env ? ['env' => ([] === $this->env ? new \stdClass() : $this->env)] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->env ? ['env' => (object) $this->env] : [])
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

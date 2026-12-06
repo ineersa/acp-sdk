@@ -14,7 +14,9 @@ use Ineersa\AcpSdk\Schema\ContentBlock\Text;
 use Ineersa\AcpSdk\Schema\McpServer;
 use Ineersa\AcpSdk\Schema\McpServer\Http;
 use Ineersa\AcpSdk\Schema\NewSessionRequest;
+use Ineersa\AcpSdk\Schema\PromptRequest;
 use Ineersa\AcpSdk\Schema\ToolCallContent\Content;
+use Ineersa\AcpSdk\Schema\ToolCallLocation;
 use Ineersa\AcpSdk\Schema\ToolCallUpdate;
 use PHPUnit\Framework\TestCase;
 
@@ -72,7 +74,7 @@ final class ToleranceTest extends TestCase
     public function testMissingRequiredPropertyIsRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('ToolCallUpdate.toolCallId must be a string.');
+        $this->expectExceptionMessage('ToolCallUpdate.toolCallId is required.');
 
         ToolCallUpdate::fromArray([]);
     }
@@ -83,6 +85,20 @@ final class ToleranceTest extends TestCase
         $this->expectExceptionMessage('ToolCallUpdate.toolCallId must be a string.');
 
         ToolCallUpdate::fromArray(['toolCallId' => 5]);
+    }
+
+    public function testRequiredListRejectsAMap(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('PromptRequest.prompt must be an array.');
+
+        PromptRequest::fromArray(['sessionId' => 's', 'prompt' => ['first' => ['type' => 'text', 'text' => 'hi']]]);
+    }
+
+    public function testIntegralFloatIsAcceptedForAnInteger(): void
+    {
+        $this->assertSame(3, ToolCallLocation::fromArray(['path' => '/a', 'line' => 3.0])->line);
+        $this->assertNull(ToolCallLocation::fromArray(['path' => '/a', 'line' => 3.5])->line);
     }
 
     public function testUnknownPropertiesAreDropped(): void

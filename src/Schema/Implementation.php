@@ -35,7 +35,13 @@ final class Implementation implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('name', $data)) {
+            throw new \InvalidArgumentException('Implementation.name is required.');
+        }
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('Implementation.name must be a string.');
+        if (!\array_key_exists('version', $data)) {
+            throw new \InvalidArgumentException('Implementation.version is required.');
+        }
         $version = \is_string($v = $data['version'] ?? null) ? $v : throw new \InvalidArgumentException('Implementation.version must be a string.');
         $title = \is_string($v = $data['title'] ?? null) ? $v : null;
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
@@ -50,6 +56,6 @@ final class Implementation implements \JsonSerializable
     {
         return ['name' => $this->name, 'version' => $this->version]
             + (null !== $this->title ? ['title' => $this->title] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

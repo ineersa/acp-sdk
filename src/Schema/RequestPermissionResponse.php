@@ -31,6 +31,9 @@ final class RequestPermissionResponse implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('outcome', $data)) {
+            throw new \InvalidArgumentException('RequestPermissionResponse.outcome is required.');
+        }
         $outcome = \is_array($v = $data['outcome'] ?? null) ? RequestPermissionOutcome::fromArray($v) : throw new \InvalidArgumentException('RequestPermissionResponse.outcome must be an object.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -43,6 +46,6 @@ final class RequestPermissionResponse implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['outcome' => $this->outcome->jsonSerialize()]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

@@ -24,8 +24,8 @@ final class Url extends CreateElicitationRequest
      * @param                           $message       a human-readable message describing what input is needed
      * @param                           $elicitationId the unique identifier for this elicitation
      * @param                           $url           the URL to direct the user to
-     * @param                           $sessionId     the session this elicitation is tied to
      * @param array<string, mixed>|null $meta          The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                           $sessionId     the session this elicitation is tied to
      * @param                           $toolCallId    Optional tool call within the session. Optional. Omitted and `null` are equivalent and mean the elicitation is scoped to the session without a specific tool call. Invalid values are treated as absent.
      * @param                           $requestId     the request this elicitation is tied to
      */
@@ -33,8 +33,8 @@ final class Url extends CreateElicitationRequest
         public readonly string $message,
         public readonly string $elicitationId,
         public readonly string $url,
-        public readonly string $sessionId,
         public readonly ?array $meta = null,
+        public readonly ?string $sessionId = null,
         public readonly ?string $toolCallId = null,
         public readonly string|int|null $requestId = null,
     ) {
@@ -45,15 +45,24 @@ final class Url extends CreateElicitationRequest
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('message', $data)) {
+            throw new \InvalidArgumentException('Url.message is required.');
+        }
         $message = \is_string($v = $data['message'] ?? null) ? $v : throw new \InvalidArgumentException('Url.message must be a string.');
+        if (!\array_key_exists('elicitationId', $data)) {
+            throw new \InvalidArgumentException('Url.elicitationId is required.');
+        }
         $elicitationId = \is_string($v = $data['elicitationId'] ?? null) ? $v : throw new \InvalidArgumentException('Url.elicitationId must be a string.');
+        if (!\array_key_exists('url', $data)) {
+            throw new \InvalidArgumentException('Url.url is required.');
+        }
         $url = \is_string($v = $data['url'] ?? null) ? $v : throw new \InvalidArgumentException('Url.url must be a string.');
-        $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('Url.sessionId must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $sessionId = null === ($v = $data['sessionId'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('Url.sessionId must be a string.'));
         $toolCallId = \is_string($v = $data['toolCallId'] ?? null) ? $v : null;
-        $requestId = null === ($v = $data['requestId'] ?? null) ? null : ((\is_string($v) || \is_int($v)) ? $v : throw new \InvalidArgumentException('Url.requestId must be one of: a string, a number.'));
+        $requestId = null === ($v = $data['requestId'] ?? null) ? null : ((\is_string($v) || (\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX))) ? (\is_float($v) ? (int) $v : $v) : throw new \InvalidArgumentException('Url.requestId must be one of: a string, a number.'));
 
-        return new self($message, $elicitationId, $url, $sessionId, $meta, $toolCallId, $requestId);
+        return new self($message, $elicitationId, $url, $meta, $sessionId, $toolCallId, $requestId);
     }
 
     /**
@@ -61,8 +70,9 @@ final class Url extends CreateElicitationRequest
      */
     public function jsonSerialize(): array
     {
-        return ['mode' => 'url', 'message' => $this->message, 'elicitationId' => $this->elicitationId, 'url' => $this->url, 'sessionId' => $this->sessionId]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : [])
+        return ['mode' => 'url', 'message' => $this->message, 'elicitationId' => $this->elicitationId, 'url' => $this->url]
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : [])
+            + (null !== $this->sessionId ? ['sessionId' => $this->sessionId] : [])
             + (null !== $this->toolCallId ? ['toolCallId' => $this->toolCallId] : [])
             + (null !== $this->requestId ? ['requestId' => $this->requestId] : []);
     }

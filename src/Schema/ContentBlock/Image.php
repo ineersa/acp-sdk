@@ -42,7 +42,13 @@ final class Image extends ContentBlock
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('data', $data)) {
+            throw new \InvalidArgumentException('Image.data is required.');
+        }
         $dataValue = \is_string($v = $data['data'] ?? null) ? $v : throw new \InvalidArgumentException('Image.data must be a string.');
+        if (!\array_key_exists('mimeType', $data)) {
+            throw new \InvalidArgumentException('Image.mimeType is required.');
+        }
         $mimeType = \is_string($v = $data['mimeType'] ?? null) ? $v : throw new \InvalidArgumentException('Image.mimeType must be a string.');
         try {
             $annotations = null === ($v = $data['annotations'] ?? null) ? null : (\is_array($v) ? Annotations::fromArray($v) : throw new \InvalidArgumentException('Image.annotations must be an object.'));
@@ -63,6 +69,6 @@ final class Image extends ContentBlock
         return ['type' => 'image', 'data' => $this->data, 'mimeType' => $this->mimeType]
             + (null !== $this->annotations ? ['annotations' => $this->annotations->jsonSerialize()] : [])
             + (null !== $this->uri ? ['uri' => $this->uri] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

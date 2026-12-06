@@ -35,6 +35,9 @@ final class Selected extends RequestPermissionOutcome
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('optionId', $data)) {
+            throw new \InvalidArgumentException('Selected.optionId is required.');
+        }
         $optionId = \is_string($v = $data['optionId'] ?? null) ? $v : throw new \InvalidArgumentException('Selected.optionId must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
 
@@ -47,6 +50,6 @@ final class Selected extends RequestPermissionOutcome
     public function jsonSerialize(): array
     {
         return ['outcome' => 'selected', 'optionId' => $this->optionId]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

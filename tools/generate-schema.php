@@ -47,7 +47,13 @@ function main(array $argv): int
     if (\in_array('--check', $argv, true)) {
         return checkGenerated($files);
     }
-    writeGenerated($files);
+    try {
+        writeGenerated($files);
+    } catch (\RuntimeException $e) {
+        fwrite(\STDERR, 'Error: '.$e->getMessage()."\n");
+
+        return 1;
+    }
 
     return 0;
 }
@@ -83,14 +89,15 @@ function renderedDefinitions(array $gen): array
 function generateSchemaFiles(string $schemaPath, string $sourcePath): array
 {
     $tag = str(readJson($sourcePath)['tag'] ?? null, 'source.json: tag');
+    $document = readJson($schemaPath);
     $defs = [];
-    foreach (arr(readJson($schemaPath)['$defs'] ?? null, '$defs') as $name => $def) {
+    foreach (arr($document['$defs'] ?? null, '$defs') as $name => $def) {
         $defs[str($name)] = arr($def, "def {$name}");
     }
 
     $gen = [
         'model' => buildModel($defs),
-        'direct' => collectDirectReferences($defs),
+        'direct' => collectDirectReferences($defs, $document),
         'tag' => $tag,
     ];
 
@@ -112,16 +119,21 @@ function writeGenerated(array $files): void
 {
     foreach ($files as $path => $content) {
         $absolute = PROJECT_DIR.'/'.$path;
-        if (!is_dir(\dirname($absolute))) {
-            mkdir(\dirname($absolute), 0777, true);
+        $directory = \dirname($absolute);
+        if (!is_dir($directory) && !mkdir($directory, 0777, true) && !is_dir($directory)) {
+            throw new \RuntimeException("could not create directory {$directory}.");
         }
         if (!is_file($absolute) || file_get_contents($absolute) !== $content) {
-            file_put_contents($absolute, $content);
+            if (false === file_put_contents($absolute, $content)) {
+                throw new \RuntimeException("could not write {$path}.");
+            }
         }
     }
     foreach (listGeneratedFiles() as $path) {
         if (!isset($files[$path])) {
-            unlink(PROJECT_DIR.'/'.$path);
+            if (!unlink(PROJECT_DIR.'/'.$path)) {
+                throw new \RuntimeException("could not remove {$path}.");
+            }
             echo 'removed ', $path, "\n";
         }
     }
@@ -212,6 +224,10 @@ function buildModel(array $defs): array
 function classifyDef(string $name, array $def): array
 {
     $ctx = "def {$name}";
+    $unsupported = array_diff(array_keys($def), ['description', 'title', 'type', 'properties', 'required', 'anyOf', 'oneOf', 'discriminator', 'x-docs-ignore', 'x-method', 'x-side', 'format', 'minimum', 'maximum']);
+    if ([] !== $unsupported) {
+        fail($ctx, 'unsupported keywords '.implode(', ', $unsupported));
+    }
     if ([] === array_diff(array_keys($def), ['description'])) {
         return ['kind' => 'any'];
     }
@@ -226,10 +242,11 @@ function classifyDef(string $name, array $def): array
     $consts = constsOf($def);
 
     if (!$hasAlternatives && !isset($def['properties']) && [] !== $types) {
-        $scalar = scalarTypes($types, $ctx);
-        if ([] === $scalar) {
+        if (['object'] === $types) {
+            // a bare object marker such as {"type": "object"}
             return ['kind' => 'object', 'props' => [], 'required' => [], 'consts' => $consts];
         }
+        $scalar = scalarTypes($types, $ctx);
         $type = 1 === \count($scalar) ? ['k' => 'scalar', 'type' => $scalar[0]] : ['k' => 'scalarUnion', 'types' => $scalar];
 
         return ['kind' => 'alias', 'type' => $type + ['nullable' => $nullable]];
@@ -268,8 +285,22 @@ function classifyDef(string $name, array $def): array
             }
 
             $memberTypes = memberTypes($members);
+            if ([] === $memberTypes) {
+                fail($ctx, 'unsupported union members');
+            }
+            $type = ['k' => 'scalarUnion', 'types' => scalarTypes(array_values(array_diff($memberTypes, ['null'])), $ctx), 'nullable' => \in_array('null', $memberTypes, true)];
+            foreach ($members as $member) {
+                // an array member carries the type of its items, e.g. a list of strings
+                if ('array' === ($member['type'] ?? null)) {
+                    $items = arr($member['items'] ?? null, "{$ctx} items");
+                    if ('string' !== ($items['type'] ?? null)) {
+                        fail($ctx, 'unsupported array member');
+                    }
+                    $type['item'] = '\is_string';
+                }
+            }
 
-            return ['kind' => 'alias', 'type' => ['k' => 'scalarUnion', 'types' => scalarTypes(array_values(array_diff($memberTypes, ['null'])), $ctx), 'nullable' => \in_array('null', $memberTypes, true)]];
+            return ['kind' => 'alias', 'type' => $type];
         }
         if (1 === \count($members) && !isset($members[0]['properties']) && isset($members[0]['allOf'])) {
             // alias for a single payload, e.g. AvailableCommandInput
@@ -315,9 +346,6 @@ function scalarTypes(array $types, string $ctx): array
     $out = [];
     foreach ($types as $type) {
         if (!isset($map[$type])) {
-            if ([] === $out) {
-                return [];
-            }
             fail($ctx, "unsupported type {$type}");
         }
         foreach ($map[$type] as $member) {
@@ -427,13 +455,15 @@ function discriminatorOf(array $members, array $def): ?string
 }
 
 /**
- * Definitions referenced outside of union memberships and alternative shapes.
+ * Definitions referenced outside of union memberships and alternative shapes, in the root
+ * document as well as in the definitions.
  *
  * @param array<string, array<string, mixed>> $defs
+ * @param array<string, mixed>                $document
  *
  * @return list<string>
  */
-function collectDirectReferences(array $defs): array
+function collectDirectReferences(array $defs, array $document): array
 {
     $refs = [];
     $walk = static function (mixed $node, string $path) use (&$walk, &$refs): void {
@@ -447,6 +477,8 @@ function collectDirectReferences(array $defs): array
             $walk($value, \is_int($key) ? "{$path}[{$key}]" : ('' === $path ? (string) $key : "{$path}.{$key}"));
         }
     };
+    unset($document['$defs']);
+    $walk($document, '');
     foreach ($defs as $def) {
         $walk($def, '');
     }
@@ -508,6 +540,20 @@ function resolveType(array $schema, array $gen, string $ctx): array
     $types = array_values(array_diff($declared, ['null']));
     if ([] === $types || [] !== array_diff($types, ['string', 'integer', 'number', 'boolean', 'array', 'object'])) {
         fail($ctx, 'unsupported type declaration');
+    }
+    // validation keywords that the generated code documents but does not enforce
+    $keywords = [
+        'string' => ['const', 'enum', 'minLength', 'maxLength', 'format', 'pattern'],
+        'integer' => ['const', 'enum', 'minimum', 'maximum', 'format'],
+        'number' => ['const', 'enum', 'minimum', 'maximum', 'format'],
+        'boolean' => ['const', 'enum'],
+        'array' => ['items'],
+        'object' => ['additionalProperties', 'properties', 'required'],
+    ];
+    foreach ($types as $declaredType) {
+        if ([] !== array_diff(array_keys($schema), [...$annotations, 'type', ...$keywords[$declaredType]])) {
+            fail($ctx, 'unsupported schema fragment');
+        }
     }
     if (\count($types) > 1) {
         return ['k' => 'scalarUnion', 'types' => scalarTypes($types, $ctx), 'nullable' => $nullable];
@@ -589,6 +635,8 @@ function objectProps(string $name, array $info, array $gen): array
                 fail($altCtx, "{$targetName} is not a plain object");
             }
             foreach (objectProps($targetName, $target, $gen) as $prop) {
+                // any single alternative makes the object valid, so its properties are optional
+                $prop['optional'] = true;
                 mergeProp($props, $prop);
             }
         }
@@ -667,6 +715,16 @@ function unionMembers(string $name, array $info, array $gen): array
         if ([] !== $unknown) {
             fail($ctx, 'unsupported member keys '.implode(', ', $unknown));
         }
+        // an open member keeps properties outside the schema verbatim
+        $additional = false;
+        foreach (['additionalProperties', 'unevaluatedProperties'] as $keyword) {
+            if (\array_key_exists($keyword, $member)) {
+                if (true !== $member[$keyword]) {
+                    fail($ctx, "unsupported {$keyword}");
+                }
+                $additional = true;
+            }
+        }
 
         $tagSchema = null !== $disc && isset($props[$disc]) && \is_array($props[$disc]) ? $props[$disc] : null;
         $kind = 'untagged';
@@ -729,6 +787,7 @@ function unionMembers(string $name, array $info, array $gen): array
             'kind' => $kind,
             'tag' => $tag,
             'payload' => $payload,
+            'additional' => $additional,
             'description' => null !== $payload ? $gen['model'][$payload]['description'] : ($gen['model'][$name]['description'] ?? ''),
             'props' => $memberProps,
             'variant' => variantName($kind, $tag ?? '', $member, $payload, $disc, $ctx),
@@ -786,15 +845,17 @@ function renderDefinition(string $name, array $info, array $gen): array
 
         case 'object':
             $props = objectProps($name, $info, $gen);
+            $consts = constsOf($info);
 
-            return [$file => renderFile(null, [], renderDto($name, $props, $description, constsOf($info), null, null, $gen))];
+            return [$file => renderFile(null, [], renderDto($name, $props, $description, $consts, null, null, $gen))];
 
         case 'union':
             $members = unionMembers($name, $info, $gen);
             $files = [$file => renderFile(null, [], renderUnionBase($name, $info, $members, $description, $gen))];
             foreach ($members as $member) {
                 $extends = $name;
-                $files[OUTPUT_DIR."/{$name}/{$member['variant']}.php"] = renderFile($name, imports($member['props'], $extends), renderDto($member['variant'], $member['props'], $member['description'], [], $extends, 'tagged' === $member['kind'] ? [$info['disc'], $member['tag']] : null, $gen, 'tagged' === $member['kind'] ? null : $name));
+                $consts = 'tagged' === $member['kind'] || $member['additional'] ? constsOf($info) : [];
+                $files[OUTPUT_DIR."/{$name}/{$member['variant']}.php"] = renderFile($name, imports($member['props'], $extends), renderDto($member['variant'], $member['props'], $member['description'], $consts, $extends, 'tagged' === $member['kind'] ? [$info['disc'], $member['tag']] : null, $gen, 'tagged' === $member['kind'] ? null : $name, $member['additional']));
             }
             $files[OUTPUT_DIR."/{$name}/Unknown{$name}.php"] = renderFile($name, ['Ineersa\\AcpSdk\\Schema\\'.$name], renderUnknown($name, $gen));
 
@@ -879,10 +940,18 @@ function renderEnum(string $name, array $info, string $description, array $gen):
  * @param array{0: string, 1: string}|null $tag
  * @param array<string, mixed>             $gen
  */
-function renderDto(string $name, array $props, string $description, array $consts, ?string $extends, ?array $tag, array $gen, ?string $owner = null): string
+function renderDto(string $name, array $props, string $description, array $consts, ?string $extends, ?array $tag, array $gen, ?string $owner = null, bool $additional = false): string
 {
     $order = orderedProps($props);
     $owner ??= $name;
+    if ($additional) {
+        // the member holding the extension data must not shadow a property of the variant
+        foreach ($order as $p) {
+            if ('additional' === $p['name']) {
+                fail($name, "property {$p['json']} collides with the kept extension data");
+            }
+        }
+    }
     $doc = [];
     if ('' !== $description) {
         $doc[] = summaryLine(collapse($description));
@@ -899,7 +968,7 @@ function renderDto(string $name, array $props, string $description, array $const
         $members[] = "public const string {$const} = ".var_export($value, true).';';
     }
 
-    if ([] !== $order) {
+    if ([] !== $order || $additional) {
         $params = [];
         $tags = [];
         foreach ($order as $p) {
@@ -909,6 +978,11 @@ function renderDto(string $name, array $props, string $description, array $const
                 $tags[] = $paramTag;
             }
         }
+        if ($additional) {
+            // extension data of an open variant: properties outside the schema, kept verbatim
+            $params[] = '    public readonly array $additional = []';
+            $tags[] = ['hint' => 'array<string, mixed>', 'var' => '$additional', 'desc' => 'Properties outside this variant\'s schema, kept verbatim'];
+        }
         $members[] = ([] !== $tags ? docblock(alignParams($tags))."\n" : '')."public function __construct(\n".implode(",\n", $params).",\n) {\n}";
     }
 
@@ -916,8 +990,13 @@ function renderDto(string $name, array $props, string $description, array $const
     foreach ($order as $p) {
         $parse[] = indent(parseStatements($p, "{$owner}.{$p['json']}"));
     }
-    $args = implode(', ', array_map(localVar(...), $order));
-    $body = [] === $order ? '    return new self();' : implode("\n", $parse)."\n\n    return new self({$args});";
+    if ($additional) {
+        // extension data of an open variant: every key outside the variant's own properties
+        $keys = '['.implode(', ', array_map(static fn (array $p): string => var_export($p['json'], true), $order)).']';
+        $parse[] = indent("\$additional = array_diff_key(\$data, array_flip({$keys}));");
+    }
+    $args = implode(', ', array_map(localVar(...), $order)).($additional ? ', $additional' : '');
+    $body = [] === $parse ? '    return new self();' : implode("\n", $parse)."\n\n    return new self({$args});";
     $members[] = "/**\n * @param array<string, mixed> \$data\n */\npublic static function fromArray(array \$data): self\n{\n{$body}\n}";
 
     $terms = [];
@@ -926,7 +1005,7 @@ function renderDto(string $name, array $props, string $description, array $const
         $required[] = var_export($tag[0], true).' => '.var_export($tag[1], true);
     }
     foreach ($order as $p) {
-        $entry = var_export($p['json'], true).' => '.serializeExpr($p['t'], '$this->'.$p['name']);
+        $entry = var_export($p['json'], true).' => '.serializeExpr($p['t'], '$this->'.$p['name'], $gen);
         if (!$p['optional']) {
             $required[] = $entry;
 
@@ -936,18 +1015,23 @@ function renderDto(string $name, array $props, string $description, array $const
         $terms[] = "(null !== \$this->{$p['name']} ? [{$entry}] : [])";
     }
     $terms = flushTerms($terms, $required);
-    if ([] === $terms) {
+    if ([] === $terms && !$additional) {
         // an object without properties must serialize as {} rather than []
         $members[] = "public function jsonSerialize(): \\stdClass\n{\n    return new \\stdClass();\n}";
 
         return docblock($doc)."\nfinal class {$name}".(null !== $extends ? " extends {$extends}" : ' implements \\JsonSerializable')."\n{\n".indent(implode("\n\n", $members))."\n}\n";
     }
-    $expression = implode("\n        + ", $terms);
+    $expression = [] === $terms ? '$this->additional' : implode("\n        + ", $terms).($additional ? "\n        + \$this->additional" : '');
     // a lone optional term needs no parentheses around its ternary
-    if (1 === \count($terms) && [] === $required && str_starts_with($expression, '(')) {
+    if (1 === \count($terms) && [] === $required && !$additional && str_starts_with($expression, '(')) {
         $expression = substr($expression, 1, -1);
     }
-    $members[] = "/**\n * @return array<string, mixed>\n */\npublic function jsonSerialize(): array\n{\n    return {$expression};\n}";
+    if (null === $tag && [] === array_filter($order, static fn (array $p): bool => !$p['optional'])) {
+        // without a required property the result may be empty, and an empty object must serialize as {} rather than []
+        $members[] = "/**\n * @return array<string, mixed>|\\stdClass\n */\npublic function jsonSerialize(): array|\\stdClass\n{\n    \$data = {$expression};\n\n    return [] === \$data ? new \\stdClass() : \$data;\n}";
+    } else {
+        $members[] = "/**\n * @return array<string, mixed>\n */\npublic function jsonSerialize(): array\n{\n    return {$expression};\n}";
+    }
 
     return docblock($doc)."\nfinal class {$name}".(null !== $extends ? " extends {$extends}" : ' implements \\JsonSerializable')."\n{\n".indent(implode("\n\n", $members))."\n}\n";
 }
@@ -1004,8 +1088,10 @@ function renderUnionBase(string $name, array $info, array $members, string $desc
                 $lines[] = "if (null !== \$tag) {\n".indent(tryCandidates($classes($wildcards), $unknown))."\n}";
             }
             if ([] !== $untagged) {
-                $lines[] = tryCandidates($classes($untagged), $unknown);
-            } else {
+                // untagged members are the fallback for data without the discriminator
+                $lines[] = [] === $wildcards ? "if (null === \$tag) {\n".indent(tryCandidates($classes($untagged), $unknown))."\n}" : tryCandidates($classes($untagged), $unknown);
+            }
+            if ([] === $wildcards || [] === $untagged) {
                 $lines[] = "return new {$unknown}(\$data);";
             }
         }
@@ -1149,14 +1235,11 @@ function docType(array $t): string
         'list' => 'list<'.docType($t['item']).'>',
         'map' => 'array<string, '.docType($t['value']).'>',
         'polyList' => 'list<'.implode('|', $t['classes']).'>',
-        'scalarUnion' => implode('|', array_map(static fn (string $type): string => 'array' === $type ? 'array<mixed>' : $type, $t['types'])),
+        'scalarUnion' => implode('|', array_map(static fn (string $type): string => 'array' === $type ? (isset($t['item']) ? 'list<string>' : 'array<mixed>') : $type, $t['types'])),
         default => phpType($t),
     };
 }
 
-/**
- * @param array<string, mixed> $p
- */
 /**
  * @param array<string, mixed> $p
  *
@@ -1168,14 +1251,15 @@ function paramTag(array $p)
     if ($p['hasDefault']) {
         $notes[] = 'Default: `'.json_encode($p['default']).'`.';
     }
-    if ($p['tolerant'] && ('list' !== $p['t']['k'] || $p['optional'])) {
+    if ($p['skipInvalid']) {
+        $notes[] = $p['optional']
+            ? 'Invalid items are dropped; an invalid array is treated as absent.'
+            : 'Invalid items are dropped; an invalid array becomes an empty list.';
+    } elseif ($p['tolerant']) {
         $notes[] = 'Invalid values are treated as absent.';
     }
-    if ($p['skipInvalid']) {
-        $notes[] = $p['optional'] ? 'Invalid items are dropped; a missing or invalid array is treated as absent.' : 'Invalid items are dropped; a missing or invalid array becomes an empty list.';
-    }
     if ($p['defaultOnNull']) {
-        $notes[] = $p['optional'] ? '`null` is treated as absent.' : '`null` is treated as an empty list.';
+        $notes[] = ($p['optional'] ? '`null` is treated as ' : '`null` or a missing value is treated as ').('map' === $p['t']['k'] ? 'an empty map' : 'an empty list').'.';
     }
     $text = trim(collapse($p['description']));
     if ([] !== $notes) {
@@ -1259,11 +1343,15 @@ function flushTerms(array $terms, array &$entries): array
  */
 function localVar(array $p): string
 {
-    return '$'.$p['name'].(\in_array($p['name'], ['data', 'v', 'item', 'key'], true) ? 'Value' : '');
+    return '$'.$p['name'].(\in_array($p['name'], ['data', 'v', 'item', 'key', 'additional', 'candidate', 'candidateValues'], true) ? 'Value' : '');
 }
 
 /**
  * Statements that assign the parsed value of a property to a local variable.
+ *
+ * A missing optional property is null. A required property must be present, unless it has a default for null:
+ * x-deserialize-default-on-null treats a missing value like null, which then yields that default. A present but
+ * invalid value falls back to the property's default when the schema marks it tolerant.
  *
  * @param array<string, mixed> $p
  */
@@ -1273,20 +1361,17 @@ function parseStatements(array $p, string $ctx): string
     $t = $p['t'];
     $opt = $p['optional'];
     $key = var_export($p['json'], true);
+    $present = "\\array_key_exists({$key}, \$data)";
+    $missing = 'new \\InvalidArgumentException('.var_export("{$ctx} is required.", true).')';
     $read = "(\$v = \$data[{$key}] ?? null)";
     $readBare = "\$v = \$data[{$key}] ?? null";
 
     if ('mixed' === $t['k']) {
-        return "{$var} = \$data[".var_export($p['json'], true).'] ?? null;';
-    }
-
-    if ('map' === $t['k'] && 'mixed' === $t['value']['k']) {
-        if ($opt && $p['tolerant']) {
-            return "{$var} = \\is_array({$readBare}) ? \$v : null;";
+        if ($opt) {
+            return "{$var} = \$data[{$key}] ?? null;";
         }
-        $fail = failExpr("{$ctx} must be an object.");
 
-        return $opt ? "{$var} = null === {$read} ? null : (\\is_array(\$v) ? \$v : {$fail});" : "{$var} = \\is_array({$readBare}) ? \$v : {$fail};";
+        return $p['defaultOnNull'] ? "{$var} = [];\nif (null !== {$read}) {\n    {$var} = \$data[{$key}];\n}" : "if (!{$present}) {\n    throw {$missing};\n}\n{$var} = \$data[{$key}];";
     }
 
     if (\in_array($t['k'], ['scalar', 'enum', 'scalarUnion'], true)) {
@@ -1298,8 +1383,11 @@ function parseStatements(array $p, string $ctx): string
         if ($opt) {
             return "{$var} = null === {$read} ? null : (".str_replace('§', '$v', $check).' ? '.valueExpr($t, '$v')." : {$fail});";
         }
+        if ($p['tolerant']) {
+            fail($ctx, 'a tolerant required property without a default is not supported');
+        }
 
-        return "{$var} = ".first($check, $readBare).' ? '.valueExpr($t, '$v')." : {$fail};";
+        return "if (!{$present}) {\n    throw {$missing};\n}\n{$var} = ".first($check, $readBare).' ? '.valueExpr($t, '$v')." : {$fail};";
     }
 
     if ('object' === $t['k'] || 'union' === $t['k']) {
@@ -1311,45 +1399,77 @@ function parseStatements(array $p, string $ctx): string
         if ($opt) {
             return "{$var} = null === {$read} ? null : (\\is_array(\$v) ? {$call} : {$fail});";
         }
+        if ($p['tolerant']) {
+            fail($ctx, 'a tolerant required property without a default is not supported');
+        }
 
-        return "{$var} = \\is_array({$readBare}) ? {$call} : {$fail};";
+        return "if (!{$present}) {\n    throw {$missing};\n}\n{$var} = \\is_array({$readBare}) ? {$call} : {$fail};";
     }
 
     if ('list' === $t['k'] || 'polyList' === $t['k']) {
-        $mustArray = "if (!\\is_array(\$v)) {\n    throw new \\InvalidArgumentException('{$ctx} must be an array.');\n}";
-        $loop = 'polyList' === $t['k']
-            ? polyListLoop($t['classes'], $var, "{$ctx} items")
-            : "foreach (\$v as \$item) {\n    {$var}[] = ".elementExpr($t['item'], "{$ctx} items").";\n}";
+        $isList = "\\is_array(\$v = \$data[{$key}] ?? null) && array_is_list(\$v)";
+        $mustList = "if (!\\is_array(\$v) || !array_is_list(\$v)) {\n    throw new \\InvalidArgumentException('{$ctx} must be an array.');\n}";
+        if ('polyList' === $t['k']) {
+            if ($opt || $p['tolerant'] || $p['defaultOnNull']) {
+                fail($ctx, 'an optional or tolerant alternatives list is not supported');
+            }
+
+            return "if (!{$present}) {\n    throw {$missing};\n}\n{$readBare};\n{$mustList}\n".polyListStatements($t['classes'], $var, "{$ctx} items");
+        }
+        $element = "{$var}[] = ".elementExpr($t['item'], "{$ctx} items").';';
         if ($p['tolerant']) {
             // x-deserialize-skip-invalid-items: invalid items are dropped instead of failing
-            $tolerantLoop = "foreach (\$v as \$item) {\n    try {\n        {$var}[] = ".elementExpr($t['item'], "{$ctx} items").";\n    } catch (\\InvalidArgumentException) {\n        continue;\n    }\n}";
+            $element = "try {\n        {$element}\n    } catch (\\InvalidArgumentException) {\n        continue;\n    }";
+        }
+        $loop = "foreach (\$v as \$item) {\n    {$element}\n}";
+        if ($p['tolerant']) {
+            // x-deserialize-default-on-error: an invalid array falls back to the empty list
 
             return $opt
-                ? "{$var} = null;\nif (\\is_array({$readBare})) {\n    {$var} = [];\n".indent($tolerantLoop)."\n}"
-                : "{$var} = [];\nif (\\is_array({$readBare})) {\n".indent($tolerantLoop)."\n}";
+                ? "{$var} = null;\nif ({$isList}) {\n    {$var} = [];\n".indent($loop)."\n}"
+                : "if (!{$present}) {\n    throw {$missing};\n}\n{$var} = [];\nif ({$isList}) {\n".indent($loop)."\n}";
         }
         if ($opt) {
-            return "{$var} = null;\nif (null !== {$read}) {\n".indent($mustArray)."\n".indent("{$var} = [];\n{$loop}")."\n}";
+            return "{$var} = null;\nif (null !== {$read}) {\n".indent($mustList)."\n".indent("{$var} = [];\n{$loop}")."\n}";
         }
+        // x-deserialize-default-on-null: a missing value counts as null, which yields the empty list
         if ($p['defaultOnNull']) {
-            return "{$var} = [];\nif (null !== {$read}) {\n".indent($mustArray)."\n".indent($loop)."\n}";
+            return "{$var} = [];\nif (null !== {$read}) {\n".indent($mustList)."\n".indent($loop)."\n}";
         }
 
-        return "{$readBare};\n{$mustArray}\n{$var} = [];\n{$loop}";
+        return "if (!{$present}) {\n    throw {$missing};\n}\n{$readBare};\n{$mustList}\n{$var} = [];\n{$loop}";
     }
 
     if ('map' === $t['k']) {
-        $value = elementExpr($t['value'], "{$ctx} values");
         $mustObject = "if (!\\is_array(\$v)) {\n    throw new \\InvalidArgumentException('{$ctx} must be an object.');\n}";
-        $loop = "foreach (\$v as \$key => \$item) {\n    {$var}[(string) \$key] = {$value};\n}";
-        if ($opt) {
-            return "{$var} = null;\nif (null !== {$read}) {\n".indent($mustObject)."\n".indent("{$var} = [];\n{$loop}")."\n}";
+        // a map of free-form values is taken as is; the values of any other map are parsed
+        $mixed = 'mixed' === $t['value']['k'];
+        $value = elementExpr($t['value'], "{$ctx} values");
+        $body = $mixed ? "{$var} = \$v;" : "foreach (\$v as \$key => \$item) {\n    {$var}[(string) \$key] = {$value};\n}";
+        $fill = $mixed ? $body : "{$var} = [];\n{$body}";
+        if ($opt && $p['tolerant']) {
+            if ($mixed) {
+                return "{$var} = \\is_array({$readBare}) ? \$v : null;";
+            }
+
+            return "{$var} = null;\nif (\\is_array({$readBare})) {\n    try {\n".indent(indent($fill))."\n    } catch (\\InvalidArgumentException) {\n        {$var} = null;\n    }\n}";
         }
+        if ($opt && $p['defaultOnNull']) {
+            // a present null counts as an empty map, while a missing key stays absent
+            return "{$var} = null;\nif ({$present}) {\n    {$var} = [];\n    if (null !== {$read}) {\n".indent(indent($mustObject))."\n".indent(indent($body))."\n    }\n}";
+        }
+        // x-deserialize-default-on-null: a missing value counts as null, which yields the empty map
         if ($p['defaultOnNull']) {
-            return "{$var} = [];\nif (null !== {$read}) {\n".indent($mustObject)."\n".indent($loop)."\n}";
+            return "{$var} = [];\nif (null !== {$read}) {\n".indent($mustObject)."\n".indent($body)."\n}";
+        }
+        if ($opt) {
+            return "{$var} = null;\nif (null !== {$read}) {\n".indent($mustObject)."\n".indent($fill)."\n}";
+        }
+        if ($p['tolerant']) {
+            fail($ctx, 'a tolerant required property without a default is not supported');
         }
 
-        return "{$readBare};\n{$mustObject}\n{$var} = [];\n{$loop}";
+        return "if (!{$present}) {\n    throw {$missing};\n}\n{$readBare};\n{$mustObject}\n{$fill}";
     }
 
     fail($ctx, 'unsupported property type');
@@ -1376,18 +1496,22 @@ function elementExpr(array $t, string $ctx): string
 }
 
 /**
- * Loop body assigning each item to the first class that accepts it.
+ * Statements that fill a list of alternatives: each class is tried on the whole list in turn, so that every
+ * item is parsed once by the first class whose shape fits the entire list.
  *
  * @param list<string> $classes
  */
-function polyListLoop(array $classes, string $var, string $ctx): string
+function polyListStatements(array $classes, string $var, string $ctx): string
 {
-    $statement = "{$var}[] = ".end($classes).'::fromArray($item);';
-    for ($i = \count($classes) - 2; $i >= 0; --$i) {
-        $statement = "try {\n    {$var}[] = {$classes[$i]}::fromArray(\$item);\n} catch (\\InvalidArgumentException) {\n    ".str_replace("\n", "\n    ", $statement)."\n}";
+    if (1 === \count($classes)) {
+        return "{$var} = [];\nforeach (\$v as \$item) {\n    {$var}[] = ".elementExpr(['k' => 'object', 'class' => $classes[0]], "{$ctx} items").";\n}";
     }
+    $list = implode(', ', array_map(static fn (string $c): string => "{$c}::class", $classes));
+    $item = "if (!\\is_array(\$item)) {\n    throw new \\InvalidArgumentException('{$ctx} must be objects.');\n}\n\$candidateValues[] = \$candidate::fromArray(\$item);";
+    $try = "try {\n    foreach (\$v as \$item) {\n".indent(indent($item))."\n    }\n} catch (\\InvalidArgumentException) {\n    continue;\n}";
+    $none = 'must be a list of '.implode(' or ', $classes).' objects.';
 
-    return "foreach (\$v as \$item) {\n".indent("if (!\\is_array(\$item)) {\n    throw new \\InvalidArgumentException('{$ctx} must be objects.');\n}\n{$statement}")."\n}";
+    return "{$var} = null;\nforeach ([{$list}] as \$candidate) {\n    \$candidateValues = [];\n\n".indent($try)."\n    {$var} = \$candidateValues;\n\n    break;\n}\n\nif (null === {$var}) {\n    throw new \\InvalidArgumentException('{$ctx} {$none}');\n}";
 }
 
 /**
@@ -1396,13 +1520,24 @@ function polyListLoop(array $classes, string $var, string $ctx): string
 function checkExpr(array $t, string $v): string
 {
     if ('scalarUnion' === $t['k']) {
-        $checks = array_map(static fn (string $type): string => checkExpr(['k' => 'scalar', 'type' => $type], $v), $t['types']);
+        $checks = [];
+        foreach ($t['types'] as $type) {
+            // an array member validates its items, e.g. a list of strings
+            $checks[] = 'array' === $type && isset($t['item'])
+                ? "(\\is_array({$v}) && array_is_list({$v}) && !\\in_array(false, array_map('{$t['item']}', {$v}), true))"
+                : checkExpr(['k' => 'scalar', 'type' => $type], $v);
+        }
 
         return 1 === \count($checks) ? $checks[0] : '('.implode(' || ', $checks).')';
     }
     $type = 'enum' === $t['k'] ? $t['backing'] : $t['type'];
 
-    return 'number' === $type ? "(\\is_int({$v}) || \\is_float({$v}))" : SCALAR_CHECKS[$type]."({$v})";
+    // JSON Schema integers may arrive as integral floats such as 1.0
+    return match ($type) {
+        'number' => "(\\is_int({$v}) || \\is_float({$v}))",
+        'int' => "(\\is_int({$v}) || (\\is_float({$v}) && floor({$v}) === {$v} && \\PHP_INT_MIN <= {$v} && {$v} <= \\PHP_INT_MAX))",
+        default => SCALAR_CHECKS[$type]."({$v})",
+    };
 }
 
 /**
@@ -1410,7 +1545,17 @@ function checkExpr(array $t, string $v): string
  */
 function valueExpr(array $t, string $v): string
 {
-    return 'enum' === $t['k'] ? "({$t['class']}::tryFrom({$v}) ?? {$v})" : $v;
+    if ('enum' === $t['k']) {
+        // int-backed enums may receive an integral float such as 1.0
+        return 'int' === $t['backing'] ? "({$t['class']}::tryFrom((int) {$v}) ?? (int) {$v})" : "({$t['class']}::tryFrom({$v}) ?? {$v})";
+    }
+    if ('scalarUnion' === $t['k']) {
+        // an integral float accepted for an integer member such as 1.0 becomes an int; with a number member floats stay as they are
+
+        return \in_array('float', $t['types'], true) || !\in_array('int', $t['types'], true) ? $v : "(\\is_float({$v}) ? (int) {$v} : {$v})";
+    }
+
+    return 'int' === ($t['type'] ?? null) ? "(int) {$v}" : $v;
 }
 
 /**
@@ -1448,16 +1593,18 @@ function first(string $expr, string $read): string
 
 /**
  * @param array<string, mixed> $t
+ * @param array<string, mixed> $gen
  */
-function serializeExpr(array $t, string $e): string
+function serializeExpr(array $t, string $e, array $gen): string
 {
     return match ($t['k']) {
         'scalar', 'mixed', 'scalarUnion' => $e,
         'enum' => "({$e} instanceof {$t['class']} ? {$e}->value : {$e})",
         'object', 'union' => "{$e}->jsonSerialize()",
-        'list' => needsMapping($t['item']) ? mapExpr($t['item'], $e) : $e,
-        'map' => needsMapping($t['value']) ? '([] === '.$e.' ? new \\stdClass() : '.mapExpr($t['value'], $e).')' : '([] === '.$e.' ? new \\stdClass() : '.$e.')',
-        'polyList' => 'array_map(static fn ('.implode('|', $t['classes'])." \$item): array => \$item->jsonSerialize(), {$e})",
+        'list' => needsMapping($t['item']) ? mapExpr($t['item'], $e, $gen) : $e,
+        // an empty map must serialize as {} rather than [], hence the object cast
+        'map' => '(object) '.(needsMapping($t['value']) ? mapExpr($t['value'], $e, $gen) : $e),
+        'polyList' => 'array_map(static fn ('.implode('|', $t['classes']).' $item): '.implode('|', array_unique(array_map(static fn (string $class): string => serializeType($class, $gen), $t['classes'])))." => \$item->jsonSerialize(), {$e})",
         default => fail('type', 'unsupported'),
     };
 }
@@ -1471,13 +1618,40 @@ function needsMapping(array $t): bool
 }
 
 /**
- * @param array<string, mixed> $t
+ * Return type of the jsonSerialize() method of a generated class, as declared where the class is nested.
+ *
+ * @param array<string, mixed> $gen
  */
-function mapExpr(array $t, string $e): string
+function serializeType(string $class, array $gen): string
 {
-    $returns = 'enum' === $t['k'] ? $t['backing'] : 'array';
+    $info = $gen['model'][$class] ?? fail($class, 'unknown class');
+    if ('union' === $info['kind']) {
+        // the abstract base declares no jsonSerialize() of its own, so the call resolves through JsonSerializable
+        return 'array|\\stdClass';
+    }
+    if ('object' !== $info['kind']) {
+        fail($class, 'cannot be serialized');
+    }
+    // without a required property the serialized object may be empty, and an empty object is a stdClass
+    $optional = array_filter(objectProps($class, $info, $gen), static fn (array $p): bool => !$p['optional']);
 
-    $body = serializeExpr($t, '$item');
+    return [] === $optional ? 'array|\\stdClass' : 'array';
+}
+
+/**
+ * @param array<string, mixed> $t
+ * @param array<string, mixed> $gen
+ */
+function mapExpr(array $t, string $e, array $gen): string
+{
+    $returns = match ($t['k']) {
+        'enum' => $t['backing'],
+        'object' => serializeType($t['class'], $gen),
+        'union' => 'array|\\stdClass',
+        default => fail('type', 'unsupported'),
+    };
+
+    $body = serializeExpr($t, '$item', $gen);
     // an arrow function body needs no parentheses around a ternary
     if ('enum' === $t['k']) {
         $body = substr($body, 1, -1);

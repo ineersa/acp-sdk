@@ -80,17 +80,19 @@ final class ClientCapabilities implements \JsonSerializable
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\stdClass
      */
-    public function jsonSerialize(): array
+    public function jsonSerialize(): array|\stdClass
     {
-        return (null !== $this->fs ? ['fs' => $this->fs->jsonSerialize()] : [])
+        $data = (null !== $this->fs ? ['fs' => $this->fs->jsonSerialize()] : [])
             + (null !== $this->terminal ? ['terminal' => $this->terminal] : [])
             + (null !== $this->session ? ['session' => $this->session->jsonSerialize()] : [])
             + (null !== $this->subagents ? ['subagents' => $this->subagents->jsonSerialize()] : [])
             + (null !== $this->plan ? ['plan' => $this->plan->jsonSerialize()] : [])
             + (null !== $this->auth ? ['auth' => $this->auth->jsonSerialize()] : [])
             + (null !== $this->elicitation ? ['elicitation' => $this->elicitation->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+
+        return [] === $data ? new \stdClass() : $data;
     }
 }

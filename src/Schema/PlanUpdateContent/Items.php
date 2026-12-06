@@ -23,7 +23,7 @@ final class Items extends PlanUpdateContent
 {
     /**
      * @param                           $planId  the plan ID to update
-     * @param list<PlanEntry>           $entries The list of tasks to be accomplished. The Agent MUST send all entries with their current status. The Client MUST replace the checklist with this `planId` on each update. Invalid items are dropped; a missing or invalid array becomes an empty list.
+     * @param list<PlanEntry>           $entries The list of tasks to be accomplished. The Agent MUST send all entries with their current status. The Client MUST replace the checklist with this `planId` on each update. Invalid items are dropped; an invalid array becomes an empty list.
      * @param array<string, mixed>|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
      */
     public function __construct(
@@ -38,9 +38,15 @@ final class Items extends PlanUpdateContent
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('planId', $data)) {
+            throw new \InvalidArgumentException('Items.planId is required.');
+        }
         $planId = \is_string($v = $data['planId'] ?? null) ? $v : throw new \InvalidArgumentException('Items.planId must be a string.');
+        if (!\array_key_exists('entries', $data)) {
+            throw new \InvalidArgumentException('Items.entries is required.');
+        }
         $entries = [];
-        if (\is_array($v = $data['entries'] ?? null)) {
+        if (\is_array($v = $data['entries'] ?? null) && array_is_list($v)) {
             foreach ($v as $item) {
                 try {
                     $entries[] = \is_array($item) ? PlanEntry::fromArray($item) : throw new \InvalidArgumentException('Items.entries items must be objects.');
@@ -60,6 +66,6 @@ final class Items extends PlanUpdateContent
     public function jsonSerialize(): array
     {
         return ['type' => 'items', 'planId' => $this->planId, 'entries' => array_map(static fn (PlanEntry $item): array => $item->jsonSerialize(), $this->entries)]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
     }
 }

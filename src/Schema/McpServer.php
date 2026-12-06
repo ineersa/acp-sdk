@@ -35,10 +35,14 @@ abstract class McpServer implements \JsonSerializable
             return $variant::fromArray($data);
         }
 
-        try {
-            return McpServer\Stdio::fromArray($data);
-        } catch (\InvalidArgumentException) {
-            return new McpServer\UnknownMcpServer($data);
+        if (null === $tag) {
+            try {
+                return McpServer\Stdio::fromArray($data);
+            } catch (\InvalidArgumentException) {
+                return new McpServer\UnknownMcpServer($data);
+            }
         }
+
+        return new McpServer\UnknownMcpServer($data);
     }
 }

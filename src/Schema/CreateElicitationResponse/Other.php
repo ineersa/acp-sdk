@@ -19,11 +19,13 @@ use Ineersa\AcpSdk\Schema\CreateElicitationResponse;
 final class Other extends CreateElicitationResponse
 {
     /**
-     * @param array<string, mixed>|null $meta The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param array<string, mixed>|null $meta       The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param array<string, mixed>      $additional Properties outside this variant's schema, kept verbatim
      */
     public function __construct(
         public readonly string $action,
         public readonly ?array $meta = null,
+        public readonly array $additional = [],
     ) {
     }
 
@@ -32,10 +34,14 @@ final class Other extends CreateElicitationResponse
      */
     public static function fromArray(array $data): self
     {
+        if (!\array_key_exists('action', $data)) {
+            throw new \InvalidArgumentException('CreateElicitationResponse.action is required.');
+        }
         $action = \is_string($v = $data['action'] ?? null) ? $v : throw new \InvalidArgumentException('CreateElicitationResponse.action must be a string.');
         $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $additional = array_diff_key($data, array_flip(['action', '_meta']));
 
-        return new self($action, $meta);
+        return new self($action, $meta, $additional);
     }
 
     /**
@@ -44,6 +50,7 @@ final class Other extends CreateElicitationResponse
     public function jsonSerialize(): array
     {
         return ['action' => $this->action]
-            + (null !== $this->meta ? ['_meta' => ([] === $this->meta ? new \stdClass() : $this->meta)] : []);
+            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : [])
+            + $this->additional;
     }
 }
