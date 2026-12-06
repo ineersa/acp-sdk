@@ -1,0 +1,40 @@
+imports: []
+
+deptrac:
+  paths:
+    - src
+  layers:
+    - name: Schema
+      collectors:
+        - type: classNameRegex
+          value: '#^Ineersa\\AcpSdk\\Schema\\#'
+    - name: JsonRpc
+      collectors:
+        - type: classNameRegex
+          value: '#^Ineersa\\AcpSdk\\JsonRpc\\#'
+    - name: Transport
+      collectors:
+        - type: classNameRegex
+          value: '#^Ineersa\\AcpSdk\\Transport\\#'
+    - name: Agent
+      collectors:
+        - type: classNameRegex
+          value: '#^Ineersa\\AcpSdk\\Agent\\#'
+    - name: Client
+      collectors:
+        - type: classNameRegex
+          value: '#^Ineersa\\AcpSdk\\Client\\#'
+  ruleset:
+    Schema: []
+    JsonRpc:
+      - Schema
+    Transport:
+      - Schema
+    Agent:
+      - Schema
+      - JsonRpc
+      - Transport
+    Client:
+      - Schema
+      - JsonRpc
+      - Transport
