@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class RequestPermissionRequest implements \JsonSerializable
 {
+    public const string METHOD = 'session/request_permission';
+
+    public const string SIDE = 'client';
+
     /**
      * @param                           $sessionId the session ID for this request
      * @param                           $toolCall  details about the tool call requiring permission

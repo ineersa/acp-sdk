@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class InitializeResponse implements \JsonSerializable
 {
+    public const string METHOD = 'initialize';
+
+    public const string SIDE = 'agent';
+
     /**
      * @param                           $protocolVersion   The protocol version the client specified if supported by the agent, or the latest protocol version supported by the agent. The client SHOULD disconnect, if it doesn't support this version.
      * @param                           $agentCapabilities Capabilities supported by the agent. Default: `{"loadSession":false,"promptCapabilities":{"image":false,"audio":false,"embeddedContext":false},"mcpCapabilities":{"http":false,"sse":false},"sessionCapabilities":[],"auth":[]}`. Invalid values are treated as absent.

@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class SessionNotification implements \JsonSerializable
 {
+    public const string METHOD = 'session/update';
+
+    public const string SIDE = 'client';
+
     /**
      * @param                           $sessionId the ID of the session this update pertains to
      * @param                           $update    the actual update content

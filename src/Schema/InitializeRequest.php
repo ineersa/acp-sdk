@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class InitializeRequest implements \JsonSerializable
 {
+    public const string METHOD = 'initialize';
+
+    public const string SIDE = 'agent';
+
     /**
      * @param                           $protocolVersion    the latest protocol version supported by the client
      * @param                           $clientCapabilities Capabilities supported by the client. Default: `{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false,"auth":{"terminal":false}}`. Invalid values are treated as absent.

@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class TerminalOutputResponse implements \JsonSerializable
 {
+    public const string METHOD = 'terminal/output';
+
+    public const string SIDE = 'client';
+
     /**
      * @param                           $output     the terminal output captured so far
      * @param                           $truncated  whether the output was truncated due to byte limits

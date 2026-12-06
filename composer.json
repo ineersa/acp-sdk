@@ -14,6 +14,7 @@
     "php": "^8.3",
     "amphp/amp": "^3",
     "amphp/byte-stream": "^2.1.2",
+    "psr/log": "^3.0",
     "revolt/event-loop": "^1"
   },
   "require-dev": {

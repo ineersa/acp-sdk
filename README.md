@@ -4,15 +4,16 @@ Agent Client Protocol (ACP) SDK for PHP: agent and client sides.
 
 Work in progress. This repository currently ships the **schema layer** (PHP
 value objects for every type of [ACP v1](https://github.com/agentclientprotocol/agent-client-protocol),
-generated from the official JSON schema) and the **JSON-RPC layer** (a
-newline-delimited transport over amp streams and one symmetric `Connection`).
-The typed `Agent` and `Client` implementations follow later.
+generated from the official JSON schema), the **JSON-RPC layer** (a
+newline-delimited transport over amp streams and one symmetric `Connection`)
+and the **agent side** (an abstract `Agent` bound to the connection by
+`AgentConnection`). The typed client side follows later.
 
 ## Requirements
 
 - PHP 8.3 or later
-- `amphp/amp` ^3, `amphp/byte-stream` ^2.1.2, `revolt/event-loop` ^1; `amphp/pipeline` before
-  1.2.1 and 1.2.2 are excluded, closing a connection over a pipe fails with them
+- `amphp/amp` ^3, `amphp/byte-stream` ^2.1.2, `revolt/event-loop` ^1, `psr/log` ^3;
+  `amphp/pipeline` before 1.2.1 and 1.2.2 are excluded, closing a connection over a pipe fails with them
 
 ## Installation
 
@@ -91,7 +92,8 @@ EventLoop::run();
 - A handler receives `(array $params, Cancellation $cancellation)`, runs in its
   own fiber and returns the result of the request; a notification is never
   answered. Params are always sent as an object, `{}` when empty, and an empty
-  result is sent as `{}` too.
+  result is sent as `{}` too. Messages are decoded as arrays, so an empty JSON
+  object and an empty JSON array are not told apart in what is received.
 - A handler throws `JsonRpcException` with a `Schema\Error` to answer with that
   error; any other exception becomes `-32603` without details, a
   `CancelledException` becomes `-32800`, an unknown method is answered with
@@ -116,6 +118,113 @@ EventLoop::run();
   `close()` ends that wait, also while the standard input stays open.
 - Answers are written outside the read loop: a peer that reads slowly does not
   stop the messages it sends from being handled.
+- A `Psr\Log\LoggerInterface` given to the connection, a `NullLogger` by
+  default, receives what cannot be answered in detail: a handler that throws
+  anything but `JsonRpcException` at `error` with its method and exception; a
+  notification handler answering with a `JsonRpcException`, which would vanish
+  since a notification is never answered, and a message that cannot be read at
+  `warning`. Only the reason, the length and the method and id of such a
+  message are logged, never its content. What goes over the wire stays generic,
+  and a logger that fails does not keep the connection from answering.
+
+## Agent
+
+`Ineersa\AcpSdk\Agent\Agent` is the contract of the agent side of ACP v1:
+one typed method per method the client can call, taking and returning the
+schema values of the same name. `AgentConnection` binds an implementation to
+the `Connection` it creates from a transport, routes every incoming request to
+its method and gives the agent typed calls to the client:
+
+```php
+use Ineersa\AcpSdk\Agent\Agent;
+use Ineersa\AcpSdk\Agent\AgentConnection;
+use Ineersa\AcpSdk\Agent\ProtocolVersion;
+use Ineersa\AcpSdk\Schema\AgentCapabilities;
+use Ineersa\AcpSdk\Schema\CancelNotification;
+use Ineersa\AcpSdk\Schema\InitializeRequest;
+use Ineersa\AcpSdk\Schema\InitializeResponse;
+use Ineersa\AcpSdk\Schema\NewSessionRequest;
+use Ineersa\AcpSdk\Schema\NewSessionResponse;
+use Ineersa\AcpSdk\Schema\PromptRequest;
+use Ineersa\AcpSdk\Schema\PromptResponse;
+use Ineersa\AcpSdk\Schema\StopReason;
+use Ineersa\AcpSdk\Transport\StreamTransport;
+use Amp\Cancellation;
+use Revolt\EventLoop;
+use function Amp\async;
+
+final class MyAgent extends Agent
+{
+    public function __construct(private readonly AgentConnection $connection)
+    {
+    }
+
+    public function initialize(InitializeRequest $request): InitializeResponse
+    {
+        return new InitializeResponse(
+            ProtocolVersion::negotiate($request->protocolVersion),
+            new AgentCapabilities(),
+        );
+    }
+
+    public function newSession(NewSessionRequest $request, Cancellation $cancellation): NewSessionResponse
+    {
+        return new NewSessionResponse(sessionId: '...');
+    }
+
+    public function prompt(PromptRequest $request, Cancellation $cancellation): PromptResponse
+    {
+        // The client is reached through the connection with typed calls, e.g.
+        // $this->connection->sessionUpdate(...) or ->requestPermission(...).
+
+        return new PromptResponse(stopReason: StopReason::EndTurn);
+    }
+
+    public function cancel(CancelNotification $notification): void
+    {
+    }
+}
+
+$agentConnection = new AgentConnection(
+    static fn (AgentConnection $connection): MyAgent => new MyAgent($connection),
+    StreamTransport::stdio(),
+);
+
+async($agentConnection->run(...));
+EventLoop::run();
+```
+
+- `initialize`, `newSession`, `prompt` and the `session/cancel` notification
+  are abstract; every other method has a default that answers `-32601` until
+  it is overridden. The factory receives the `AgentConnection` so the agent can
+  call the client from its methods; `run()` and `close()` are delegated, and
+  `connection()` returns the `Connection` underneath for methods outside the
+  protocol.
+- The params of a request are built with the `fromArray()` of its DTO; a
+  failure answers `-32602` with the reason as `data`. What a method returns is
+  sent as its `jsonSerialize()` gives it. A `JsonRpcException` is answered with
+  its error and a `CancelledException` with `-32800`; anything else becomes
+  `-32603` and is logged, like a result that cannot be encoded.
+- `newSession`, `loadSession`, `resumeSession` and `prompt` receive the
+  `Cancellation` of their request, which a `$/cancel_request` of the peer or
+  the closing of the connection cancels. `session/cancel` only reaches
+  `cancel()`: a prompt that stops because the user cancelled it answers
+  `StopReason::Cancelled` itself.
+- `ProtocolVersion::LATEST` is the latest protocol version the SDK supports;
+  `ProtocolVersion::negotiate()` keeps the version the client asks for when it
+  is supported and answers the latest one otherwise.
+- `sessionUpdate()` and `completeElicitation()` send notifications.
+  `requestPermission()`, `readTextFile()`, `writeTextFile()`, `createTerminal()`,
+  `terminalOutput()`, `waitForTerminalExit()`, `killTerminal()`,
+  `releaseTerminal()` and `createElicitation()` return an `Amp\Future` that
+  resolves with the response DTO. The request methods take the
+  `Cancellation` of the wait as their last argument: requested, it sends
+  `$/cancel_request` to the client and fails the future with
+  `CancelledException`. A future also fails with `JsonRpcException` when the
+  client answers with an error, with `InvalidArgumentException` when its
+  result does not build the response and with `ConnectionClosedException`
+  when the connection closes; once it is closed, the methods throw that
+  exception instead of returning a future.
 
 ## Generated code
 

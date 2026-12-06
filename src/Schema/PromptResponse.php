@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class PromptResponse implements \JsonSerializable
 {
+    public const string METHOD = 'session/prompt';
+
+    public const string SIDE = 'agent';
+
     /**
      * @param                           $stopReason indicates why the agent stopped processing the turn
      * @param array<string, mixed>|null $meta       The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.

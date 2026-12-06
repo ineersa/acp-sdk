@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class SetSessionModeRequest implements \JsonSerializable
 {
+    public const string METHOD = 'session/set_mode';
+
+    public const string SIDE = 'agent';
+
     /**
      * @param                           $sessionId the ID of the session to set the mode for
      * @param                           $modeId    the ID of the mode to set

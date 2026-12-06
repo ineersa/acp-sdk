@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class WriteTextFileRequest implements \JsonSerializable
 {
+    public const string METHOD = 'fs/write_text_file';
+
+    public const string SIDE = 'client';
+
     /**
      * @param                           $sessionId the session ID for this request
      * @param                           $path      absolute path to the file to write

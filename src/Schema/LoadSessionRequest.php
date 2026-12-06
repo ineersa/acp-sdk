@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class LoadSessionRequest implements \JsonSerializable
 {
+    public const string METHOD = 'session/load';
+
+    public const string SIDE = 'agent';
+
     /**
      * @param list<McpServer>           $mcpServers            List of MCP servers to connect to for this session. `null` or a missing value is treated as an empty list.
      * @param                           $cwd                   The working directory for this session. Must be an absolute path.

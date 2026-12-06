@@ -14,21 +14,27 @@ use Amp\CancelledException;
 use Amp\DeferredCancellation;
 use Amp\DeferredFuture;
 use Amp\Future;
+use Ineersa\AcpSdk\Schema\CancelRequestNotification;
 use Ineersa\AcpSdk\Schema\Error;
 use Ineersa\AcpSdk\Schema\ErrorCode;
 use Ineersa\AcpSdk\Transport\Transport;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 use function Amp\async;
 
 /**
  * One end of a JSON-RPC 2.0 connection over a transport; the agent side and the client side use the same class.
+ *
+ * What cannot be answered in detail goes to the logger: an exception thrown by a handler is logged and answered
+ * with a bare internal error, an invalid incoming message is logged and answered with a bare error.
  */
 final class Connection
 {
     /**
      * Notification asking the peer to stop working on a request; its params carry the request id as `requestId`.
      */
-    public const CANCEL_REQUEST = '$/cancel_request';
+    public const CANCEL_REQUEST = CancelRequestNotification::METHOD;
 
     /** @var array<string, callable(array<string, mixed>, Cancellation): array<string, mixed>> */
     private array $handlers = [];
@@ -53,8 +59,12 @@ final class Connection
     private bool $draining = false;
     private ?ConnectionClosedException $closedException = null;
 
+    /**
+     * @param LoggerInterface $logger receives the exceptions thrown by the handlers and the invalid incoming messages
+     */
     public function __construct(
         private readonly Transport $transport,
+        private readonly LoggerInterface $logger = new NullLogger(),
     ) {
     }
 
@@ -207,18 +217,73 @@ final class Connection
         return new ErrorResponse($id, new Error(ErrorCode::InvalidRequest, 'Invalid request'));
     }
 
+    /**
+     * Reports to the logger; a logger that fails must not keep the connection from answering.
+     *
+     * @param array<string, mixed> $context
+     */
+    private function log(string $level, string $message, array $context): void
+    {
+        try {
+            $this->logger->log($level, $message, $context);
+        } catch (\Throwable) {
+            // There is nothing left to report a failing logger to.
+        }
+    }
+
+    /**
+     * What may be logged about a message that cannot be read: its method and id when they have the type the wire
+     * gives them, and its length. The message itself is payload, which is not for the logs.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return array{method?: string, id?: string|int, bytes: int}
+     */
+    private static function envelope(string $line, array $data): array
+    {
+        $context = [];
+        $method = $data['method'] ?? null;
+        $id = $data['id'] ?? null;
+        if (\is_string($method)) {
+            $context['method'] = self::excerpt($method);
+        }
+        if (\is_int($id) || \is_string($id)) {
+            $context['id'] = \is_int($id) ? $id : self::excerpt($id);
+        }
+        $context['bytes'] = \strlen($line);
+
+        return $context;
+    }
+
+    /**
+     * The start of a long value, cut between characters, with control characters made visible: a value that comes
+     * from the peer must not forge lines in the logs.
+     */
+    private static function excerpt(string $value): string
+    {
+        $value = addcslashes($value, "\0..\37\177");
+
+        if (\strlen($value) <= 200) {
+            return $value;
+        }
+
+        return (string) preg_replace('/[\x80-\xFF]+\z/', '', substr($value, 0, 200)).'...';
+    }
+
     private function handle(string $line): void
     {
         try {
             /** @var array<string, mixed> $data */
             $data = json_decode($line, true, 512, \JSON_THROW_ON_ERROR);
-        } catch (\JsonException) {
+        } catch (\JsonException $exception) {
+            $this->log('warning', 'Invalid message: {reason}', ['reason' => $exception->getMessage(), 'bytes' => \strlen($line)]);
             $this->respond(new ErrorResponse(null, new Error(ErrorCode::ParseError, 'Parse error')));
 
             return;
         }
 
         if (!\is_array($data)) {
+            $this->log('warning', 'Invalid message: {reason}', ['reason' => 'The message is not an object.', 'bytes' => \strlen($line)]);
             $this->respond(self::invalidRequest(null));
 
             return;
@@ -226,12 +291,14 @@ final class Connection
 
         try {
             $message = Message::fromArray($data);
-        } catch (\InvalidArgumentException) {
+        } catch (\InvalidArgumentException $exception) {
             $id = $data['id'] ?? null;
+            $context = ['reason' => $exception->getMessage()] + self::envelope($line, $data);
 
             if (\array_key_exists('result', $data) || \array_key_exists('error', $data)) {
                 // An unreadable response is never answered, which would be a response to a response: the request
                 // it seems to answer fails instead of waiting forever.
+                $this->log('warning', 'Invalid response: {reason}', $context);
                 if (\is_int($id) || \is_string($id)) {
                     $this->settle($id, null, new Error(ErrorCode::InvalidRequest, 'Invalid response'));
                 }
@@ -239,6 +306,7 @@ final class Connection
                 return;
             }
 
+            $this->log('warning', 'Invalid request: {reason}', $context);
             $this->respond(self::invalidRequest(\is_int($id) || \is_string($id) ? $id : null));
 
             return;
@@ -319,16 +387,17 @@ final class Connection
 
         $canceller = new DeferredCancellation();
         $idKey = null !== $request && null !== $request->id ? self::key($request->id) : null;
-        $this->start($this->nextTicket++, $idKey, $canceller, async($this->serve(...), $handler, $params, $canceller, $request));
+        $this->start($this->nextTicket++, $idKey, $canceller, async($this->serve(...), $handler, $message->method, $params, $canceller, $request));
     }
 
     /**
      * Runs the handler of a request or notification and answers the request.
      *
      * @param callable(array<string, mixed>, Cancellation): array<string, mixed> $handler
+     * @param string                                                             $method  the method the handler answers
      * @param array<string, mixed>                                               $params
      */
-    private function serve(callable $handler, array $params, DeferredCancellation $canceller, ?Request $request): void
+    private function serve(callable $handler, string $method, array $params, DeferredCancellation $canceller, ?Request $request): void
     {
         $cancelled = false;
         $subscription = $canceller->getCancellation()->subscribe(static function () use (&$cancelled): void {
@@ -339,10 +408,17 @@ final class Connection
             $result = $handler($params, $canceller->getCancellation());
             $response = null === $request ? null : new Response($request->id, $result);
         } catch (JsonRpcException $exception) {
+            if (null === $request) {
+                // A notification is never answered, so the error would vanish.
+                $this->log('warning', 'A notification handler failed: {reason}', ['method' => $method, 'code' => $exception->error->code, 'reason' => $exception->error->message]);
+            }
             $response = null === $request ? null : new ErrorResponse($request->id, $exception->error);
         } catch (\Throwable $exception) {
             // A handler that gives up once its request was cancelled is answered as cancelled, whatever it throws.
             $cancelled = $cancelled || $exception instanceof CancelledException;
+            if (!$cancelled) {
+                $this->log('error', 'A handler failed: {reason}', ['method' => $method, 'reason' => $exception->getMessage(), 'exception' => $exception]);
+            }
             $response = null === $request ? null : new ErrorResponse($request->id, new Error(
                 $cancelled ? ErrorCode::RequestCancelled : ErrorCode::InternalError,
                 $cancelled ? 'Request cancelled' : 'Internal error',
@@ -393,8 +469,9 @@ final class Connection
             $this->send($response);
         } catch (ConnectionClosedException) {
             // Nothing can be answered anymore.
-        } catch (\InvalidArgumentException) {
+        } catch (\InvalidArgumentException $exception) {
             // Whatever cannot be encoded is replaced by an internal error, which always can.
+            $this->log('error', 'A response could not be encoded: {reason}', ['id' => $response->id, 'reason' => $exception->getMessage()]);
             $this->answer(new ErrorResponse($response->id, new Error(ErrorCode::InternalError, 'Internal error')));
         }
     }

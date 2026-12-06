@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Schema;
  */
 final class ReadTextFileRequest implements \JsonSerializable
 {
+    public const string METHOD = 'fs/read_text_file';
+
+    public const string SIDE = 'client';
+
     /**
      * @param                           $sessionId the session ID for this request
      * @param                           $path      absolute path to the file to read
