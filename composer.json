@@ -14,8 +14,12 @@
     "php": "^8.3",
     "amphp/amp": "^3",
     "amphp/byte-stream": "^2.1.2",
+    "amphp/process": "^2.1.2",
     "psr/log": "^3.0",
     "revolt/event-loop": "^1"
+  },
+  "suggest": {
+    "ext-posix": "Required to start an agent process with ProcessTransport on POSIX"
   },
   "require-dev": {
     "deptrac/deptrac": "^4.0",

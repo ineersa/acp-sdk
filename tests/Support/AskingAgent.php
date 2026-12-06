@@ -24,6 +24,7 @@ use Ineersa\AcpSdk\Schema\PermissionOption;
 use Ineersa\AcpSdk\Schema\PermissionOptionKind;
 use Ineersa\AcpSdk\Schema\PromptRequest;
 use Ineersa\AcpSdk\Schema\PromptResponse;
+use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Cancelled;
 use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Selected;
 use Ineersa\AcpSdk\Schema\RequestPermissionRequest;
 use Ineersa\AcpSdk\Schema\SessionNotification;
@@ -65,9 +66,15 @@ final class AskingAgent extends Agent
             ],
         ))->await();
 
-        $this->chosen = $permission->outcome instanceof Selected ? $permission->outcome->optionId : 'none';
+        // A permission the client cancelled is a turn cancelled: nothing was run.
+        $cancelled = $permission->outcome instanceof Cancelled;
+        $this->chosen = match (true) {
+            $permission->outcome instanceof Selected => $permission->outcome->optionId,
+            $cancelled => 'cancelled',
+            default => 'none',
+        };
 
-        return new PromptResponse(StopReason::EndTurn);
+        return new PromptResponse($cancelled ? StopReason::Cancelled : StopReason::EndTurn);
     }
 
     public function cancel(CancelNotification $notification): void

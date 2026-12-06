@@ -12,6 +12,7 @@ namespace Ineersa\AcpSdk\Agent;
 use Amp\Cancellation;
 use Amp\Future;
 use Ineersa\AcpSdk\JsonRpc\Connection;
+use Ineersa\AcpSdk\JsonRpc\DtoBinding;
 use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
 use Ineersa\AcpSdk\Schema\AuthenticateRequest;
 use Ineersa\AcpSdk\Schema\CancelNotification;
@@ -22,8 +23,6 @@ use Ineersa\AcpSdk\Schema\CreateElicitationResponse;
 use Ineersa\AcpSdk\Schema\CreateTerminalRequest;
 use Ineersa\AcpSdk\Schema\CreateTerminalResponse;
 use Ineersa\AcpSdk\Schema\DeleteSessionRequest;
-use Ineersa\AcpSdk\Schema\Error;
-use Ineersa\AcpSdk\Schema\ErrorCode;
 use Ineersa\AcpSdk\Schema\InitializeRequest;
 use Ineersa\AcpSdk\Schema\KillTerminalRequest;
 use Ineersa\AcpSdk\Schema\KillTerminalResponse;
@@ -246,102 +245,19 @@ final class AgentConnection
     {
         $agent = $this->agent;
 
-        $this->connection->register(InitializeRequest::METHOD, self::answer(InitializeRequest::fromArray(...), $agent->initialize(...)));
-        $this->connection->register(AuthenticateRequest::METHOD, self::answer(AuthenticateRequest::fromArray(...), $agent->authenticate(...)));
-        $this->connection->register(LogoutRequest::METHOD, self::answer(LogoutRequest::fromArray(...), $agent->logout(...)));
-        $this->connection->register(NewSessionRequest::METHOD, self::answerCancellable(NewSessionRequest::fromArray(...), $agent->newSession(...)));
-        $this->connection->register(LoadSessionRequest::METHOD, self::answerCancellable(LoadSessionRequest::fromArray(...), $agent->loadSession(...)));
-        $this->connection->register(ResumeSessionRequest::METHOD, self::answerCancellable(ResumeSessionRequest::fromArray(...), $agent->resumeSession(...)));
-        $this->connection->register(ListSessionsRequest::METHOD, self::answer(ListSessionsRequest::fromArray(...), $agent->listSessions(...)));
-        $this->connection->register(CloseSessionRequest::METHOD, self::answer(CloseSessionRequest::fromArray(...), $agent->closeSession(...)));
-        $this->connection->register(DeleteSessionRequest::METHOD, self::answer(DeleteSessionRequest::fromArray(...), $agent->deleteSession(...)));
-        $this->connection->register(PromptRequest::METHOD, self::answerCancellable(PromptRequest::fromArray(...), $agent->prompt(...)));
-        $this->connection->register(SetSessionModeRequest::METHOD, self::answer(SetSessionModeRequest::fromArray(...), $agent->setSessionMode(...)));
-        $this->connection->register(SetSessionConfigOptionRequest::METHOD, self::answer(SetSessionConfigOptionRequest::fromArray(...), $agent->setSessionConfigOption(...)));
-        $this->connection->register(CancelNotification::METHOD, self::answerNotification(CancelNotification::fromArray(...), $agent->cancel(...)));
-    }
-
-    /**
-     * Answers a request with what the handler returns for the request the params build.
-     *
-     * @template TRequest of object
-     *
-     * @param callable(array<string, mixed>): TRequest $build
-     * @param callable(TRequest): \JsonSerializable    $handler
-     *
-     * @return callable(array<string, mixed>, Cancellation): array<string, mixed>
-     */
-    private static function answer(callable $build, callable $handler): callable
-    {
-        return static function (array $params) use ($build, $handler): array {
-            return self::payload($handler(self::build($build, $params)));
-        };
-    }
-
-    /**
-     * Answers a request with what the handler returns for the request the params build, handing it the cancellation too.
-     *
-     * @template TRequest of object
-     *
-     * @param callable(array<string, mixed>): TRequest            $build
-     * @param callable(TRequest, Cancellation): \JsonSerializable $handler
-     *
-     * @return callable(array<string, mixed>, Cancellation): array<string, mixed>
-     */
-    private static function answerCancellable(callable $build, callable $handler): callable
-    {
-        return static function (array $params, Cancellation $cancellation) use ($build, $handler): array {
-            return self::payload($handler(self::build($build, $params), $cancellation));
-        };
-    }
-
-    /**
-     * Hands a notification to the handler; a notification is never answered.
-     *
-     * @template TNotification of object
-     *
-     * @param callable(array<string, mixed>): TNotification $build
-     * @param callable(TNotification): void                 $handler
-     *
-     * @return callable(array<string, mixed>, Cancellation): array<string, mixed>
-     */
-    private static function answerNotification(callable $build, callable $handler): callable
-    {
-        return static function (array $params) use ($build, $handler): array {
-            $handler(self::build($build, $params));
-
-            return [];
-        };
-    }
-
-    /**
-     * Builds a DTO from the params of a message, or throws the error to answer with.
-     *
-     * @template T of object
-     *
-     * @param callable(array<string, mixed>): T $build
-     * @param array<string, mixed>              $data
-     *
-     * @return T
-     */
-    private static function build(callable $build, array $data): object
-    {
-        try {
-            return $build($data);
-        } catch (\InvalidArgumentException $exception) {
-            throw new JsonRpcException(new Error(ErrorCode::InvalidParams, 'Invalid params', $exception->getMessage()));
-        }
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function payload(\JsonSerializable $message): array
-    {
-        /** @var array<string, mixed>|\stdClass $data */
-        $data = $message->jsonSerialize();
-
-        return (array) $data;
+        $this->connection->register(InitializeRequest::METHOD, DtoBinding::answer(InitializeRequest::fromArray(...), $agent->initialize(...)));
+        $this->connection->register(AuthenticateRequest::METHOD, DtoBinding::answer(AuthenticateRequest::fromArray(...), $agent->authenticate(...)));
+        $this->connection->register(LogoutRequest::METHOD, DtoBinding::answer(LogoutRequest::fromArray(...), $agent->logout(...)));
+        $this->connection->register(NewSessionRequest::METHOD, DtoBinding::answerCancellable(NewSessionRequest::fromArray(...), $agent->newSession(...)));
+        $this->connection->register(LoadSessionRequest::METHOD, DtoBinding::answerCancellable(LoadSessionRequest::fromArray(...), $agent->loadSession(...)));
+        $this->connection->register(ResumeSessionRequest::METHOD, DtoBinding::answerCancellable(ResumeSessionRequest::fromArray(...), $agent->resumeSession(...)));
+        $this->connection->register(ListSessionsRequest::METHOD, DtoBinding::answer(ListSessionsRequest::fromArray(...), $agent->listSessions(...)));
+        $this->connection->register(CloseSessionRequest::METHOD, DtoBinding::answer(CloseSessionRequest::fromArray(...), $agent->closeSession(...)));
+        $this->connection->register(DeleteSessionRequest::METHOD, DtoBinding::answer(DeleteSessionRequest::fromArray(...), $agent->deleteSession(...)));
+        $this->connection->register(PromptRequest::METHOD, DtoBinding::answerCancellable(PromptRequest::fromArray(...), $agent->prompt(...)));
+        $this->connection->register(SetSessionModeRequest::METHOD, DtoBinding::answer(SetSessionModeRequest::fromArray(...), $agent->setSessionMode(...)));
+        $this->connection->register(SetSessionConfigOptionRequest::METHOD, DtoBinding::answer(SetSessionConfigOptionRequest::fromArray(...), $agent->setSessionConfigOption(...)));
+        $this->connection->register(CancelNotification::METHOD, DtoBinding::answerNotification(CancelNotification::fromArray(...), $agent->cancel(...)));
     }
 
     /**
@@ -349,7 +265,7 @@ final class AgentConnection
      */
     private function notify(string $method, \JsonSerializable $notification): void
     {
-        $this->connection->sendNotification($method, self::payload($notification));
+        DtoBinding::notify($this->connection, $method, $notification);
     }
 
     /**
@@ -358,21 +274,13 @@ final class AgentConnection
      * @template TResponse of object
      *
      * @param callable(array<string, mixed>): TResponse $build
-     * @param ?Cancellation                             $cancellation cancelling it sends $/cancel_request to the client and fails the future
+     * @param ?Cancellation                             $cancellation requested, it sends $/cancel_request to the client
+     *                                                                and fails the future with a CancelledException
      *
      * @return Future<TResponse>
      */
     private function request(string $method, \JsonSerializable $request, callable $build, ?Cancellation $cancellation = null): Future
     {
-        return $this->connection
-            ->sendRequest($method, self::payload($request), $cancellation)
-            ->map(static function (mixed $result) use ($method, $build): object {
-                // An empty result is read as an empty object: on the wire, {} and [] cannot be told apart there.
-                if (!\is_array($result) || ([] !== $result && array_is_list($result))) {
-                    throw new \InvalidArgumentException("The result of {$method} must be an object.");
-                }
-
-                return $build($result);
-            });
+        return DtoBinding::request($this->connection, $method, $request, $build, $cancellation);
     }
 }

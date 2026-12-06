@@ -11,6 +11,7 @@ namespace Ineersa\AcpSdk\Transport;
 
 use Amp\ByteStream\ClosedException;
 use Amp\ByteStream\ReadableStream;
+use Amp\ByteStream\ResourceStream;
 use Amp\ByteStream\StreamException;
 use Amp\ByteStream\WritableStream;
 use Amp\CancelledException;
@@ -29,8 +30,21 @@ final class StreamTransport implements Transport
      */
     public const DEFAULT_MAX_LINE_LENGTH = 4 * 1024 * 1024;
 
+    /**
+     * The most read from the stream once its end was announced. What the process feeding it left in the pipe holds
+     * far less: this only bounds what a process started by it keeps writing to it.
+     */
+    private const int EXIT_DRAIN = 1 << 20;
+
     private string $buffer = '';
     private bool $closed = false;
+
+    /**
+     * Set by endInput(): the stream is read no further once what the process feeding it left in it is taken in, which
+     * happens in the receive() that was waiting, once its read is over, so that nothing is read past what it got.
+     */
+    private bool $ending = false;
+    private bool $taken = false;
 
     /**
      * Set to false when the process, not the transport, owns the streams: closing a standard stream through the
@@ -77,11 +91,24 @@ final class StreamTransport implements Transport
             if (false === $newline) {
                 $this->checkLength($this->buffer);
 
+                if ($this->ending) {
+                    if (!$this->taken) {
+                        // The read that was waiting is over: what the stream still holds is taken in, once.
+                        $this->taken = true;
+                        $this->drain();
+                        continue;
+                    }
+
+                    // The input ended: whatever is left is an unterminated final line.
+                    return $this->finalLine();
+                }
+
                 try {
                     $chunk = $this->readable->read($this->canceller->getCancellation());
                 } catch (CancelledException) {
-                    // Closed while waiting: nothing is read anymore.
-                    return null;
+                    // Either way, closed while waiting or the input ended while waiting: the loop sees which, and
+                    // reads nothing more, or takes in what is left.
+                    continue;
                 } catch (ClosedException) {
                     // The stream was closed while waiting: it has ended.
                     $chunk = null;
@@ -89,12 +116,7 @@ final class StreamTransport implements Transport
 
                 if (null === $chunk) {
                     // The stream ended: whatever is left is an unterminated final line.
-                    $line = $this->buffer;
-                    $this->buffer = '';
-                    $this->checkLength($line);
-                    $line = rtrim($line, "\r");
-
-                    return '' === $line ? null : $line;
+                    return $this->finalLine();
                 }
 
                 $this->buffer .= $chunk;
@@ -115,6 +137,22 @@ final class StreamTransport implements Transport
         }
 
         return null;
+    }
+
+    /**
+     * Ends the input as when the process feeding the stream has exited: what it left in the stream is still delivered,
+     * a last line it did not terminate included, then receive() returns null. The end of the stream itself is not
+     * waited for, since a process started by the one that exited may keep it from ever coming: at most a mebibyte is
+     * read past the exit, whatever such a process goes on writing.
+     */
+    public function endInput(): void
+    {
+        if ($this->closed || $this->ending) {
+            return;
+        }
+
+        $this->ending = true;
+        $this->canceller->cancel();
     }
 
     public function send(string $message): void
@@ -144,6 +182,36 @@ final class StreamTransport implements Transport
             $this->readable->close();
             $this->writable->close();
         }
+    }
+
+    /**
+     * Takes in what the stream holds without waiting for more, which only a stream backed by a resource can be asked:
+     * at most EXIT_DRAIN bytes, so that a process started by the one that exited, writing on, keeps neither this
+     * from returning nor the event loop from running.
+     */
+    private function drain(): void
+    {
+        if (!$this->readable instanceof ResourceStream) {
+            return;
+        }
+
+        $resource = $this->readable->getResource();
+        $left = self::EXIT_DRAIN;
+        while (\is_resource($resource) && 0 < $left && \is_string($chunk = fread($resource, min(8192, $left))) && '' !== $chunk) {
+            $this->buffer .= $chunk;
+            $left -= \strlen($chunk);
+        }
+    }
+
+    /**
+     * The line the input ended before a newline ended it, if any.
+     */
+    private function finalLine(): ?string
+    {
+        $line = rtrim($this->buffer, "\r");
+        $this->buffer = '';
+
+        return '' === $line ? null : $line;
     }
 
     /**

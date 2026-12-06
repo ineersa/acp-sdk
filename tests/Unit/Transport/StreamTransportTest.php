@@ -14,6 +14,7 @@ use Amp\ByteStream\Pipe;
 use Amp\ByteStream\ReadableBuffer;
 use Amp\ByteStream\StreamException;
 use Amp\ByteStream\WritableBuffer;
+use Ineersa\AcpSdk\Tests\Support\HeldStream;
 use Ineersa\AcpSdk\Tests\Support\Loop;
 use Ineersa\AcpSdk\Transport\StreamTransport;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -46,6 +47,33 @@ final class StreamTransportTest extends TestCase
         });
 
         $this->assertSame(['{"id":1}', '{"id":2}', '{"id":3}', null], $lines);
+    }
+
+    public function testOnceTheInputEndedAMebibyteOfWhatTheStreamHoldsIsReadAtMost(): void
+    {
+        // Two mebibytes in lines of 64 KiB, as the output of a process that exited may hold, and more keeps coming.
+        $held = fopen('php://temp', 'r+');
+        if (false === $held) {
+            $this->fail('The temporary stream could not be opened.');
+        }
+        fwrite($held, str_repeat(str_repeat('x', 65535)."\n", 32));
+        rewind($held);
+
+        $transport = new StreamTransport(new HeldStream($held), new WritableBuffer());
+        $lines = Loop::run(static function () use ($transport): int {
+            // Ends the input while the transport waits in its read, as the exit of the process feeding it does.
+            async($transport->endInput(...));
+
+            $lines = 0;
+            while (null !== $transport->receive()) {
+                ++$lines;
+            }
+
+            return $lines;
+        });
+        fclose($held);
+
+        $this->assertSame(16, $lines, 'Past the end of the input, a mebibyte is read at most: what a process started by the one that exited keeps writing is not waited for.');
     }
 
     public function testSendWritesOneLinePerMessage(): void

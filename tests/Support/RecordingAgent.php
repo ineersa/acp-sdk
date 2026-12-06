@@ -45,7 +45,6 @@ use Ineersa\AcpSdk\Schema\SetSessionModeResponse;
 final class RecordingAgent extends Agent
 {
     /** @var list<array{string, object, Cancellation|null}> the method, the request and its cancellation, in call order */
-    /** @var list<array{string, object, Cancellation|null}> */
     public array $calls = [];
 
     /** @var array<string, object> what a method answers, by method name */

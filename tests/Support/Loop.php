@@ -10,6 +10,7 @@
 namespace Ineersa\AcpSdk\Tests\Support;
 
 use Revolt\EventLoop;
+use Revolt\EventLoop\UncaughtThrowable;
 
 use function Amp\async;
 
@@ -38,9 +39,20 @@ final class Loop
             ->catch(static function (\Throwable $exception) use (&$failure, $watchdog): void {
                 $failure = $exception;
                 EventLoop::cancel($watchdog);
+
+                // Thrown into the loop, which stops it at once: whatever the closure left running, such as a
+                // process or a peer, must not keep the test waiting for a failure that is already known.
+                EventLoop::queue(static fn (): never => throw $exception);
             })
             ->ignore();
-        EventLoop::run();
+
+        try {
+            EventLoop::run();
+        } catch (UncaughtThrowable $uncaught) {
+            if (null === $failure || $uncaught->getPrevious() !== $failure) {
+                throw $uncaught;
+            }
+        }
 
         if (null !== $failure) {
             throw $failure;

@@ -14,6 +14,8 @@ use Amp\ByteStream\WritableBuffer;
 use Amp\Future;
 use Ineersa\AcpSdk\Agent\Agent;
 use Ineersa\AcpSdk\Agent\AgentConnection;
+use Ineersa\AcpSdk\Client\Client;
+use Ineersa\AcpSdk\Client\ClientConnection;
 use Ineersa\AcpSdk\JsonRpc\Connection;
 use Ineersa\AcpSdk\Transport\StreamTransport;
 use Ineersa\AcpSdk\Transport\Transport;
@@ -27,8 +29,8 @@ use function Amp\async;
  *
  * Everything runs in the event loop: call these methods from a closure given to Loop::run().
  *
- * Built with a bind callable, the peer holds the AgentConnection it builds over the transport instead, and
- * `connection` is the connection underneath it.
+ * Built with a bind callable, the peer holds the AgentConnection or the ClientConnection it builds over the
+ * transport instead, and `connection` is the connection underneath it.
  */
 final class Peer
 {
@@ -47,16 +49,23 @@ final class Peer
     public readonly ?AgentConnection $agent;
 
     /**
-     * @param (callable(Transport): AgentConnection)|null $bind   builds the AgentConnection under test over the transport
-     * @param LoggerInterface                             $logger receives what the bare connection cannot answer
+     * The ClientConnection under test, when the peer was built around one.
+     */
+    public readonly ?ClientConnection $client;
+
+    /**
+     * @param (callable(Transport): (AgentConnection|ClientConnection))|null $bind   builds the typed connection under test over the transport
+     * @param LoggerInterface                                                $logger receives what the bare connection cannot answer
      */
     public function __construct(?callable $bind = null, LoggerInterface $logger = new NullLogger())
     {
         $this->toConnection = new Pipe(1 << 20);
         $fromConnection = new Pipe(1 << 20);
         $transport = new StreamTransport($this->toConnection->getSource(), $fromConnection->getSink());
-        $this->agent = null === $bind ? null : $bind($transport);
-        $this->connection = $this->agent?->connection() ?? new Connection($transport, $logger);
+        $bound = null === $bind ? null : $bind($transport);
+        $this->agent = $bound instanceof AgentConnection ? $bound : null;
+        $this->client = $bound instanceof ClientConnection ? $bound : null;
+        $this->connection = $bound?->connection() ?? new Connection($transport, $logger);
         $this->answers = new StreamTransport($fromConnection->getSource(), new WritableBuffer());
     }
 
@@ -93,13 +102,45 @@ final class Peer
     }
 
     /**
+     * A peer around a ClientConnection bound to the client the factory builds with it.
+     *
+     * @template TClient of Client
+     *
+     * @param callable(ClientConnection): TClient $client
+     *
+     * @return array{self, TClient}
+     */
+    public static function forClient(callable $client, ?LoggerInterface $logger = null): array
+    {
+        /** @var \ArrayObject<string, TClient> $created */
+        $created = new \ArrayObject();
+        $peer = new self(
+            static fn (Transport $transport): ClientConnection => new ClientConnection(
+                static function (ClientConnection $connection) use ($client, $created): Client {
+                    return $created['client'] = $client($connection);
+                },
+                $transport,
+                $logger ?? new NullLogger(),
+            ),
+        );
+        /** @var TClient|null $instance */
+        $instance = $created['client'] ?? null;
+
+        if (!$instance instanceof Client) {
+            throw new \LogicException('The client was not created.');
+        }
+
+        return [$peer, $instance];
+    }
+
+    /**
      * Starts reading for the connection.
      *
      * @return Future<mixed> completes when the connection has closed
      */
     public function start(): Future
     {
-        return async(($this->agent ?? $this->connection)->run(...));
+        return async(($this->agent ?? $this->client ?? $this->connection)->run(...));
     }
 
     /**
