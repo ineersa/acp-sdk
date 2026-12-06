@@ -16,6 +16,10 @@ deptrac:
       collectors:
         - type: classNameRegex
           value: '#^Ineersa\\AcpSdk\\Transport\\#'
+    - name: Amp
+      collectors:
+        - type: classNameRegex
+          value: '#^(Amp|Revolt)\\#'
     - name: Agent
       collectors:
         - type: classNameRegex
@@ -26,10 +30,13 @@ deptrac:
           value: '#^Ineersa\\AcpSdk\\Client\\#'
   ruleset:
     Schema: []
+    Amp: []
+    Transport:
+      - Amp
     JsonRpc:
       - Schema
-    Transport:
-      - Schema
+      - Transport
+      - Amp
     Agent:
       - Schema
       - JsonRpc
