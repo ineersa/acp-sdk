@@ -1,0 +1,432 @@
+<?php
+
+/*
+ * This file is part of ineersa/acp-sdk.
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace Ineersa\AcpSdk\JsonRpc;
+
+use Amp\Cancellation;
+use Amp\CancelledException;
+use Amp\DeferredCancellation;
+use Amp\DeferredFuture;
+use Amp\Future;
+use Ineersa\AcpSdk\Schema\Error;
+use Ineersa\AcpSdk\Schema\ErrorCode;
+use Ineersa\AcpSdk\Transport\Transport;
+
+use function Amp\async;
+
+/**
+ * One end of a JSON-RPC 2.0 connection over a transport; the agent side and the client side use the same class.
+ */
+final class Connection
+{
+    /**
+     * Notification asking the peer to stop working on a request; its params carry the request id as `requestId`.
+     */
+    public const CANCEL_REQUEST = '$/cancel_request';
+
+    /** @var array<string, callable(array<string, mixed>, Cancellation): array<string, mixed>> */
+    private array $handlers = [];
+
+    /** @var array<string, array{future: DeferredFuture<mixed>, subscription: ?array{Cancellation, string}}> */
+    private array $pending = [];
+
+    /**
+     * The fibers started for the peer, by ticket: the cancellation of a handler, null for a direct answer, and
+     * the future that completes once it has answered.
+     *
+     * @var array<int, array{?DeferredCancellation, Future<mixed>}>
+     */
+    private array $running = [];
+
+    /** @var array<string, int> the ticket of the handler answering each incoming request that can be cancelled */
+    private array $incoming = [];
+
+    private int $nextId = 1;
+    private int $nextTicket = 1;
+    private bool $closed = false;
+    private bool $draining = false;
+    private ?ConnectionClosedException $closedException = null;
+
+    public function __construct(
+        private readonly Transport $transport,
+    ) {
+    }
+
+    /**
+     * Registers the handler of a request or notification method.
+     *
+     * The handler receives the params and a cancellation that is requested when the peer cancels the request
+     * or the connection closes. Its return value is the result of a request; for a notification it is ignored.
+     * Every call runs in its own fiber, so a slow handler does not delay the other messages.
+     *
+     * @param callable(array<string, mixed>, Cancellation): array<string, mixed> $handler
+     */
+    public function register(string $method, callable $handler): void
+    {
+        $this->handlers[$method] = $handler;
+    }
+
+    /**
+     * Sends a request.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @return Future<mixed> resolves with the decoded result; fails with JsonRpcException when the peer answers
+     *                       with an error, with CancelledException when the cancellation is requested and with
+     *                       ConnectionClosedException when the connection closes first. Call ignore() on it when it is not awaited.
+     *
+     * @throws ConnectionClosedException when the connection is closed or its input has ended
+     */
+    public function sendRequest(string $method, array $params = [], ?Cancellation $cancellation = null): Future
+    {
+        if (null !== $cancellation && $cancellation->isRequested()) {
+            return Future::error(new CancelledException());
+        }
+
+        if ($this->closed || $this->draining) {
+            throw $this->closedException();
+        }
+
+        $id = $this->nextId++;
+        $key = self::key($id);
+        $deferred = new DeferredFuture();
+        $subscription = null;
+        if (null !== $cancellation) {
+            $subscription = [$cancellation, $cancellation->subscribe(function (CancelledException $exception) use ($id, $key, $deferred): void {
+                if (!isset($this->pending[$key])) {
+                    return; // The answer arrived first.
+                }
+
+                $this->forget($key);
+                $deferred->error($exception);
+
+                try {
+                    $this->sendNotification(self::CANCEL_REQUEST, ['requestId' => $id]);
+                } catch (ConnectionClosedException) {
+                    // The peer is gone: there is nothing left to cancel.
+                }
+            })];
+        }
+
+        $this->pending[$key] = ['future' => $deferred, 'subscription' => $subscription];
+        try {
+            $this->send(new Request($id, $method, $params));
+        } catch (\Throwable $exception) {
+            $this->forget($key);
+            // close() may have failed the request already; its future is never handed out.
+            $deferred->getFuture()->ignore();
+
+            throw $exception;
+        }
+
+        return $deferred->getFuture();
+    }
+
+    /**
+     * Sends a notification; the peer never answers it.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @throws ConnectionClosedException when the connection is closed
+     */
+    public function sendNotification(string $method, array $params = []): void
+    {
+        $this->send(new Notification($method, $params));
+    }
+
+    /**
+     * Reads messages until the stream ends or the connection is closed, then closes the connection.
+     *
+     * On the end of the stream no request can be sent anymore and the handlers still running are cancelled as on
+     * close(), but their answers are sent before the transport is closed. Call it from a fiber while the event
+     * loop runs; it returns once the connection is closed and the handlers started for the peer have finished.
+     */
+    public function run(): void
+    {
+        try {
+            while (null !== ($line = $this->transport->receive())) {
+                $this->handle($line);
+            }
+
+            $this->draining = true;
+            $this->stop();
+            foreach ($this->running as $running) {
+                $running[1]->await();
+            }
+        } finally {
+            $this->close();
+        }
+    }
+
+    /**
+     * Closes the transport, fails every pending outgoing request with one connection-closed exception and
+     * requests the cancellation of the handlers still running.
+     */
+    public function close(): void
+    {
+        if ($this->closed) {
+            return;
+        }
+
+        $this->closed = true;
+        $this->stop();
+        $this->transport->close();
+    }
+
+    /**
+     * Fails every pending outgoing request and requests the cancellation of the handlers still running.
+     */
+    private function stop(): void
+    {
+        $exception = $this->closedException();
+
+        foreach ($this->pending as $key => $pending) {
+            unset($this->pending[$key]);
+            if (null !== $pending['subscription']) {
+                $pending['subscription'][0]->unsubscribe($pending['subscription'][1]);
+            }
+            $pending['future']->error($exception);
+        }
+
+        foreach ($this->running as $running) {
+            $running[0]?->cancel($exception);
+        }
+    }
+
+    /**
+     * @param string|int|null $id the id to answer, null when the request cannot be identified
+     */
+    private static function invalidRequest(string|int|null $id): ErrorResponse
+    {
+        return new ErrorResponse($id, new Error(ErrorCode::InvalidRequest, 'Invalid request'));
+    }
+
+    private function handle(string $line): void
+    {
+        try {
+            /** @var array<string, mixed> $data */
+            $data = json_decode($line, true, 512, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            $this->respond(new ErrorResponse(null, new Error(ErrorCode::ParseError, 'Parse error')));
+
+            return;
+        }
+
+        if (!\is_array($data)) {
+            $this->respond(self::invalidRequest(null));
+
+            return;
+        }
+
+        try {
+            $message = Message::fromArray($data);
+        } catch (\InvalidArgumentException) {
+            $id = $data['id'] ?? null;
+
+            if (\array_key_exists('result', $data) || \array_key_exists('error', $data)) {
+                // An unreadable response is never answered, which would be a response to a response: the request
+                // it seems to answer fails instead of waiting forever.
+                if (\is_int($id) || \is_string($id)) {
+                    $this->settle($id, null, new Error(ErrorCode::InvalidRequest, 'Invalid response'));
+                }
+
+                return;
+            }
+
+            $this->respond(self::invalidRequest(\is_int($id) || \is_string($id) ? $id : null));
+
+            return;
+        }
+
+        $this->dispatch($message);
+    }
+
+    private function dispatch(Request|Notification|Response|ErrorResponse $message): void
+    {
+        if ($message instanceof Request || $message instanceof Notification) {
+            $this->handleMethod($message);
+        } elseif (null !== $message->id) {
+            $this->settle($message->id, $message instanceof Response ? $message->result : null, $message instanceof ErrorResponse ? $message->error : null);
+        }
+    }
+
+    /**
+     * Completes the outgoing request with this id; a response to an unknown id is ignored.
+     */
+    private function settle(string|int $id, mixed $result, ?Error $error = null): void
+    {
+        $key = self::key($id);
+        $pending = $this->pending[$key] ?? null;
+        if (null === $pending) {
+            return;
+        }
+
+        $this->forget($key);
+        if (null !== $error) {
+            $pending['future']->error(new JsonRpcException($error));
+        } else {
+            $pending['future']->complete($result);
+        }
+    }
+
+    /**
+     * Forgets an outgoing request and stops following the cancellation of its caller.
+     */
+    private function forget(string $key): void
+    {
+        $pending = $this->pending[$key] ?? null;
+        if (null === $pending) {
+            return;
+        }
+
+        unset($this->pending[$key]);
+        if (null !== $pending['subscription']) {
+            $pending['subscription'][0]->unsubscribe($pending['subscription'][1]);
+        }
+    }
+
+    private function handleMethod(Request|Notification $message): void
+    {
+        $request = $message instanceof Request ? $message : null;
+        $params = $message->params ?? [];
+
+        if (null === $request && self::CANCEL_REQUEST === $message->method) {
+            $requestId = $params['requestId'] ?? null;
+            if (\is_int($requestId) || \is_string($requestId)) {
+                $ticket = $this->incoming[self::key($requestId)] ?? null;
+                if (null !== $ticket) {
+                    $this->running[$ticket][0]?->cancel();
+                }
+            }
+
+            return;
+        }
+
+        $handler = $this->handlers[$message->method] ?? null;
+        if (null === $handler) {
+            if (null !== $request) {
+                $this->respond(new ErrorResponse($request->id, new Error(ErrorCode::MethodNotFound, 'Method not found')));
+            }
+
+            return;
+        }
+
+        $canceller = new DeferredCancellation();
+        $idKey = null !== $request && null !== $request->id ? self::key($request->id) : null;
+        $this->start($this->nextTicket++, $idKey, $canceller, async($this->serve(...), $handler, $params, $canceller, $request));
+    }
+
+    /**
+     * Runs the handler of a request or notification and answers the request.
+     *
+     * @param callable(array<string, mixed>, Cancellation): array<string, mixed> $handler
+     * @param array<string, mixed>                                               $params
+     */
+    private function serve(callable $handler, array $params, DeferredCancellation $canceller, ?Request $request): void
+    {
+        $cancelled = false;
+        $subscription = $canceller->getCancellation()->subscribe(static function () use (&$cancelled): void {
+            $cancelled = true;
+        });
+
+        try {
+            $result = $handler($params, $canceller->getCancellation());
+            $response = null === $request ? null : new Response($request->id, $result);
+        } catch (JsonRpcException $exception) {
+            $response = null === $request ? null : new ErrorResponse($request->id, $exception->error);
+        } catch (\Throwable $exception) {
+            // A handler that gives up once its request was cancelled is answered as cancelled, whatever it throws.
+            $cancelled = $cancelled || $exception instanceof CancelledException;
+            $response = null === $request ? null : new ErrorResponse($request->id, new Error(
+                $cancelled ? ErrorCode::RequestCancelled : ErrorCode::InternalError,
+                $cancelled ? 'Request cancelled' : 'Internal error',
+            ));
+        } finally {
+            $canceller->getCancellation()->unsubscribe($subscription);
+        }
+
+        if (null !== $response) {
+            $this->answer($response);
+        }
+    }
+
+    /**
+     * Tracks a fiber started for the peer until it has answered.
+     *
+     * @param Future<mixed> $future completes once the fiber has answered
+     */
+    private function start(int $ticket, ?string $idKey, ?DeferredCancellation $canceller, Future $future): void
+    {
+        $this->running[$ticket] = [$canceller, $future];
+        if (null !== $idKey) {
+            $this->incoming[$idKey] = $ticket;
+        }
+
+        $future->ignore()->finally(function () use ($ticket, $idKey): void {
+            unset($this->running[$ticket]);
+            if (null !== $idKey && ($this->incoming[$idKey] ?? null) === $ticket) {
+                unset($this->incoming[$idKey]);
+            }
+        });
+    }
+
+    /**
+     * Answers outside the read loop, so that a write waiting for the peer to read does not stop the reading.
+     */
+    private function respond(Response|ErrorResponse $response): void
+    {
+        $this->start($this->nextTicket++, null, null, async($this->answer(...), $response));
+    }
+
+    /**
+     * Sends a response; a response that cannot be encoded is answered with an internal error instead.
+     */
+    private function answer(Response|ErrorResponse $response): void
+    {
+        try {
+            $this->send($response);
+        } catch (ConnectionClosedException) {
+            // Nothing can be answered anymore.
+        } catch (\InvalidArgumentException) {
+            // Whatever cannot be encoded is replaced by an internal error, which always can.
+            $this->answer(new ErrorResponse($response->id, new Error(ErrorCode::InternalError, 'Internal error')));
+        }
+    }
+
+    private function send(Request|Notification|Response|ErrorResponse $message): void
+    {
+        if ($this->closed || ($this->draining && $message instanceof Request)) {
+            throw $this->closedException();
+        }
+
+        try {
+            $line = json_encode($message, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE);
+        } catch (\Throwable $exception) {
+            throw new \InvalidArgumentException('The message cannot be encoded: '.$exception->getMessage(), 0, $exception);
+        }
+
+        try {
+            $this->transport->send($line);
+        } catch (\Throwable $exception) {
+            $closedException = $this->closedException ??= new ConnectionClosedException('The connection is closed.', 0, $exception);
+            $this->close();
+            throw $closedException;
+        }
+    }
+
+    private function closedException(): ConnectionClosedException
+    {
+        return $this->closedException ??= new ConnectionClosedException('The connection is closed.');
+    }
+
+    private static function key(int|string $id): string
+    {
+        return \is_int($id) ? "i{$id}" : "s{$id}";
+    }
+}

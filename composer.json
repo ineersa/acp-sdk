@@ -11,7 +11,10 @@
     "sdk"
   ],
   "require": {
-    "php": "^8.3"
+    "php": "^8.3",
+    "amphp/amp": "^3",
+    "amphp/byte-stream": "^2.1.2",
+    "revolt/event-loop": "^1"
   },
   "require-dev": {
     "deptrac/deptrac": "^4.0",
@@ -19,6 +22,9 @@
     "php-cs-fixer/shim": "^3.91",
     "phpstan/phpstan": "^2.2",
     "phpunit/phpunit": "^12.5"
+  },
+  "conflict": {
+    "amphp/pipeline": "<1.2.1 || 1.2.2"
   },
   "autoload": {
     "psr-4": {

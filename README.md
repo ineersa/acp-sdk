@@ -2,15 +2,17 @@
 
 Agent Client Protocol (ACP) SDK for PHP: agent and client sides.
 
-Work in progress. This repository currently ships the **schema layer** only: PHP
+Work in progress. This repository currently ships the **schema layer** (PHP
 value objects for every type of [ACP v1](https://github.com/agentclientprotocol/agent-client-protocol),
-generated from the official JSON schema. JSON-RPC, the transports and the
-`Agent` / `Client` implementations follow later.
+generated from the official JSON schema) and the **JSON-RPC layer** (a
+newline-delimited transport over amp streams and one symmetric `Connection`).
+The typed `Agent` and `Client` implementations follow later.
 
 ## Requirements
 
 - PHP 8.3 or later
-- No runtime dependencies
+- `amphp/amp` ^3, `amphp/byte-stream` ^2.1.2, `revolt/event-loop` ^1; `amphp/pipeline` before
+  1.2.1 and 1.2.2 are excluded, closing a connection over a pipe fails with them
 
 ## Installation
 
@@ -60,6 +62,60 @@ follows these rules instead of failing on it:
 - list items that fail to build are dropped; lists and maps that the schema marks
   as defaulting on `null` become an empty array;
 - unknown properties are dropped.
+
+## JSON-RPC connection
+
+`Ineersa\AcpSdk\JsonRpc\Connection` is one end of a JSON-RPC 2.0 connection;
+the agent side and the client side use the same class over any
+`Ineersa\AcpSdk\Transport\Transport`. `StreamTransport` carries one message
+per line over a pair of amp streams, and `StreamTransport::stdio()` uses the
+standard input and output of the process:
+
+```php
+use Ineersa\AcpSdk\JsonRpc\Connection;
+use Ineersa\AcpSdk\Transport\StreamTransport;
+use Revolt\EventLoop;
+use function Amp\async;
+
+$connection = new Connection(StreamTransport::stdio());
+
+$connection->register('initialize', static fn (array $params): array => [
+    'protocolVersion' => 1,
+    'agentCapabilities' => [],
+]);
+
+async($connection->run(...));
+EventLoop::run();
+```
+
+- A handler receives `(array $params, Cancellation $cancellation)`, runs in its
+  own fiber and returns the result of the request; a notification is never
+  answered. Params are always sent as an object, `{}` when empty, and an empty
+  result is sent as `{}` too.
+- A handler throws `JsonRpcException` with a `Schema\Error` to answer with that
+  error; any other exception becomes `-32603` without details, a
+  `CancelledException` becomes `-32800`, an unknown method is answered with
+  `-32601`, a malformed line with `-32700` or `-32600` and a message whose
+  `jsonrpc` is not `"2.0"` with `-32600`. A result that cannot be encoded is
+  answered with a bare `-32603`; a response that cannot be read is not
+  answered and fails the request it seems to answer with `-32600`.
+- A line longer than 4 MiB, the default maximum line length of `StreamTransport`
+  (a constructor argument), ends the reads with an `Amp\ByteStream\StreamException`.
+- `sendRequest()` returns an `Amp\Future` that resolves with the decoded
+  result and fails with `JsonRpcException`, `CancelledException` or
+  `ConnectionClosedException`; `sendNotification()` sends without expecting an
+  answer. A send that fails closes the connection and throws the same
+  `ConnectionClosedException`.
+- Cancelling the `Cancellation` given to `sendRequest()` sends
+  `$/cancel_request`; an incoming one cancels the cancellation of the matching
+  handler, which is answered as cancelled.
+- When the stream ends or `close()` is called, every pending request fails with
+  one `ConnectionClosedException`, the running handlers are cancelled and no
+  request can be sent anymore. On the end of the stream their answers are still
+  sent before the transport is closed, waiting for the peer to read them;
+  `close()` ends that wait, also while the standard input stays open.
+- Answers are written outside the read loop: a peer that reads slowly does not
+  stop the messages it sends from being handled.
 
 ## Generated code
 
