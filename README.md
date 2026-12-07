@@ -63,8 +63,10 @@ follows these rules instead of failing on it:
 - an optional property with the wrong type is treated as absent (`null`);
 - an unknown enum value is kept as the raw `string`/`int` next to the enum cases
   (`ToolKind::Read` or `'something_new'`) and serialized back as received;
-- an unknown union variant is kept verbatim in `Union\UnknownUnion`, whose `$data`
-  holds the original array, and serialized back as received;
+- an unknown union variant is kept verbatim in the union's `Unknown…` subclass
+  (`SessionUpdate\UnknownSessionUpdate` for a session update), whose `$data` holds
+  the original array, and serialized back as received, an empty object in it aside
+  (see the limitation below);
 - list items that fail to build are dropped; lists and maps that the schema marks
   as defaulting on `null` become an empty array;
 - unknown properties are dropped.
@@ -72,20 +74,24 @@ follows these rules instead of failing on it:
 ### A known limitation: `{}` and `[]`
 
 Incoming JSON is decoded to PHP arrays, so an empty JSON object and an empty
-JSON list arrive as the same value, `[]`. An opaque value is written back as it
-arrived, so in `ToolCall::$rawInput` or `$rawOutput` an empty object goes back
-out as a list. This tool call:
+JSON list arrive as the same value, `[]`. A `mixed` value, such as the `rawInput`
+or `rawOutput` of a tool call, is written back as it was decoded, a `null` being
+treated as absent: an empty object goes back out as a list. This tool call:
 
 ```json
 {"sessionUpdate":"tool_call","toolCallId":"t","title":"T","rawInput":{}}
 ```
 
 read with `fromArray()` and written with `jsonSerialize()` again has
-`"rawInput":[]`. An object whose keys are `0`, `1`, ... arrives as a list as well.
+`"rawInput":[]`. An object whose keys are `0`, `1`, ... arrives as a list as well,
+so a result of that shape is refused for a typed call (`The result of <method> must
+be an object.`).
 
 What the SDK shapes itself is not affected: an empty `params` or `result` goes
-out as `{}`, and so does an empty `_meta`. To send an empty object in an opaque
-value, give it as `(object) []` or `new \stdClass()`.
+out as `{}`, and so does the `_meta` of a value the SDK builds. Inside a value
+it keeps verbatim, an unknown union variant for one, an empty object is still
+written as a list. To send an empty object in a `mixed` value, give it as
+`(object) []` or `new \stdClass()`.
 
 ## JSON-RPC connection
 
