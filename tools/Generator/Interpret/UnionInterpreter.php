@@ -89,7 +89,7 @@ final class UnionInterpreter
             }
             if (null !== $payloadDefinition) {
                 foreach ($this->objects->properties($payload, $payloadDefinition, $model) as $prop) {
-                    self::merge($memberProps, $prop);
+                    Property::addUnlessNamed($memberProps, $prop);
                 }
             }
             $alternatives = [];
@@ -107,7 +107,7 @@ final class UnionInterpreter
                 $alternatives[] = $targetName;
                 // alternative shapes are optional: any one of them makes the member valid
                 foreach ($this->objects->properties($targetName, $target, $model) as $prop) {
-                    self::merge($memberProps, $prop->asOptional());
+                    Property::addUnlessNamed($memberProps, $prop->asOptional());
                 }
             }
             foreach ($props as $jsonName => $schema) {
@@ -135,20 +135,5 @@ final class UnionInterpreter
         }
 
         return $members;
-    }
-
-    /**
-     * Adds a property unless one with the same JSON name is already present.
-     *
-     * @param list<Property> $props
-     */
-    private static function merge(array &$props, Property $prop): void
-    {
-        foreach ($props as $existing) {
-            if ($existing->json === $prop->json) {
-                return;
-            }
-        }
-        $props[] = $prop;
     }
 }

@@ -24,7 +24,8 @@ use Ineersa\AcpSdk\Tools\Generator\Support\Assert;
 
 /**
  * The schema classified into definitions: every definition, and on request the properties of an object or the
- * members of a union, which are built when they are first asked for.
+ * members of a union. Nothing is cached: they are interpreted again on every request, so a definition nobody asks
+ * about is never interpreted beyond its classification, as in the old file.
  *
  * @internal
  */
@@ -32,7 +33,7 @@ final readonly class Model
 {
     /**
      * The definition objects hold the schema's fragments as the schema declares them; the properties of an object and
-     * the members of a union are checked and built when they are first asked for.
+     * the members of a union are checked and built whenever they are asked for.
      *
      * @param array<string, Definition> $definitions by name
      * @param list<string>              $direct      definitions referenced outside unions and alternative shapes

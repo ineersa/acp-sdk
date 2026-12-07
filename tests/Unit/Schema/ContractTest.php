@@ -10,7 +10,6 @@
 namespace Ineersa\AcpSdk\Tests\Unit\Schema;
 
 use Ineersa\AcpSdk\Tests\Unit\Schema\Support\SchemaExamples;
-use Ineersa\AcpSdk\Tools\Generator\Interpret\Document;
 use Ineersa\AcpSdk\Tools\Generator\Interpret\Interpreter;
 use Ineersa\AcpSdk\Tools\Generator\Loader;
 use Ineersa\AcpSdk\Tools\Generator\Model;
@@ -185,30 +184,9 @@ final class ContractTest extends TestCase
     private static function model(): Model
     {
         // The data providers run before setUp(), so the schema is read here too when they come first.
-        self::$model ??= (new Interpreter())->interpret(new Document('', self::definitions(), array_diff_key(self::document(), ['$defs' => 1])));
+        self::$model ??= (new Interpreter())->interpret((new Loader())->load(Locations::SCHEMA_PATH, Locations::SOURCE_PATH));
 
         return self::$model;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function document(): array
-    {
-        self::$document ??= Loader::readJson(Locations::SCHEMA_PATH);
-
-        return self::$document;
-    }
-
-    /**
-     * @return array<string, array<string, mixed>>
-     */
-    private static function definitions(): array
-    {
-        /** @var array<string, array<string, mixed>> $definitions */
-        $definitions = self::document()['$defs'];
-
-        return $definitions;
     }
 
     /**

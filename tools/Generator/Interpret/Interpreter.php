@@ -48,16 +48,15 @@ final class Interpreter
     private function classify(string $name, array $def): Definition
     {
         $ctx = "def {$name}";
-        $description = trim((string) ($def['description'] ?? ''));
         $unsupported = array_diff(array_keys($def), ['description', 'title', 'type', 'properties', 'required', 'anyOf', 'oneOf', 'discriminator', 'x-docs-ignore', 'x-method', 'x-side', 'format', 'minimum', 'maximum']);
         if ([] !== $unsupported) {
             Assert::fail($ctx, 'unsupported keywords '.implode(', ', $unsupported));
         }
         if ([] === array_diff(array_keys($def), ['description'])) {
-            return new AnyDefinition($name, $description);
+            return new AnyDefinition($name, self::description($def));
         }
         if (isset($def['x-docs-ignore'])) {
-            return new IgnoredDefinition($name, $description);
+            return new IgnoredDefinition($name, self::description($def));
         }
 
         $declaredTypes = array_map(Assert::string(...), (array) ($def['type'] ?? []));
@@ -69,12 +68,12 @@ final class Interpreter
         if (!$hasAlternatives && !isset($def['properties']) && [] !== $types) {
             if (['object'] === $types) {
                 // a bare object marker such as {"type": "object"}
-                return new ObjectDefinition($name, $description, [], [], $consts, null, null);
+                return new ObjectDefinition($name, self::description($def), [], [], $consts, null, null);
             }
             $scalar = TypeResolver::scalars($types, $ctx);
             $type = 1 === \count($scalar) ? new ScalarType($scalar[0], $nullable) : new ScalarUnionType($scalar, null, $nullable);
 
-            return new AliasDefinition($name, $description, $type, null);
+            return new AliasDefinition($name, self::description($def), $type, null);
         }
 
         if ($hasAlternatives) {
@@ -86,13 +85,15 @@ final class Interpreter
                 $common = Assert::array($def['properties'] ?? [], $ctx);
                 $commonRequired = array_values(array_map(Assert::string(...), Assert::array($def['required'] ?? [], $ctx)));
                 if (null !== $discriminator && !isset($common[$discriminator])) {
-                    return new UnionDefinition($name, $description, $discriminator, $common, $commonRequired, $consts, $members);
+                    return new UnionDefinition($name, self::description($def), $discriminator, $common, $commonRequired, $consts, $members);
                 }
 
-                return new ObjectDefinition($name, $description, $common, $commonRequired, $consts, $discriminator, $members);
+                return new ObjectDefinition($name, self::description($def), $common, $commonRequired, $consts, $discriminator, $members);
             }
             if (self::isEnum($members)) {
-                return new EnumDefinition($name, $description, 'integer' === ($members[0]['type'] ?? null) ? 'int' : 'string', !self::isClosed($members), self::cases($members, $name));
+                $cases = self::cases($members, $name);
+
+                return new EnumDefinition($name, self::description($def), 'integer' === ($members[0]['type'] ?? null) ? 'int' : 'string', !self::isClosed($members), $cases);
             }
             $objectShaped = array_filter($members, static fn (array $m): bool => isset($m['properties']) || isset($m['allOf']) || isset($m['anyOf']) || isset($m['oneOf']));
             if ([] === $objectShaped) {
@@ -106,7 +107,9 @@ final class Interpreter
                     }
                 }
                 if ($isArrayUnion) {
-                    return new PolyListDefinition($name, $description, array_map(References::name(...), array_column($members, 'items')));
+                    $classes = array_map(References::name(...), array_column($members, 'items'));
+
+                    return new PolyListDefinition($name, self::description($def), $classes);
                 }
 
                 $memberTypes = self::memberTypes($members);
@@ -126,21 +129,39 @@ final class Interpreter
                     }
                 }
 
-                return new AliasDefinition($name, $description, new ScalarUnionType($unionTypes, $itemCheck, \in_array('null', $memberTypes, true)), null);
+                return new AliasDefinition($name, self::description($def), new ScalarUnionType($unionTypes, $itemCheck, \in_array('null', $memberTypes, true)), null);
             }
             if (1 === \count($members) && !isset($members[0]['properties']) && isset($members[0]['allOf'])) {
                 // alias for a single payload, e.g. AvailableCommandInput
-                return new AliasDefinition($name, $description, null, References::name(Assert::array(Assert::array($members[0]['allOf'], $ctx)[0], $ctx)));
+                $target = References::name(Assert::array(Assert::array($members[0]['allOf'], $ctx)[0], $ctx));
+
+                return new AliasDefinition($name, self::description($def), null, $target);
             }
 
-            return new UnionDefinition($name, $description, self::discriminator($members, $def), [], [], $consts, $members);
+            $discriminator = self::discriminator($members, $def);
+
+            return new UnionDefinition($name, self::description($def), $discriminator, [], [], $consts, $members);
         }
 
         if ('object' === ($def['type'] ?? null)) {
-            return new ObjectDefinition($name, $description, Assert::array($def['properties'] ?? [], $ctx), array_values(array_map(Assert::string(...), Assert::array($def['required'] ?? [], $ctx))), $consts, null, null);
+            $properties = Assert::array($def['properties'] ?? [], $ctx);
+            $required = array_values(array_map(Assert::string(...), Assert::array($def['required'] ?? [], $ctx)));
+
+            return new ObjectDefinition($name, self::description($def), $properties, $required, $consts, null, null);
         }
 
         Assert::fail($ctx, 'unsupported definition');
+    }
+
+    /**
+     * The description, read once the definition is classified and nothing else about it can fail: as in the old file,
+     * a rejected definition whose description is not a string fails without a warning first.
+     *
+     * @param array<string, mixed> $def
+     */
+    private static function description(array $def): string
+    {
+        return trim((string) ($def['description'] ?? ''));
     }
 
     /**

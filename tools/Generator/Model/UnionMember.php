@@ -11,6 +11,8 @@ namespace Ineersa\AcpSdk\Tools\Generator\Model;
 
 /**
  * One member of a union, as the generator dispatches it.
+ *
+ * The model keeps a member's alternatives apart, but no renderer reads them yet, as in the old file.
  */
 final readonly class UnionMember
 {

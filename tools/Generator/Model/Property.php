@@ -12,8 +12,9 @@ namespace Ineersa\AcpSdk\Tools\Generator\Model;
 /**
  * One property of an object or of a union member.
  *
- * Requiredness and nullability are kept apart: the schema has properties that are both, and a
- * required nullable property has to be written even when it is null.
+ * Requiredness and nullability are kept apart, because the schema has properties that are both. The generated code
+ * does not keep them apart yet: a nullable property is treated like an optional one (see optional()), required or
+ * not, so a required nullable property is accepted when it is missing or null and is left out when it is null.
  */
 final readonly class Property
 {
@@ -36,11 +37,27 @@ final readonly class Property
     }
 
     /**
-     * Optional: not required, or nullable.
+     * Optional, as the generated code treats it: not required, or nullable.
      */
     public function optional(): bool
     {
         return !$this->required || $this->nullable;
+    }
+
+    /**
+     * Adds the property to the list unless one with the same JSON name is in it already.
+     *
+     * @param list<Property> $props
+     */
+    public static function addUnlessNamed(array &$props, self $prop): void
+    {
+        foreach ($props as $existing) {
+            if ($existing->json === $prop->json) {
+                return;
+            }
+        }
+
+        $props[] = $prop;
     }
 
     /**

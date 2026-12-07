@@ -16,6 +16,10 @@ namespace Ineersa\AcpSdk\Tools\Generator\Support;
  */
 final class Locations
 {
+    /**
+     * The old file spelled this "<root>/tools/.." from tools/; two messages quote a path built from it (a file that is
+     * not a JSON object, a directory that cannot be created), so they spell the path as given here.
+     */
     public const string PROJECT_DIR = __DIR__.'/../../..';
 
     public const string SCHEMA_PATH = self::PROJECT_DIR.'/resources/schema/v1/schema.json';

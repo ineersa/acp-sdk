@@ -66,14 +66,14 @@ final class ObjectInterpreter
                 }
                 foreach ($this->properties($targetName, $target, $model) as $prop) {
                     // any single alternative makes the object valid, so its properties are optional
-                    self::merge($props, $prop->asOptional());
+                    Property::addUnlessNamed($props, $prop->asOptional());
                 }
             }
             foreach ($inline as $jsonName => $schema) {
                 if ($disc === $jsonName) {
                     continue;
                 }
-                self::merge($props, $this->property($jsonName, $schema, false, "{$name}.{$jsonName}", $model));
+                Property::addUnlessNamed($props, $this->property($jsonName, $schema, false, "{$name}.{$jsonName}", $model));
             }
         }
 
@@ -103,20 +103,5 @@ final class ObjectInterpreter
             \array_key_exists('default', $schema),
             trim((string) ($schema['description'] ?? '')),
         );
-    }
-
-    /**
-     * Adds a property unless one with the same JSON name is already present.
-     *
-     * @param list<Property> $props
-     */
-    private static function merge(array &$props, Property $prop): void
-    {
-        foreach ($props as $existing) {
-            if ($existing->json === $prop->json) {
-                return;
-            }
-        }
-        $props[] = $prop;
     }
 }

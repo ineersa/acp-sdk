@@ -57,7 +57,9 @@ The `_meta` property is exposed as `$meta` and written back as `_meta`.
 A peer may send data that this version of the schema does not know. `fromArray()`
 follows these rules instead of failing on it:
 
-- a required property that is missing or has the wrong type throws `\InvalidArgumentException`;
+- a required property that is missing or has the wrong type throws `\InvalidArgumentException`, except the two
+  that also accept `null` (`CancelRequestNotification::$requestId`, `CreateElicitationRequest\Form::$requestId`),
+  which are for now treated like optional ones;
 - an optional property with the wrong type is treated as absent (`null`);
 - an unknown enum value is kept as the raw `string`/`int` next to the enum cases
   (`ToolKind::Read` or `'something_new'`) and serialized back as received;
@@ -426,7 +428,8 @@ commit and the SHA-256 of each file. Generation works offline from this copy.
 
 The generator lives under `tools/Generator/`: `Model/` is what the schema says, `Interpret/` turns a
 schema document into the model and `Render/` turns the model into PHP. `tools/generate-schema.php`
-only runs it.
+only runs it; it needs the development dependencies installed (`composer install`), because its
+classes are autoloaded through the `autoload-dev` section of `composer.json`.
 
 To upgrade: run `make fetch-schema tag=schema-vX.Y.Z`, then `make generate`, review
 the diff and commit the schema and the generated code together.
