@@ -115,9 +115,9 @@ EventLoop::run();
   line to be written, so that a request to a peer that reads nothing can be
   given up on; `sendNotification()` waits for its own write. What is sent
   reaches the transport in the order it was given. A write the transport
-  refuses closes the connection: the request whose line it was fails with
-  `ConnectionClosedException`, the calls waiting for their own write throw it,
-  and so does the next `sendRequest()`.
+  refuses closes the connection: every pending request, the one whose line it
+  was included, fails with `ConnectionClosedException`, the calls waiting for
+  their own write throw it, and so does the next `sendRequest()`.
 - Cancelling the `Cancellation` given to `sendRequest()` sends
   `$/cancel_request`; an incoming one cancels the cancellation of the matching
   handler, which is answered as cancelled if it fails without giving an error
@@ -126,13 +126,17 @@ EventLoop::run();
   one `ConnectionClosedException`, the running handlers are cancelled and no
   request can be sent anymore. On the end of the stream their answers, and
   anything else given to be sent, are still written before the transport is
-  closed, waiting for the peer to read them; `close()` ends that wait. With
+  closed, waiting for the peer to read them; `close()` ends that wait. The
+  line of a request that failed is not waited for, though the transport may
+  still hold it: nothing is left to be told by it. With
   `StreamTransport::stdio()` the standard descriptors are never closed: a
   write waiting for the output is released on closing, and a write that fails
   because the peer went away fails those waiting for it, the descriptors
   staying with the process. A message a read returned after `close()` was
-  called is not dispatched, and a `Connection` dropped without `close()` fails
-  its pending requests the same way.
+  called is not dispatched, and a `Connection` dropped without `close()` does
+  what `close()` does: it fails its pending requests, cancels the running
+  handlers and closes its transport, which releases a write waiting for the
+  peer.
 - Answers are written outside the read loop: a peer that reads slowly does not
   stop the messages it sends from being handled.
 - A `Psr\Log\LoggerInterface` given to the connection, a `NullLogger` by

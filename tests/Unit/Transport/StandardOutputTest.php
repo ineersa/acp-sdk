@@ -12,9 +12,12 @@ namespace Ineersa\AcpSdk\Tests\Unit\Transport;
 use Amp\ByteStream\ClosedException;
 use Amp\ByteStream\ReadableResourceStream;
 use Amp\DeferredFuture;
+use Amp\Future;
 use Ineersa\AcpSdk\Tests\Support\Loop;
 use Ineersa\AcpSdk\Transport\StandardOutput;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Revolt\EventLoop;
 
 use function Amp\async;
 
@@ -261,6 +264,186 @@ final class StandardOutputTest extends TestCase
         $this->assertSame(2 << 20, $taken, 'What was given while the stream ended was written before it was closed.');
         $this->assertTrue($ended);
         $this->assertTrue($closed);
+    }
+
+    /**
+     * Finding 3 of the external review of PR #6: what was still to be written was copied at each piece the output
+     * took, a write of n bytes costing n²/CHUNK bytes of copying.
+     */
+    public function testWhatIsStillToBeWrittenIsNotCopiedAsTheOutputTakesIt(): void
+    {
+        // What writing costs beyond the bytes themselves, for a small write and for a large one.
+        $small = self::costOfWriting(2 << 20);
+        $large = self::costOfWriting(8 << 20);
+
+        $this->assertLessThan(1 << 20, $large, 'What is still to be written is held once: writing it costs no second copy of it.');
+        $this->assertLessThan(1 << 20, $large - $small, 'What writing costs does not grow with what is written: a piece the output takes costs the piece, not what is left.');
+    }
+
+    /**
+     * The bytes the peak memory grew by while the given number of bytes was written to an output read as fast as it
+     * is written, from once the bytes exist.
+     */
+    private static function costOfWriting(int $bytes): int
+    {
+        return Loop::run(static function () use ($bytes): int {
+            [$reader, $writer] = self::pair();
+            stream_set_blocking($reader, false);
+            // A reader that takes everything as it comes, in small pieces, and keeps nothing: only what the writing
+            // itself holds counts.
+            $draining = EventLoop::onReadable($reader, static function () use ($reader): void {
+                while ('' !== (string) @fread($reader, 8192)) {
+                }
+            });
+            $output = new StandardOutput($writer);
+            $given = str_repeat('x', $bytes);
+            memory_reset_peak_usage();
+            $before = memory_get_peak_usage();
+            $output->write($given);
+            $grown = memory_get_peak_usage() - $before;
+            EventLoop::cancel($draining);
+            fclose($reader);
+            fclose($writer);
+
+            return $grown;
+        });
+    }
+
+    /**
+     * The cells that cannot occur through the stream, with why: it never closes the descriptor, so only the process
+     * closing it underneath the loop gets there, and what is parked then is beyond the stream. On StreamSelectDriver
+     * the loop throws a TypeError from stream_select() at its next tick, on UvDriver the descriptor is never
+     * reported again, and no callback of the stream runs before either.
+     */
+    private const BEYOND_THE_STREAM = [
+        'a write under way, the descriptor closed elsewhere' => 'Only the process closing the descriptor underneath the loop gets there, and that breaks the loop itself before the stream is told.',
+        'a write queued behind one under way, the descriptor closed elsewhere' => 'Only the process closing the descriptor underneath the loop gets there, and that breaks the loop itself before the stream is told.',
+    ];
+
+    /**
+     * Every cell that can occur: a write under way or queued behind one, against what ends it.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function endings(): iterable
+    {
+        foreach (['a write under way', 'a write queued behind one under way'] as $state) {
+            foreach (['end()', 'close()', 'a failed write'] as $event) {
+                yield "$state, $event" => [$state, $event];
+            }
+        }
+    }
+
+    public function testEveryCellIsPlayedOrListedWithWhy(): void
+    {
+        $played = [];
+        foreach (self::endings() as $name => $_) {
+            $played[$name] = true;
+        }
+
+        $cells = [];
+        foreach (['a write under way', 'a write queued behind one under way'] as $state) {
+            foreach (['end()', 'close()', 'a failed write', 'the descriptor closed elsewhere'] as $event) {
+                $cells["$state, $event"] = true;
+            }
+        }
+
+        $this->assertSame([], array_diff_key($cells, $played + self::BEYOND_THE_STREAM), 'Every cell is played or listed.');
+        $this->assertSame([], array_intersect_key($played, self::BEYOND_THE_STREAM), 'No cell is both played and listed.');
+        foreach (self::BEYOND_THE_STREAM as $cell => $why) {
+            $this->assertNotSame('', $why, "$cell: why it cannot occur.");
+        }
+    }
+
+    #[DataProvider('endings')]
+    public function testEveryWriteEndsOnceTheStreamIsEndedOrLost(string $state, string $event): void
+    {
+        [$underWay, $queued, $ending, $closed, $told, $watching, $afterwards] = Loop::run(static function () use ($state, $event): array {
+            [$reader, $writer] = self::pair();
+            stream_set_blocking($reader, false);
+            $output = new StandardOutput($writer);
+            /** @var \ArrayObject<string, int> $told */
+            $told = new \ArrayObject(['times' => 0]);
+            $output->onClose(static function () use ($told): void {
+                ++$told['times'];
+            });
+            /** @var \ArrayObject<string, string> $ended */
+            $ended = new \ArrayObject();
+            $watch = static function (string $name, Future $future) use ($ended): void {
+                $future
+                    ->map(static fn (mixed $value): string => 'written')
+                    ->catch(static fn (\Throwable $exception): string => $exception->getMessage())
+                    ->map(static function (string $how) use ($ended, $name): void {
+                        $ended[$name] = $how;
+                    })
+                    ->ignore();
+            };
+            $watch('under way', async($output->write(...), str_repeat('y', 1 << 20)));
+            Loop::turn();
+            $queued = 'a write queued behind one under way' === $state;
+            if ($queued) {
+                $watch('queued', async($output->write(...), str_repeat('z', 1 << 20)));
+                Loop::turn();
+            }
+
+            $received = 0;
+            $draining = EventLoop::onReadable($reader, static function () use ($reader, &$received): void {
+                while ('' !== ($chunk = (string) @fread($reader, 1 << 20))) {
+                    $received += \strlen($chunk);
+                }
+            });
+            if ('end()' === $event) {
+                $watch('ending', async($output->end(...)));
+            } elseif ('close()' === $event) {
+                $output->close();
+            } else {
+                // The reader is gone: the next piece written fails.
+                EventLoop::cancel($draining);
+                fclose($reader);
+            }
+            for ($left = 0; 'end()' === $event && 512 > $left && (!isset($ended['under way'], $ended['ending']) || ($queued && !isset($ended['queued']))); ++$left) {
+                Loop::turn();
+            }
+            for ($left = 0; 4 > $left; ++$left) {
+                Loop::turn();
+            }
+            // The reader takes the rest: what it gets now was written after the stream closed.
+            EventLoop::cancel($draining);
+            $atClose = $received;
+            while (\is_resource($reader) && '' !== ($chunk = (string) @fread($reader, 1 << 20))) {
+                $received += \strlen($chunk);
+            }
+            $seen = [$ended['under way'] ?? 'pending', $ended['queued'] ?? null, $ended['ending'] ?? null, $output->isClosed(), $told['times'], \count(Loop::watchedBy($output)), $received - $atClose];
+
+            // What the cell left waiting is released here, so that it fails on what it left instead of hanging.
+            $output->close();
+            for ($left = 0; 2 > $left; ++$left) {
+                Loop::turn();
+            }
+            if (\is_resource($reader)) {
+                fclose($reader);
+            }
+            if (\is_resource($writer)) {
+                fclose($writer);
+            }
+
+            return $seen;
+        });
+
+        $released = 'The stream was closed while a write waited for the output.';
+        $gone = 'The output cannot be written to anymore.';
+        [$writes, $ending] = match ($event) {
+            'end()' => [['written', 'written'], 'written'],
+            'close()' => [[$released, $released], null],
+            default => [[$gone, $gone], null], // A failed write.
+        };
+        $queued = 'a write queued behind one under way' === $state ? $writes[1] : null;
+
+        $this->assertSame([$writes[0], $queued, $ending], [$underWay, $queued, $ending], "$state, $event: how each write ended.");
+        $this->assertTrue($closed, "$state, $event: the stream is closed.");
+        $this->assertSame(1, $told, "$state, $event: what asked to be told of the closing was told, once.");
+        $this->assertSame(0, $watching, "$state, $event: the stream watches nothing anymore.");
+        $this->assertSame(0, $afterwards, "$state, $event: nothing is written after the stream closed.");
     }
 
     /**

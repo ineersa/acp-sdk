@@ -36,7 +36,7 @@ final class StandardOutput implements WritableStream
     /** @var resource|null */
     private $stream;
 
-    /** @var list<array{string, DeferredFuture<null>}> what waits to be written and for it, in order */
+    /** @var list<array{string, int, DeferredFuture<null>}> what waits to be written, from which byte, and for it, in order */
     private array $waiting = [];
 
     /** @var list<\Closure> */
@@ -81,7 +81,7 @@ final class StandardOutput implements WritableStream
         }
 
         $written = new DeferredFuture();
-        $this->waiting[] = [$bytes, $written];
+        $this->waiting[] = [$bytes, 0, $written];
         $this->offer();
         $written->getFuture()->await();
     }
@@ -95,7 +95,7 @@ final class StandardOutput implements WritableStream
         try {
             // What is given while this waits is written too.
             while ([] !== $this->waiting) {
-                await(array_map(static fn (array $waiting): Future => $waiting[1]->getFuture(), $this->waiting));
+                await(array_map(static fn (array $waiting): Future => $waiting[2]->getFuture(), $this->waiting));
             }
         } finally {
             $this->close();
@@ -152,9 +152,9 @@ final class StandardOutput implements WritableStream
         }
 
         while ([] !== $this->waiting) {
-            [$bytes, $written] = $this->waiting[0];
+            [$bytes, $offset, $written] = $this->waiting[0];
 
-            $count = $this->put(substr($bytes, 0, self::CHUNK));
+            $count = $this->put(substr($bytes, $offset, self::CHUNK));
             if (false === $count) {
                 // The output is gone, as is the pipe of a reader that closed it.
                 $this->closed = true;
@@ -170,8 +170,10 @@ final class StandardOutput implements WritableStream
                 return;
             }
 
-            if (\strlen($bytes) > $count) {
-                $this->waiting[0] = [substr($bytes, $count), $written];
+            $offset += $count;
+            if (\strlen($bytes) > $offset) {
+                // The rest is written from where the output stopped taking it: what waits is never copied.
+                $this->waiting[0] = [$bytes, $offset, $written];
 
                 continue;
             }
@@ -192,7 +194,7 @@ final class StandardOutput implements WritableStream
 
         $waiting = $this->waiting;
         $this->waiting = [];
-        foreach ($waiting as [, $written]) {
+        foreach ($waiting as [, , $written]) {
             $written->error($exception);
         }
 

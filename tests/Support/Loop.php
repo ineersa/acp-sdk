@@ -9,7 +9,11 @@
 
 namespace Ineersa\AcpSdk\Tests\Support;
 
+use Amp\DeferredFuture;
 use Revolt\EventLoop;
+use Revolt\EventLoop\Internal\AbstractDriver;
+use Revolt\EventLoop\Internal\DeferCallback;
+use Revolt\EventLoop\Internal\DriverCallback;
 use Revolt\EventLoop\UncaughtThrowable;
 
 use function Amp\async;
@@ -68,5 +72,42 @@ final class Loop
     public static function tick(): void
     {
         async(static fn (): null => null)->await();
+    }
+
+    /**
+     * Lets the event loop poll the streams and the timers once, then run what that queued: tick() alone never
+     * returns to the loop, so a peer that closed its end or wrote something is not noticed through it.
+     */
+    public static function turn(): void
+    {
+        $polled = new DeferredFuture();
+        // Deferred callbacks are run after the poll of the turn they were given in, and before the ones it queues.
+        EventLoop::defer(static function () use ($polled): void {
+            $polled->complete(null);
+        });
+        $polled->getFuture()->await();
+        self::tick();
+    }
+
+    /**
+     * The identifiers of the callbacks of the loop, the deferred ones aside, that are bound to one of the given
+     * objects: what these left watching a stream or waiting on a timer. What anything else left is not theirs, and
+     * is not counted. A callback registered through a static closure is bound to nothing, so it is nobody's here.
+     *
+     * @return list<string>
+     */
+    public static function watchedBy(object ...$owners): array
+    {
+        /** @var array<string, DriverCallback> $callbacks */
+        $callbacks = (new \ReflectionProperty(AbstractDriver::class, 'callbacks'))->getValue(EventLoop::getDriver());
+
+        $watching = [];
+        foreach ($callbacks as $id => $callback) {
+            if (!$callback instanceof DeferCallback && \in_array((new \ReflectionFunction($callback->closure))->getClosureThis(), $owners, true)) {
+                $watching[] = $id;
+            }
+        }
+
+        return $watching;
     }
 }
