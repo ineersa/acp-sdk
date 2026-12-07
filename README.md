@@ -69,6 +69,24 @@ follows these rules instead of failing on it:
   as defaulting on `null` become an empty array;
 - unknown properties are dropped.
 
+### A known limitation: `{}` and `[]`
+
+Incoming JSON is decoded to PHP arrays, so an empty JSON object and an empty
+JSON list arrive as the same value, `[]`. An opaque value is written back as it
+arrived, so in `ToolCall::$rawInput` or `$rawOutput` an empty object goes back
+out as a list. This tool call:
+
+```json
+{"sessionUpdate":"tool_call","toolCallId":"t","title":"T","rawInput":{}}
+```
+
+read with `fromArray()` and written with `jsonSerialize()` again has
+`"rawInput":[]`. An object whose keys are `0`, `1`, ... arrives as a list as well.
+
+What the SDK shapes itself is not affected: an empty `params` or `result` goes
+out as `{}`, and so does an empty `_meta`. To send an empty object in an opaque
+value, give it as `(object) []` or `new \stdClass()`.
+
 ## JSON-RPC connection
 
 `Ineersa\AcpSdk\JsonRpc\Connection` is one end of a JSON-RPC 2.0 connection;
