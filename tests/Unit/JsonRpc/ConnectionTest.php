@@ -25,6 +25,7 @@ use Ineersa\AcpSdk\Tests\Support\Loop;
 use Ineersa\AcpSdk\Tests\Support\MemoryTransport;
 use Ineersa\AcpSdk\Tests\Support\Peer;
 use Ineersa\AcpSdk\Transport\StreamTransport;
+use Ineersa\AcpSdk\Transport\Transport;
 use PHPUnit\Framework\TestCase;
 
 use function Amp\async;
@@ -276,7 +277,9 @@ final class ConnectionTest extends TestCase
     {
         $answer = Loop::run(static function (): ?string {
             $peer = new Peer();
-            $peer->connection->register('m', static function (array $params, Cancellation $cancellation): array {
+            $started = new DeferredFuture();
+            $peer->connection->register('m', static function (array $params, Cancellation $cancellation) use ($started): array {
+                $started->complete(null);
                 try {
                     delay(10, cancellation: $cancellation);
                 } catch (CancelledException) {
@@ -287,7 +290,8 @@ final class ConnectionTest extends TestCase
             });
             $run = $peer->start();
             $peer->sendLine('{"jsonrpc":"2.0","id":1,"method":"m"}');
-            delay(0.01);
+            // The input ends once the handler runs, so that it is cancelled while it runs.
+            $started->getFuture()->await();
             $peer->closeInput();
             $run->await();
 
@@ -303,6 +307,8 @@ final class ConnectionTest extends TestCase
         $code = Loop::run(static function () use ($transport): ErrorCode|int|null {
             $connection = new Connection($transport);
             $future = $connection->sendRequest('ask');
+            // The request is written before the answer to it is read.
+            Loop::tick();
             $connection->run();
 
             try {
@@ -318,19 +324,23 @@ final class ConnectionTest extends TestCase
         $this->assertCount(1, $transport->sent);
     }
 
-    public function testAFailedSendClosesTheConnectionAndThrowsItsException(): void
+    public function testAFailedWriteClosesTheConnectionFailsTheRequestAndRefusesTheNext(): void
     {
         $transport = new MemoryTransport();
         $transport->failing = true;
         $exceptions = Loop::run(static function () use ($transport): array {
             $connection = new Connection($transport);
             $exceptions = ['first' => null, 'second' => null];
-            foreach (array_keys($exceptions) as $attempt) {
-                try {
-                    $connection->sendRequest('ask');
-                } catch (\Throwable $exception) {
-                    $exceptions[$attempt] = $exception;
-                }
+            // The request is returned at once; its write fails afterwards, which closes the connection.
+            try {
+                $connection->sendRequest('ask')->await();
+            } catch (\Throwable $exception) {
+                $exceptions['first'] = $exception;
+            }
+            try {
+                $connection->sendRequest('ask');
+            } catch (\Throwable $exception) {
+                $exceptions['second'] = $exception;
             }
 
             return $exceptions;
@@ -442,7 +452,7 @@ final class ConnectionTest extends TestCase
 
     public function testAnAnswerThatWaitsForThePeerDoesNotStopTheReading(): void
     {
-        [$read, $answer] = Loop::run(static function (): array {
+        $answer = Loop::run(static function (): ?string {
             $input = new Pipe(64);
             $output = new Pipe(8); // Smaller than the answer to the unknown method, which waits to be read.
             $connection = new Connection(new StreamTransport($input->getSource(), $output->getSink()));
@@ -454,16 +464,81 @@ final class ConnectionTest extends TestCase
             });
             $run = async($connection->run(...));
             $input->getSink()->write('{"jsonrpc":"2.0","id":1,"method":"unknown"}'."\n".'{"jsonrpc":"2.0","method":"known"}'."\n");
-            delay(0.01);
-            $read = $notified->getFuture()->isComplete();
+            // The notification is handled while nothing has read the output, where the answer waits.
+            $notified->getFuture()->await();
             $answer = $output->getSource()->read();
             $connection->close();
             $run->await();
 
-            return [$read, $answer];
+            return $answer;
         });
 
-        $this->assertTrue($read);
         $this->assertSame('{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found"}}'."\n", $answer);
+    }
+
+    public function testAMessageAReadReturnedAfterTheCloseIsNotDispatched(): void
+    {
+        $handled = Loop::run(static function (): bool {
+            $transport = new class implements Transport {
+                public ?Connection $connection = null;
+
+                private bool $read = false;
+
+                public function receive(): ?string
+                {
+                    if ($this->read) {
+                        return null;
+                    }
+                    $this->read = true;
+
+                    // A read that was resumed with a message while the connection was being closed.
+                    $this->connection?->close();
+
+                    return '{"jsonrpc":"2.0","id":1,"method":"known"}';
+                }
+
+                public function send(string $message): void
+                {
+                }
+
+                public function close(): void
+                {
+                }
+            };
+            $connection = new Connection($transport);
+            $transport->connection = $connection;
+            /** @var \ArrayObject<int, string> $handled */
+            $handled = new \ArrayObject();
+            $connection->register('known', static function () use ($handled): array {
+                $handled[] = 'known';
+
+                return ['ok' => true];
+            });
+            $connection->run();
+
+            return [] !== $handled->getArrayCopy();
+        });
+
+        $this->assertFalse($handled);
+    }
+
+    public function testAConnectionDroppedWithoutBeingClosedFailsTheRequestsPendingInIt(): void
+    {
+        $failure = Loop::run(static function (): ?\Throwable {
+            $connection = new Connection(new MemoryTransport());
+            $request = $connection->sendRequest('m');
+            // Whoever drops the connection may hold nothing but the future of the request.
+            unset($connection);
+
+            try {
+                $request->await();
+            } catch (\Throwable $caught) {
+                return $caught;
+            }
+
+            return null;
+        });
+
+        $this->assertInstanceOf(ConnectionClosedException::class, $failure, 'Nothing can answer the request anymore: whoever awaits it is told so instead of waiting for ever.');
     }
 }

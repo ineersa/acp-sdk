@@ -8,8 +8,8 @@ The rules of this repository: a change that breaks one of them is not done.
   responsibilities, not cut in two. An exception is allowed only where justified, and the
   justification is stated in a comment at the top of the file.
 - Generated files (`src/Schema/`) and the vendored schema (`resources/schema/`) are exempt.
-- Two files predate this rule and are over the limit, to be decomposed rather than extended:
-  `tools/generate-schema.php` and `tests/Unit/Transport/ProcessTransportTest.php`.
+- One file predates this rule and is over the limit, to be decomposed rather than extended:
+  `tools/generate-schema.php`.
 
 ## Gates
 

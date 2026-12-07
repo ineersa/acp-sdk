@@ -26,8 +26,13 @@ use function Amp\async;
 /**
  * One end of a JSON-RPC 2.0 connection over a transport; the agent side and the client side use the same class.
  *
- * What cannot be answered in detail goes to the logger: an exception thrown by a handler is logged and answered
- * with a bare internal error, an invalid incoming message is logged and answered with a bare error.
+ * Dropped without close(), a connection does what close() does: whoever holds nothing but the future of a request
+ * is told, a write waiting for the peer is released by the transport being closed, and no handler runs on.
+ *
+ * What cannot be answered in detail goes to the logger: an invalid incoming message is logged and answered with a
+ * bare error. A handler that throws a JsonRpcException is answered with its error; one that throws anything else
+ * is answered with a bare internal error and logged, unless its request was cancelled, when it is answered as
+ * cancelled and not logged.
  */
 final class Connection
 {
@@ -50,6 +55,8 @@ final class Connection
      */
     private array $running = [];
 
+    private readonly OutboundQueue $outgoing;
+
     /** @var array<string, int> the ticket of the handler answering each incoming request that can be cancelled */
     private array $incoming = [];
 
@@ -66,6 +73,16 @@ final class Connection
         private readonly Transport $transport,
         private readonly LoggerInterface $logger = new NullLogger(),
     ) {
+        // The queue writes through the transport itself and holds this connection weakly, to be told of a line the
+        // transport refused: a write waiting for the peer must hold neither, so that a connection dropped without
+        // close() is destroyed at once and its transport with it, see __destruct().
+        $connection = \WeakReference::create($this);
+        $this->outgoing = new OutboundQueue(
+            $this->transport->send(...),
+            static function (\Throwable $exception) use ($connection): \Throwable {
+                return $connection->get()?->refused($exception) ?? $exception;
+            },
+        );
     }
 
     /**
@@ -89,9 +106,11 @@ final class Connection
      *
      * @return Future<mixed> resolves with the decoded result; fails with JsonRpcException when the peer answers
      *                       with an error, with CancelledException when the cancellation is requested and with
-     *                       ConnectionClosedException when the connection closes first. Call ignore() on it when it is not awaited.
+     *                       ConnectionClosedException when the connection closes first or the request cannot be
+     *                       written. Call ignore() on it when it is not awaited.
      *
      * @throws ConnectionClosedException when the connection is closed or its input has ended
+     * @throws \InvalidArgumentException when the params cannot be encoded
      */
     public function sendRequest(string $method, array $params = [], ?Cancellation $cancellation = null): Future
     {
@@ -108,25 +127,17 @@ final class Connection
         $deferred = new DeferredFuture();
         $subscription = null;
         if (null !== $cancellation) {
-            $subscription = [$cancellation, $cancellation->subscribe(function (CancelledException $exception) use ($id, $key, $deferred): void {
-                if (!isset($this->pending[$key])) {
-                    return; // The answer arrived first.
-                }
-
-                $this->forget($key);
-                $deferred->error($exception);
-
-                try {
-                    $this->sendNotification(self::CANCEL_REQUEST, ['requestId' => $id]);
-                } catch (ConnectionClosedException) {
-                    // The peer is gone: there is nothing left to cancel.
-                }
+            // Given this connection weakly: the cancellation outlives it whenever its holder drops the connection.
+            $connection = \WeakReference::create($this);
+            $subscription = [$cancellation, $cancellation->subscribe(static function (CancelledException $exception) use ($connection, $id, $deferred): void {
+                $connection->get()?->cancelled($id, $deferred, $exception);
             })];
         }
 
         $this->pending[$key] = ['future' => $deferred, 'subscription' => $subscription];
         try {
-            $this->send(new Request($id, $method, $params));
+            // Nothing waits for the write of a request: what its caller waits for is the answer.
+            $this->queue(self::encode(new Request($id, $method, $params)), $key);
         } catch (\Throwable $exception) {
             $this->forget($key);
             // close() may have failed the request already; its future is never handed out.
@@ -135,6 +146,8 @@ final class Connection
             throw $exception;
         }
 
+        // The request is written in its turn: the future is returned at once, so that a caller can give up waiting
+        // while the output is still not taken.
         return $deferred->getFuture();
     }
 
@@ -147,7 +160,7 @@ final class Connection
      */
     public function sendNotification(string $method, array $params = []): void
     {
-        $this->send(new Notification($method, $params));
+        $this->enqueue(new Notification($method, $params))->await();
     }
 
     /**
@@ -161,6 +174,11 @@ final class Connection
     {
         try {
             while (null !== ($line = $this->transport->receive())) {
+                if ($this->closed) {
+                    // Closed while the message was being read: it is not dispatched.
+                    break;
+                }
+
                 $this->handle($line);
             }
 
@@ -169,6 +187,8 @@ final class Connection
             foreach ($this->running as $running) {
                 $running[1]->await();
             }
+            // What is still to be written goes out before the transport is closed.
+            $this->outgoing->written();
         } finally {
             $this->close();
         }
@@ -189,6 +209,13 @@ final class Connection
         $this->transport->close();
     }
 
+    public function __destruct()
+    {
+        // close(), idempotent: a write waiting for the peer holds the queue no longer than it holds this connection,
+        // and is released by the transport being closed.
+        $this->close();
+    }
+
     /**
      * Fails every pending outgoing request and requests the cancellation of the handlers still running.
      */
@@ -197,15 +224,43 @@ final class Connection
         $exception = $this->closedException();
 
         foreach ($this->pending as $key => $pending) {
-            unset($this->pending[$key]);
-            if (null !== $pending['subscription']) {
-                $pending['subscription'][0]->unsubscribe($pending['subscription'][1]);
-            }
+            $this->forget($key);
             $pending['future']->error($exception);
         }
 
         foreach ($this->running as $running) {
             $running[0]?->cancel($exception);
+        }
+
+        // A request that was not written yet is not written: it was failed above. Once closed, nothing else is
+        // written either: what waits for those writes is released.
+        if ($this->closed) {
+            $this->outgoing->close($exception);
+        } else {
+            $this->outgoing->dropRequests($exception);
+        }
+    }
+
+    /**
+     * The caller of an outgoing request no longer waits for its answer.
+     *
+     * @param DeferredFuture<mixed> $deferred
+     */
+    private function cancelled(int $id, DeferredFuture $deferred, CancelledException $exception): void
+    {
+        $key = self::key($id);
+        if (!isset($this->pending[$key])) {
+            return; // The answer arrived first.
+        }
+
+        $this->forget($key);
+        $deferred->error($exception);
+
+        try {
+            // Queued without being waited for: the fiber that cancels is not held by the output.
+            $this->queue(self::encode(new Notification(self::CANCEL_REQUEST, ['requestId' => $id])));
+        } catch (ConnectionClosedException|\InvalidArgumentException) {
+            // The peer is gone, or the id cannot be written: there is nothing left to cancel.
         }
     }
 
@@ -231,45 +286,6 @@ final class Connection
         }
     }
 
-    /**
-     * What may be logged about a message that cannot be read: its method and id when they have the type the wire
-     * gives them, and its length. The message itself is payload, which is not for the logs.
-     *
-     * @param array<string, mixed> $data
-     *
-     * @return array{method?: string, id?: string|int, bytes: int}
-     */
-    private static function envelope(string $line, array $data): array
-    {
-        $context = [];
-        $method = $data['method'] ?? null;
-        $id = $data['id'] ?? null;
-        if (\is_string($method)) {
-            $context['method'] = self::excerpt($method);
-        }
-        if (\is_int($id) || \is_string($id)) {
-            $context['id'] = \is_int($id) ? $id : self::excerpt($id);
-        }
-        $context['bytes'] = \strlen($line);
-
-        return $context;
-    }
-
-    /**
-     * The start of a long value, cut between characters, with control characters made visible: a value that comes
-     * from the peer must not forge lines in the logs.
-     */
-    private static function excerpt(string $value): string
-    {
-        $value = addcslashes($value, "\0..\37\177");
-
-        if (\strlen($value) <= 200) {
-            return $value;
-        }
-
-        return (string) preg_replace('/[\x80-\xFF]+\z/', '', substr($value, 0, 200)).'...';
-    }
-
     private function handle(string $line): void
     {
         try {
@@ -293,7 +309,7 @@ final class Connection
             $message = Message::fromArray($data);
         } catch (\InvalidArgumentException $exception) {
             $id = $data['id'] ?? null;
-            $context = ['reason' => $exception->getMessage()] + self::envelope($line, $data);
+            $context = ['reason' => $exception->getMessage()] + LogEnvelope::of($line, $data);
 
             if (\array_key_exists('result', $data) || \array_key_exists('error', $data)) {
                 // An unreadable response is never answered, which would be a response to a response: the request
@@ -399,11 +415,6 @@ final class Connection
      */
     private function serve(callable $handler, string $method, array $params, DeferredCancellation $canceller, ?Request $request): void
     {
-        $cancelled = false;
-        $subscription = $canceller->getCancellation()->subscribe(static function () use (&$cancelled): void {
-            $cancelled = true;
-        });
-
         try {
             $result = $handler($params, $canceller->getCancellation());
             $response = null === $request ? null : new Response($request->id, $result);
@@ -414,8 +425,11 @@ final class Connection
             }
             $response = null === $request ? null : new ErrorResponse($request->id, $exception->error);
         } catch (\Throwable $exception) {
-            // A handler that gives up once its request was cancelled is answered as cancelled, whatever it throws.
-            $cancelled = $cancelled || $exception instanceof CancelledException;
+            // A handler that throws anything but a JsonRpcException once its request was cancelled is answered as
+            // cancelled, whatever it throws: such an exception is answered with its error, cancelled or not.
+            // The cancellation is asked for here and not kept from a subscription: one requested before the handler
+            // started reports itself to a subscription only once the handler is over.
+            $cancelled = $canceller->getCancellation()->isRequested() || $exception instanceof CancelledException;
             if (!$cancelled) {
                 $this->log('error', 'A handler failed: {reason}', ['method' => $method, 'reason' => $exception->getMessage(), 'exception' => $exception]);
             }
@@ -423,8 +437,6 @@ final class Connection
                 $cancelled ? ErrorCode::RequestCancelled : ErrorCode::InternalError,
                 $cancelled ? 'Request cancelled' : 'Internal error',
             ));
-        } finally {
-            $canceller->getCancellation()->unsubscribe($subscription);
         }
 
         if (null !== $response) {
@@ -466,7 +478,7 @@ final class Connection
     private function answer(Response|ErrorResponse $response): void
     {
         try {
-            $this->send($response);
+            $this->enqueue($response)->await();
         } catch (ConnectionClosedException) {
             // Nothing can be answered anymore.
         } catch (\InvalidArgumentException $exception) {
@@ -476,25 +488,69 @@ final class Connection
         }
     }
 
-    private function send(Request|Notification|Response|ErrorResponse $message): void
+    /**
+     * Queues a notification or a response, written in its turn.
+     *
+     * @return Future<null> completes once the message is written and fails once the transport refused anything,
+     *                      which closes the connection
+     *
+     * @throws ConnectionClosedException when the connection is closed
+     * @throws \InvalidArgumentException when the message cannot be encoded
+     */
+    private function enqueue(Notification|Response|ErrorResponse $message): Future
     {
-        if ($this->closed || ($this->draining && $message instanceof Request)) {
+        if ($this->closed) {
             throw $this->closedException();
         }
 
+        $written = new DeferredFuture();
+        $this->outgoing->add(self::encode($message), written: $written);
+
+        return $written->getFuture();
+    }
+
+    /**
+     * Queues a line, to be written in its turn.
+     *
+     * @param ?string $key the outgoing request a request line asks for, null for any other line
+     *
+     * @throws ConnectionClosedException when the connection is closed
+     */
+    private function queue(string $line, ?string $key = null): void
+    {
+        if ($this->closed) {
+            throw $this->closedException();
+        }
+
+        $this->outgoing->add($line, $key);
+    }
+
+    /**
+     * @throws \InvalidArgumentException when the message cannot be encoded
+     */
+    private static function encode(Request|Notification|Response|ErrorResponse $message): string
+    {
         try {
-            $line = json_encode($message, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE);
+            return json_encode($message, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE);
         } catch (\Throwable $exception) {
             throw new \InvalidArgumentException('The message cannot be encoded: '.$exception->getMessage(), 0, $exception);
         }
+    }
 
-        try {
-            $this->transport->send($line);
-        } catch (\Throwable $exception) {
-            $closedException = $this->closedException ??= new ConnectionClosedException('The connection is closed.', 0, $exception);
-            $this->close();
-            throw $closedException;
+    /**
+     * The transport refused a line, which closes the connection. Whoever waited for the write of a line fails
+     * with the exception every pending request shares, which keeps what the transport threw as its cause.
+     */
+    private function refused(\Throwable $previous): ConnectionClosedException
+    {
+        if ($this->closed) {
+            return $this->closedException();
         }
+
+        $exception = $this->closedException = new ConnectionClosedException('The connection is closed.', 0, $previous);
+        $this->close();
+
+        return $exception;
     }
 
     private function closedException(): ConnectionClosedException

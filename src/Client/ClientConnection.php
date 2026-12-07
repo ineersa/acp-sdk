@@ -286,8 +286,10 @@ final class ClientConnection
      */
     public function cancel(CancelNotification $notification): void
     {
-        DtoBinding::notify($this->connection, CancelNotification::METHOD, $notification);
+        // The turn is cancelled before the notification is written, since that write waits for the agent to read:
+        // from now on a permission still pending is answered as cancelled, whatever the client answers meanwhile.
         $this->turn($notification->sessionId)->cancel();
+        DtoBinding::notify($this->connection, CancelNotification::METHOD, $notification);
     }
 
     /**

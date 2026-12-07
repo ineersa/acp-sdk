@@ -18,7 +18,6 @@ use Amp\CancelledException;
 use Amp\DeferredCancellation;
 
 use function Amp\ByteStream\getStdin;
-use function Amp\ByteStream\getStdout;
 
 /**
  * Newline-delimited messages over a pair of amp streams, one message per line.
@@ -40,6 +39,13 @@ final class StreamTransport implements Transport
     private bool $closed = false;
 
     /**
+     * Set while read() is under way. Closing an amp stream under a read it was already resumed with makes that
+     * read fail, its iterable streams being made so, hence close() leaves such a stream to its reader: what the
+     * read returns then, a chunk or a failure, is the end of the input, see receive().
+     */
+    private bool $reading = false;
+
+    /**
      * Set by endInput(): the stream is read no further once what the process feeding it left in it is taken in, which
      * happens in the receive() that was waiting, once its read is over, so that nothing is read past what it got.
      */
@@ -48,7 +54,9 @@ final class StreamTransport implements Transport
 
     /**
      * Set to false when the process, not the transport, owns the streams: closing a standard stream through the
-     * event loop aborts the process at exit when the uv extension is loaded.
+     * event loop aborts the process at exit when the uv extension is loaded. What waits in the streams is released
+     * on closing all the same; only the streams themselves are then left open, the output being one that releases
+     * a write waiting for it without being closed.
      */
     private bool $owned = true;
 
@@ -71,11 +79,13 @@ final class StreamTransport implements Transport
     }
 
     /**
-     * Transport over the standard input and output of the current process, which it leaves open when it is closed.
+     * Transport over the standard input and output of the current process, a command-line one, which it leaves open
+     * when it is closed. The output is written through a stream of the transport's own: the one amp gives for it
+     * releases a write waiting for the output only by closing the descriptor.
      */
     public static function stdio(): self
     {
-        $transport = new self(getStdin(), getStdout());
+        $transport = new self(getStdin(), new StandardOutput(\STDOUT));
         $transport->owned = false;
 
         return $transport;
@@ -103,6 +113,7 @@ final class StreamTransport implements Transport
                     return $this->finalLine();
                 }
 
+                $this->reading = true;
                 try {
                     $chunk = $this->readable->read($this->canceller->getCancellation());
                 } catch (CancelledException) {
@@ -112,6 +123,18 @@ final class StreamTransport implements Transport
                 } catch (ClosedException) {
                     // The stream was closed while waiting: it has ended.
                     $chunk = null;
+                } finally {
+                    $this->reading = false;
+
+                    if ($this->isClosed() && $this->owned) {
+                        // Left to this read by close(): it is the last.
+                        $this->readable->close();
+                    }
+                }
+
+                if ($this->isClosed()) {
+                    // Closed while the read was resumed with a chunk: nothing of it is read.
+                    return null;
                 }
 
                 if (null === $chunk) {
@@ -178,9 +201,11 @@ final class StreamTransport implements Transport
         $this->buffer = '';
         $this->canceller->cancel();
 
-        if ($this->owned) {
+        // What waits in the output is released whether or not the process owns the streams.
+        $this->writable->close();
+
+        if ($this->owned && !$this->reading) {
             $this->readable->close();
-            $this->writable->close();
         }
     }
 
@@ -212,6 +237,15 @@ final class StreamTransport implements Transport
         $this->buffer = '';
 
         return '' === $line ? null : $line;
+    }
+
+    /**
+     * Asked of a method where a read suspended before: close() runs in between then, which the static analysis
+     * does not account for when it narrows the property from the condition of the loop.
+     */
+    private function isClosed(): bool
+    {
+        return $this->closed;
     }
 
     /**
