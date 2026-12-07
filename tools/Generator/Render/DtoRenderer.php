@@ -1,0 +1,130 @@
+<?php
+
+/*
+ * This file is part of ineersa/acp-sdk.
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace Ineersa\AcpSdk\Tools\Generator\Render;
+
+use Ineersa\AcpSdk\Tools\Generator\Model;
+use Ineersa\AcpSdk\Tools\Generator\Model\Names;
+use Ineersa\AcpSdk\Tools\Generator\Model\Property;
+use Ineersa\AcpSdk\Tools\Generator\Support\Assert;
+use Ineersa\AcpSdk\Tools\Generator\Support\Text;
+
+/**
+ * Renders a DTO: an object, or a variant of a union.
+ *
+ * @internal
+ */
+final class DtoRenderer
+{
+    /**
+     * @param list<Property>                             $props
+     * @param array<string, string>                      $consts
+     * @param array{0: string|null, 1: string|null}|null $tag    the discriminator property and the tag value, for a tagged variant
+     * @param string|null                                $owner  the union the variant belongs to, when it is not a tagged one
+     */
+    public static function render(string $name, array $props, string $description, array $consts, ?string $extends, ?array $tag, Model $model, ?string $owner = null, bool $additional = false): string
+    {
+        $order = Types::orderedProps($props);
+        $owner ??= $name;
+        if ($additional) {
+            // the member holding the extension data must not shadow a property of the variant
+            foreach ($order as $p) {
+                if ('additional' === $p->name) {
+                    Assert::fail($name, "property {$p->json} collides with the kept extension data");
+                }
+            }
+        }
+        $doc = [];
+        if ('' !== $description) {
+            $doc[] = Text::summaryLine(Text::collapse($description));
+            $doc[] = '';
+        }
+        if (null !== $tag) {
+            $doc[] = "Variant of the `{$tag[0]}` tagged union (`{$tag[1]}`).";
+            $doc[] = '';
+        }
+        $doc[] = \sprintf(Renderer::NOTICE, $model->tag);
+
+        $members = [];
+        foreach ($consts as $const => $value) {
+            $members[] = "public const string {$const} = ".var_export($value, true).';';
+        }
+
+        if ([] !== $order || $additional) {
+            $params = [];
+            $tags = [];
+            foreach ($order as $p) {
+                $params[] = '    public readonly '.Types::nativeType($p).' $'.$p->name.($p->optional() ? ' = null' : '');
+                $paramTag = Types::paramTag($p);
+                if (null !== $paramTag) {
+                    $tags[] = $paramTag;
+                }
+            }
+            if ($additional) {
+                // extension data of an open variant: properties outside the schema, kept verbatim
+                $params[] = '    public readonly array $additional = []';
+                $tags[] = ['hint' => 'array<string, mixed>', 'var' => '$additional', 'desc' => 'Properties outside this variant\'s schema, kept verbatim'];
+            }
+            $members[] = ([] !== $tags ? Text::docblock(Text::alignParams($tags))."\n" : '')."public function __construct(\n".implode(",\n", $params).",\n) {\n}";
+        }
+
+        $parse = [];
+        foreach ($order as $p) {
+            $parse[] = Text::indent(Statements::parse($p, "{$owner}.{$p->json}"));
+        }
+        if ($additional) {
+            // extension data of an open variant: every key outside the variant's own properties
+            $keys = '['.implode(', ', array_map(static fn (Property $p): string => var_export($p->json, true), $order)).']';
+            $parse[] = Text::indent("\$additional = array_diff_key(\$data, array_flip({$keys}));");
+        }
+        $args = implode(', ', array_map(Names::localVariable(...), $order)).($additional ? ', $additional' : '');
+        $body = [] === $parse ? '    return new self();' : implode("\n", $parse)."\n\n    return new self({$args});";
+        $members[] = "/**\n * @param array<string, mixed> \$data\n */\npublic static function fromArray(array \$data): self\n{\n{$body}\n}";
+
+        $terms = [];
+        $required = [];
+        if (null !== $tag) {
+            $required[] = var_export($tag[0], true).' => '.var_export($tag[1], true);
+        }
+        foreach ($order as $p) {
+            $entry = var_export($p->json, true).' => '.Types::serializeExpr($p->type, '$this->'.$p->name, $model);
+            if (!$p->optional()) {
+                $required[] = $entry;
+
+                continue;
+            }
+            $terms = Text::flushTerms($terms, $required);
+            $terms[] = "(null !== \$this->{$p->name} ? [{$entry}] : [])";
+        }
+        $terms = Text::flushTerms($terms, $required);
+        if ([] === $terms && !$additional) {
+            // an object without properties must serialize as {} rather than []
+            $members[] = "public function jsonSerialize(): \\stdClass\n{\n    return new \\stdClass();\n}";
+
+            return Text::docblock($doc)."\nfinal class {$name}".(null !== $extends ? " extends {$extends}" : ' implements \\JsonSerializable')."\n{\n".Text::indent(implode("\n\n", $members))."\n}\n";
+        }
+        $expression = [] === $terms ? '$this->additional' : implode("\n        + ", $terms).($additional ? "\n        + \$this->additional" : '');
+        // a lone optional term needs no parentheses around its ternary
+        if (1 === \count($terms) && [] === $required && !$additional && str_starts_with($expression, '(')) {
+            $expression = substr($expression, 1, -1);
+        }
+        if (null === $tag && [] === array_filter($order, static fn (Property $p): bool => !$p->optional())) {
+            // without a required property the result may be empty, and an empty object must serialize as {} rather than []
+            $members[] = "/**\n * @return array<string, mixed>|\\stdClass\n */\npublic function jsonSerialize(): array|\\stdClass\n{\n    \$data = {$expression};\n\n    return [] === \$data ? new \\stdClass() : \$data;\n}";
+        } else {
+            $members[] = "/**\n * @return array<string, mixed>\n */\npublic function jsonSerialize(): array\n{\n    return {$expression};\n}";
+        }
+
+        return Text::docblock($doc)."\nfinal class {$name}".(null !== $extends ? " extends {$extends}" : ' implements \\JsonSerializable')."\n{\n".Text::indent(implode("\n\n", $members))."\n}\n";
+    }
+
+    private function __construct()
+    {
+    }
+}

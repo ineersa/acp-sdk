@@ -9,12 +9,9 @@
 
 namespace Ineersa\AcpSdk\Tests\Unit\Schema;
 
+use Ineersa\AcpSdk\Tools\Generator\Loader;
+use Ineersa\AcpSdk\Tools\Generator\Support\Locations;
 use PHPUnit\Framework\TestCase;
-
-use function Ineersa\AcpSdk\Tools\readJson;
-
-use const Ineersa\AcpSdk\Tools\SCHEMA_PATH;
-use const Ineersa\AcpSdk\Tools\SOURCE_PATH;
 
 /**
  * The vendored schema is a verbatim, traceable copy of an upstream release.
@@ -23,16 +20,16 @@ final class VendoredSchemaTest extends TestCase
 {
     public function testVendoredFilesMatchRecordedChecksums(): void
     {
-        $source = readJson(SOURCE_PATH);
+        $source = Loader::readJson(Locations::SOURCE_PATH);
 
         foreach ($source['files'] as $name => $file) {
-            $this->assertSame($file['sha256'], hash_file('sha256', \dirname(SOURCE_PATH).'/'.$name), $name);
+            $this->assertSame($file['sha256'], hash_file('sha256', \dirname(Locations::SOURCE_PATH).'/'.$name), $name);
         }
     }
 
     public function testSourceRecordsAnUpstreamRelease(): void
     {
-        $source = readJson(SOURCE_PATH);
+        $source = Loader::readJson(Locations::SOURCE_PATH);
 
         $this->assertSame('https://github.com/agentclientprotocol/agent-client-protocol', $source['repository']);
         $this->assertMatchesRegularExpression('/^schema-v1\.\d+\.\d+$/', $source['tag']);
@@ -42,7 +39,7 @@ final class VendoredSchemaTest extends TestCase
 
     public function testVendoredSchemaIsStableV1Draft202012(): void
     {
-        $document = readJson(SCHEMA_PATH);
+        $document = Loader::readJson(Locations::SCHEMA_PATH);
 
         $this->assertSame('https://json-schema.org/draft/2020-12/schema', $document['$schema']);
         $this->assertArrayHasKey('$defs', $document);

@@ -424,6 +424,10 @@ The vendored schema lives in `resources/schema/v1/` (`schema.json`, `meta.json`
 and the upstream `LICENSE`); `source.json` next to them records the tag, the
 commit and the SHA-256 of each file. Generation works offline from this copy.
 
+The generator lives under `tools/Generator/`: `Model/` is what the schema says, `Interpret/` turns a
+schema document into the model and `Render/` turns the model into PHP. `tools/generate-schema.php`
+only runs it.
+
 To upgrade: run `make fetch-schema tag=schema-vX.Y.Z`, then `make generate`, review
 the diff and commit the schema and the generated code together.
 

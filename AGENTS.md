@@ -8,8 +8,6 @@ The rules of this repository: a change that breaks one of them is not done.
   responsibilities, not cut in two. An exception is allowed only where justified, and the
   justification is stated in a comment at the top of the file.
 - Generated files (`src/Schema/`) and the vendored schema (`resources/schema/`) are exempt.
-- One file predates this rule and is over the limit, to be decomposed rather than extended:
-  `tools/generate-schema.php`.
 
 ## Gates
 
@@ -19,8 +17,8 @@ The rules of this repository: a change that breaks one of them is not done.
 
 ## Generated code
 
-- Nothing under `src/Schema/` is edited by hand. Change `tools/generate-schema.php`, run `make
-  generate`, and keep `make check-generated` green: the code is generated from the vendored schema.
+- Nothing under `src/Schema/` is edited by hand. Change the generator under `tools/Generator/`, run
+  `make generate`, and keep `make check-generated` green: the code is generated from the vendored schema.
 
 ## Tests
 
@@ -33,6 +31,9 @@ The rules of this repository: a change that breaks one of them is not done.
 - Declared in `deptrac.yaml`, checked by `make deptrac`: `Schema`, `JsonRpc`, `Transport`, `Agent`,
   `Client`, and the external `Amp` and `PsrLog`. `Agent` and `Client` are independent: neither
   depends on the other. What both need goes into `JsonRpc` or a layer below it.
+- The schema generator under `tools/Generator/` has `GeneratorSupport`, `GeneratorModel`,
+  `GeneratorInterpret` and `GeneratorRender`, and `Generator` for the run and its input and output.
+  `GeneratorRender` depends on the model, on nothing that interprets the schema.
 
 ## Commits
 
