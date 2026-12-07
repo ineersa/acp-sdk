@@ -9,15 +9,10 @@
 
 namespace Ineersa\AcpSdk\Tests\Unit\Schema;
 
+use Ineersa\AcpSdk\Tools\Generator\SchemaGenerator;
+use Ineersa\AcpSdk\Tools\Generator\Support\Locations;
+use Ineersa\AcpSdk\Tools\Generator\Writer;
 use PHPUnit\Framework\TestCase;
-
-use function Ineersa\AcpSdk\Tools\checkGenerated;
-use function Ineersa\AcpSdk\Tools\generateSchemaFiles;
-use function Ineersa\AcpSdk\Tools\listGeneratedFiles;
-
-use const Ineersa\AcpSdk\Tools\PROJECT_DIR;
-use const Ineersa\AcpSdk\Tools\SCHEMA_PATH;
-use const Ineersa\AcpSdk\Tools\SOURCE_PATH;
 
 /**
  * The committed code under src/Schema is exactly what the generator produces from the vendored schema.
@@ -26,10 +21,10 @@ final class GeneratedCodeTest extends TestCase
 {
     public function testGeneratedCodeIsUpToDate(): void
     {
-        $expected = generateSchemaFiles(SCHEMA_PATH, SOURCE_PATH);
+        $expected = $this->generator()->files(Locations::SCHEMA_PATH, Locations::SOURCE_PATH);
         $actual = [];
-        foreach (listGeneratedFiles() as $path) {
-            $actual[$path] = (string) file_get_contents(PROJECT_DIR.'/'.$path);
+        foreach ($this->writer()->listGenerated() as $path) {
+            $actual[$path] = (string) file_get_contents(Locations::PROJECT_DIR.'/'.$path);
         }
         ksort($actual);
 
@@ -48,14 +43,14 @@ final class GeneratedCodeTest extends TestCase
 
     public function testCheckModeFailsOnStaleFile(): void
     {
-        $files = generateSchemaFiles(SCHEMA_PATH, SOURCE_PATH);
+        $files = $this->generator()->files(Locations::SCHEMA_PATH, Locations::SOURCE_PATH);
         $first = array_key_first($files);
         $this->assertNotNull($first);
         $files[$first] .= "\n// stale\n";
 
         ob_start();
         try {
-            $code = checkGenerated($files);
+            $code = $this->writer()->check($files);
         } finally {
             ob_end_clean();
         }
@@ -63,9 +58,19 @@ final class GeneratedCodeTest extends TestCase
         $this->assertSame(1, $code);
     }
 
+    private function generator(): SchemaGenerator
+    {
+        return new SchemaGenerator();
+    }
+
+    private function writer(): Writer
+    {
+        return new Writer(Locations::PROJECT_DIR, Locations::OUTPUT_DIR);
+    }
+
     private function runCheck(): int
     {
-        exec(escapeshellarg(\PHP_BINARY).' '.escapeshellarg(PROJECT_DIR.'/tools/generate-schema.php').' --check', $output, $code);
+        exec(escapeshellarg(\PHP_BINARY).' '.escapeshellarg(Locations::PROJECT_DIR.'/tools/generate-schema.php').' --check', $output, $code);
 
         return $code;
     }
@@ -88,7 +93,7 @@ final class GeneratedCodeTest extends TestCase
 
         /** @var array<string, array{string, string}> $actual */
         $actual = [];
-        foreach (listGeneratedFiles() as $path) {
+        foreach ($this->writer()->listGenerated() as $path) {
             /** @var class-string $name */
             $name = 'Ineersa\\AcpSdk\\'.str_replace('/', '\\', substr($path, \strlen('src/'), -\strlen('.php')));
             $class = new \ReflectionClass($name);

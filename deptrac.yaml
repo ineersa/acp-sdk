@@ -3,6 +3,7 @@ imports: []
 deptrac:
   paths:
     - src
+    - tools
   layers:
     - name: Schema
       collectors:
@@ -32,6 +33,28 @@ deptrac:
       collectors:
         - type: classNameRegex
           value: '#^Ineersa\\AcpSdk\\Client\\#'
+    # The schema generator under tools/. Support holds what every stage uses; the model is what the schema says, with
+    # its types, properties and members built on demand through the interpreters; the top level is the run and its I/O.
+    - name: GeneratorSupport
+      collectors:
+        - type: classNameRegex
+          value: '#^Ineersa\\AcpSdk\\Tools\\Generator\\Support\\#'
+    - name: GeneratorModel
+      collectors:
+        - type: classNameRegex
+          value: '#^Ineersa\\AcpSdk\\Tools\\Generator\\Model(\\|$)#'
+    - name: GeneratorInterpret
+      collectors:
+        - type: classNameRegex
+          value: '#^Ineersa\\AcpSdk\\Tools\\Generator\\Interpret\\#'
+    - name: GeneratorRender
+      collectors:
+        - type: classNameRegex
+          value: '#^Ineersa\\AcpSdk\\Tools\\Generator\\Render\\#'
+    - name: Generator
+      collectors:
+        - type: classNameRegex
+          value: '#^Ineersa\\AcpSdk\\Tools\\Generator\\(?!Model(\\|$)|Support\\|Interpret\\|Render\\)[A-Za-z]+$#'
   ruleset:
     Schema: []
     Amp: []
@@ -56,3 +79,18 @@ deptrac:
       - Transport
       - Amp
       - PsrLog
+    GeneratorSupport: []
+    GeneratorModel:
+      - GeneratorSupport
+      - GeneratorInterpret
+    GeneratorInterpret:
+      - GeneratorSupport
+      - GeneratorModel
+    GeneratorRender:
+      - GeneratorSupport
+      - GeneratorModel
+    Generator:
+      - GeneratorSupport
+      - GeneratorModel
+      - GeneratorInterpret
+      - GeneratorRender

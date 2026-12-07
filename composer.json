@@ -38,11 +38,9 @@
   },
   "autoload-dev": {
     "psr-4": {
-      "Ineersa\\AcpSdk\\Tests\\": "tests/"
-    },
-    "files": [
-      "tools/generate-schema.php"
-    ]
+      "Ineersa\\AcpSdk\\Tests\\": "tests/",
+      "Ineersa\\AcpSdk\\Tools\\": "tools/"
+    }
   },
   "config": {
     "allow-plugins": false,

@@ -10,18 +10,18 @@
 namespace Ineersa\AcpSdk\Tests\Unit\Schema;
 
 use Ineersa\AcpSdk\Tests\Unit\Schema\Support\SchemaExamples;
+use Ineersa\AcpSdk\Tools\Generator\Interpret\Interpreter;
+use Ineersa\AcpSdk\Tools\Generator\Loader;
+use Ineersa\AcpSdk\Tools\Generator\Model;
+use Ineersa\AcpSdk\Tools\Generator\Model\Definition;
+use Ineersa\AcpSdk\Tools\Generator\Model\EnumCase;
+use Ineersa\AcpSdk\Tools\Generator\Model\EnumDefinition;
+use Ineersa\AcpSdk\Tools\Generator\Model\ObjectDefinition;
+use Ineersa\AcpSdk\Tools\Generator\Model\UnionDefinition;
+use Ineersa\AcpSdk\Tools\Generator\Support\Locations;
 use Opis\JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-
-use function Ineersa\AcpSdk\Tools\buildModel;
-use function Ineersa\AcpSdk\Tools\collectDirectReferences;
-use function Ineersa\AcpSdk\Tools\readJson;
-use function Ineersa\AcpSdk\Tools\renderedDefinitions;
-use function Ineersa\AcpSdk\Tools\unionMembers;
-
-use const Ineersa\AcpSdk\Tools\OUTPUT_DIR;
-use const Ineersa\AcpSdk\Tools\SCHEMA_PATH;
 
 /**
  * Every generated type round-trips a schema-valid example through fromArray() and
@@ -34,11 +34,10 @@ final class ContractTest extends TestCase
     /** @var array<string, mixed> */
     private static array $document;
 
-    /** @var array<string, array<string, mixed>> definitions that have a generated class, by name */
+    /** @var array<string, Definition> definitions that have a generated class, by name */
     private static array $rendered;
 
-    /** @var array{model: array<string, array<string, mixed>>, direct: list<string>} */
-    private static array $gen;
+    private static Model $model;
 
     private static SchemaExamples $examples;
 
@@ -49,9 +48,9 @@ final class ContractTest extends TestCase
     #[\Override]
     protected function setUp(): void
     {
-        self::$document ??= readJson(SCHEMA_PATH);
+        self::$document ??= Loader::readJson(Locations::SCHEMA_PATH);
         self::$examples ??= new SchemaExamples(self::$document);
-        self::$jsonDocument ??= json_decode((string) file_get_contents(SCHEMA_PATH), false, 512, \JSON_THROW_ON_ERROR);
+        self::$jsonDocument ??= json_decode((string) file_get_contents(Locations::SCHEMA_PATH), false, 512, \JSON_THROW_ON_ERROR);
         $this->validator = new Validator();
     }
 
@@ -60,9 +59,9 @@ final class ContractTest extends TestCase
      */
     public static function objects(): iterable
     {
-        $examples = new SchemaExamples(readJson(SCHEMA_PATH));
+        $examples = new SchemaExamples(Loader::readJson(Locations::SCHEMA_PATH));
         foreach (self::rendered() as $name => $info) {
-            if ('object' === $info['kind']) {
+            if ($info instanceof ObjectDefinition) {
                 /** @var class-string $class */
                 $class = self::NAMESPACE.$name;
                 yield $name => [$class, $examples->objectExample($name)];
@@ -91,17 +90,16 @@ final class ContractTest extends TestCase
     public static function unionVariants(): iterable
     {
         foreach (self::rendered() as $name => $info) {
-            if ('union' !== $info['kind']) {
+            if (!$info instanceof UnionDefinition) {
                 continue;
             }
-            /** @var list<array{variant: string}> $members */
-            $members = unionMembers($name, $info, self::gen());
+            $members = self::model()->membersOf($name);
             /** @var class-string $unionClass */
             $unionClass = self::NAMESPACE.$name;
             foreach ($members as $index => $member) {
                 /** @var class-string $variantClass */
-                $variantClass = $unionClass.'\\'.$member['variant'];
-                yield "{$name}::{$member['variant']}" => [$unionClass, $variantClass, $name, $index];
+                $variantClass = $unionClass.'\\'.$member->variant;
+                yield "{$name}::{$member->variant}" => [$unionClass, $variantClass, $name, $index];
             }
         }
     }
@@ -126,10 +124,10 @@ final class ContractTest extends TestCase
     public static function enums(): iterable
     {
         foreach (self::rendered() as $name => $info) {
-            if ('enum' === $info['kind']) {
+            if ($info instanceof EnumDefinition) {
                 /** @var class-string<\BackedEnum> $enum */
                 $enum = self::NAMESPACE.$name;
-                yield $name => [$enum, array_column($info['cases'], 0)];
+                yield $name => [$enum, array_map(static fn (EnumCase $case): int|string => $case->value, $info->cases)];
             }
         }
     }
@@ -147,16 +145,14 @@ final class ContractTest extends TestCase
     {
         $expected = [];
         foreach (self::rendered() as $name => $info) {
-            if (!\in_array($info['kind'], ['object', 'union', 'enum'], true)) {
+            if (!$info instanceof ObjectDefinition && !$info instanceof UnionDefinition && !$info instanceof EnumDefinition) {
                 continue;
             }
-            $expected[] = OUTPUT_DIR."/{$name}.php";
-            if ('union' === $info['kind']) {
-                $expected[] = OUTPUT_DIR."/{$name}/Unknown{$name}.php";
-                /** @var list<array{variant: string}> $members */
-                $members = unionMembers($name, $info, self::gen());
-                foreach ($members as $member) {
-                    $expected[] = OUTPUT_DIR."/{$name}/{$member['variant']}.php";
+            $expected[] = Locations::OUTPUT_DIR."/{$name}.php";
+            if ($info instanceof UnionDefinition) {
+                $expected[] = Locations::OUTPUT_DIR."/{$name}/Unknown{$name}.php";
+                foreach (self::model()->membersOf($name) as $member) {
+                    $expected[] = Locations::OUTPUT_DIR."/{$name}/{$member->variant}.php";
                 }
             }
         }
@@ -164,7 +160,7 @@ final class ContractTest extends TestCase
 
         $root = \dirname(__DIR__, 3);
         $actual = [];
-        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root.'/'.OUTPUT_DIR, \FilesystemIterator::SKIP_DOTS));
+        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root.'/'.Locations::OUTPUT_DIR, \FilesystemIterator::SKIP_DOTS));
         foreach ($iterator as $file) {
             if ($file->isFile()) {
                 $actual[] = substr($file->getPathname(), \strlen($root) + 1);
@@ -176,28 +172,21 @@ final class ContractTest extends TestCase
     }
 
     /**
-     * @return array<string, array<string, mixed>>
+     * @return array<string, Definition>
      */
     private static function rendered(): array
     {
-        $gen = self::gen();
+        $model = self::model();
 
-        return array_intersect_key($gen['model'], array_flip(renderedDefinitions($gen)));
+        return array_intersect_key($model->definitions(), array_flip($model->rendered()));
     }
 
-    /**
-     * @return array{model: array<string, array<string, mixed>>, direct: list<string>}
-     */
-    private static function gen(): array
+    private static function model(): Model
     {
-        if (!isset(self::$gen)) {
-            $document = readJson(SCHEMA_PATH);
-            /** @var array<string, array<string, mixed>> $definitions */
-            $definitions = $document['$defs'];
-            self::$gen = ['model' => buildModel($definitions), 'direct' => collectDirectReferences($definitions, $document)];
-        }
+        // The data providers run before setUp(), so the schema is read here too when they come first.
+        self::$model ??= (new Interpreter())->interpret((new Loader())->load(Locations::SCHEMA_PATH, Locations::SOURCE_PATH));
 
-        return self::$gen;
+        return self::$model;
     }
 
     /**
