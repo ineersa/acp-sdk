@@ -43,7 +43,10 @@ final class OutboundQueue
     /** true once the line being written asks for a request that failed, which nobody is left to be told by */
     private bool $abandoned = false;
 
-    /** @var DeferredFuture<null>|null completed once nothing that matters is left, a line under way aside */
+    /**
+     * @var DeferredFuture<null>|null completed once nothing that matters is left, a line under way aside; made anew
+     *                                for what is given after that, which is something left again
+     */
     private ?DeferredFuture $nothingLeft = null;
 
     /**
@@ -67,6 +70,8 @@ final class OutboundQueue
     public function add(string $line, ?string $key = null, ?DeferredFuture $written = null): void
     {
         $this->lines[] = [$line, $key, $written];
+        // Something is left again, whatever was left before: the writer may still be in a line abandoned.
+        $this->nothingLeft = null;
         $this->writer ??= async($this->write(...));
     }
 

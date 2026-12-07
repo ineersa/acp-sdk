@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Tests\Unit\JsonRpc;
 
+use Amp\ByteStream\ClosedException;
 use Amp\ByteStream\Pipe;
 use Amp\ByteStream\WritableBuffer;
 use Amp\CancelledException;
@@ -17,6 +18,7 @@ use Amp\DeferredFuture;
 use Amp\Future;
 use Ineersa\AcpSdk\JsonRpc\Connection;
 use Ineersa\AcpSdk\JsonRpc\ConnectionClosedException;
+use Ineersa\AcpSdk\JsonRpc\OutboundQueue;
 use Ineersa\AcpSdk\Tests\Support\Loop;
 use Ineersa\AcpSdk\Tests\Support\MemoryTransport;
 use Ineersa\AcpSdk\Tests\Support\ObservedStream;
@@ -191,6 +193,207 @@ final class OutboundQueueTest extends TestCase
         $this->assertInstanceOf(ConnectionClosedException::class, $failure);
         $this->assertTrue($told, 'What is not a request is still written.');
         $this->assertSame(['{"jsonrpc":"2.0","method":"tell","params":{}}'], $transport->sent);
+    }
+
+    /**
+     * Once the line of a request under way is abandoned and nothing else is left, written() returns. A line given
+     * after that is something left again: written() waits for it, though the transport still holds the abandoned line.
+     */
+    public function testALineGivenAfterARequestLineWasAbandonedIsWaitedForByWritten(): void
+    {
+        [$first, $given, $written, $order] = Loop::run(static function (): array {
+            $taken = new DeferredFuture();
+            $holding = new DeferredFuture();
+            /** @var \ArrayObject<int, string> $order */
+            $order = new \ArrayObject();
+            $queue = new OutboundQueue(
+                static function (string $line) use ($taken, $holding, $order): void {
+                    // The request line is one the output does not take at once.
+                    if ('request' === $line) {
+                        $holding->complete(null);
+                        $taken->getFuture()->await();
+                    }
+                    $order[] = $line;
+                },
+                static fn (\Throwable $exception): \Throwable => $exception,
+            );
+            /** @var \ArrayObject<string, bool> $returned written() returned: 'first' once, 'second' once */
+            $returned = new \ArrayObject(['first' => false, 'second' => false]);
+            $told = static function (string $which) use ($returned): \Closure {
+                return static function () use ($returned, $which): void {
+                    $returned[$which] = true;
+                };
+            };
+
+            $queue->add('request', 'the request');
+            $holding->getFuture()->await();
+            async($queue->written(...))->map($told('first'))->ignore();
+            Loop::turn();
+            $queue->dropRequests(new \RuntimeException('The request failed.'));
+            for ($left = 0; !$returned['first'] && 8 > $left; ++$left) {
+                Loop::turn();
+            }
+            $first = $returned['first'];
+
+            // Given while the transport still holds the abandoned line.
+            $queue->add('the notification');
+            async($queue->written(...))->map($told('second'))->ignore();
+            for ($left = 0; 4 > $left; ++$left) {
+                Loop::turn();
+            }
+            $given = $returned['second'];
+
+            $taken->complete(null);
+            for ($left = 0; !$returned['second'] && 8 > $left; ++$left) {
+                Loop::turn();
+            }
+
+            return [$first, $given, $returned['second'], $order->getArrayCopy()];
+        });
+
+        $this->assertTrue($first, 'Once the line of a request under way is abandoned and nothing else is left, written() returns.');
+        $this->assertFalse($given, 'A line given then is waited for, though the transport still holds the abandoned line.');
+        $this->assertTrue($written, 'written() returns once that line is written.');
+        $this->assertSame(['request', 'the notification'], $order, 'The abandoned line is written first, what was given after it next.');
+    }
+
+    /**
+     * What is given while the input has ended goes out before the transport is closed, the line of a request that
+     * failed being still with the transport: an answer waits for its own write, so what waits for such a line is
+     * run() alone.
+     */
+    public function testWhatIsGivenAfterTheInputEndsBehindAFailedRequestsLineIsWrittenBeforeTheTransportIsClosed(): void
+    {
+        [$told, $written, $closedAfter] = Loop::run(static function (): array {
+            $taken = new DeferredFuture();
+            $holding = new DeferredFuture();
+            $released = new DeferredFuture();
+            $held = new DeferredFuture();
+            $started = new DeferredFuture();
+            $finished = new DeferredFuture();
+            $given = new \ArrayObject();
+            $written = new \ArrayObject();
+            $closedAfter = new \ArrayObject();
+            $transport = new class($taken, $holding, $released, $held, $given, $written, $closedAfter) implements Transport {
+                /**
+                 * @param DeferredFuture<null>      $taken
+                 * @param DeferredFuture<null>      $holding
+                 * @param DeferredFuture<null>      $released
+                 * @param DeferredFuture<null>      $held
+                 * @param \ArrayObject<int, string> $given
+                 * @param \ArrayObject<int, string> $written
+                 * @param \ArrayObject<int, int>    $closedAfter
+                 */
+                public function __construct(
+                    private readonly DeferredFuture $taken,
+                    private readonly DeferredFuture $holding,
+                    private readonly DeferredFuture $released,
+                    private readonly DeferredFuture $held,
+                    private readonly \ArrayObject $given,
+                    private readonly \ArrayObject $written,
+                    private readonly \ArrayObject $closedAfter,
+                ) {
+                }
+
+                private bool $asked = false;
+
+                private bool $closed = false;
+
+                /**
+                 * The later check of send() reads it from here: were it to read the property, PHPStan would take it
+                 * for what the check at the entry saw, before the write was suspended, and call that check dead.
+                 */
+                public function isClosed(): bool
+                {
+                    return $this->closed;
+                }
+
+                public function receive(): ?string
+                {
+                    // One request, then the end of the input.
+                    if ($this->asked) {
+                        return null;
+                    }
+                    $this->asked = true;
+
+                    return '{"jsonrpc":"2.0","id":1,"method":"work","params":{}}';
+                }
+
+                public function send(string $message): void
+                {
+                    if ($this->closed) {
+                        throw new ClosedException('The connection is closed.');
+                    }
+
+                    $this->given[] = $message;
+                    if (1 === \count($this->given->getArrayCopy())) {
+                        // The first line is one the output does not take at once, and so is the third.
+                        $this->holding->complete(null);
+                        $this->taken->getFuture()->await();
+                    } elseif (3 === \count($this->given->getArrayCopy())) {
+                        $this->held->complete(null);
+                        $this->released->getFuture()->await();
+                    }
+
+                    if ($this->isClosed()) {
+                        // Closed while the line was being written: the write fails, as a transport's does.
+                        throw new ClosedException('The connection is closed.');
+                    }
+
+                    $this->written[] = $message;
+                }
+
+                public function close(): void
+                {
+                    $this->closed = true;
+                    $this->closedAfter[] = \count($this->written->getArrayCopy());
+                }
+            };
+            $connection = new Connection($transport);
+            $connection->register('work', static function () use ($started, $finished): array {
+                $started->complete(null);
+                $finished->getFuture()->await();
+
+                return [];
+            });
+            $connection->sendRequest('ask')->ignore();
+            $holding->getFuture()->await();
+            $run = async($connection->run(...));
+            $started->getFuture()->await();
+            for ($left = 0; 4 > $left; ++$left) {
+                Loop::turn();
+            }
+
+            // The input has ended, the request failed and its line is still with the transport; the handler runs.
+            $kept = static fn (\Throwable $exception): string => (new \ReflectionClass($exception))->getShortName();
+            $finished->complete(null);
+            Loop::tick();
+
+            // The handler is done and its answer waits behind the request's line: what is given now waits behind it.
+            $told = async($connection->sendNotification(...), 'tell')->map(static fn (): string => 'written')->catch($kept);
+            Loop::tick();
+            $taken->complete(null);
+
+            // The answer is written, so the handler's turn is over, and what was given behind it is with the transport
+            // still: nothing waits for that write but run(), which has nothing else left to wait for.
+            $held->getFuture()->await();
+            for ($left = 0; 4 > $left; ++$left) {
+                Loop::turn();
+            }
+
+            $released->complete(null);
+            $run->await();
+
+            return [$told->await(), $written->getArrayCopy(), $closedAfter->getArrayCopy()];
+        });
+
+        $this->assertSame('written', $told, 'What was given behind the answer is written.');
+        $this->assertSame([
+            '{"jsonrpc":"2.0","id":1,"method":"ask","params":{}}',
+            '{"jsonrpc":"2.0","id":1,"result":{}}',
+            '{"jsonrpc":"2.0","method":"tell","params":{}}',
+        ], $written, 'The failed request\'s line, the answer, and what was given behind it, in that order.');
+        $this->assertSame([3], $closedAfter, 'The transport is closed once every line was written, and closed once.');
     }
 
     public function testARequestWhoseParamsCannotBeEncodedIsRefusedAtOnceAndLeavesNothingBehind(): void

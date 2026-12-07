@@ -430,16 +430,17 @@ final class StandardOutputTest extends TestCase
             return $seen;
         });
 
+        // Kept apart from what was seen: an expectation written over an observation compares it with itself.
         $released = 'The stream was closed while a write waited for the output.';
         $gone = 'The output cannot be written to anymore.';
-        [$writes, $ending] = match ($event) {
+        [$expectedWrites, $expectedEnding] = match ($event) {
             'end()' => [['written', 'written'], 'written'],
             'close()' => [[$released, $released], null],
             default => [[$gone, $gone], null], // A failed write.
         };
-        $queued = 'a write queued behind one under way' === $state ? $writes[1] : null;
+        $expectedQueued = 'a write queued behind one under way' === $state ? $expectedWrites[1] : null;
 
-        $this->assertSame([$writes[0], $queued, $ending], [$underWay, $queued, $ending], "$state, $event: how each write ended.");
+        $this->assertSame([$expectedWrites[0], $expectedQueued, $expectedEnding], [$underWay, $queued, $ending], "$state, $event: how each write ended.");
         $this->assertTrue($closed, "$state, $event: the stream is closed.");
         $this->assertSame(1, $told, "$state, $event: what asked to be told of the closing was told, once.");
         $this->assertSame(0, $watching, "$state, $event: the stream watches nothing anymore.");

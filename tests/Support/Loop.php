@@ -31,18 +31,29 @@ final class Loop
     {
         $result = null;
         $failure = null;
-        // A closure that waits for a message that never comes fails the test instead of hanging the suite.
-        $watchdog = EventLoop::delay(10, static function (): void {
-            throw new \RuntimeException('The closure did not finish within 10 seconds: is it waiting for a message that never comes?');
+        /** @var \ArrayObject<string, bool> $settled */
+        $settled = new \ArrayObject();
+        // What keeps the loop from coming to an end fails the test instead of hanging the suite: a closure that waits
+        // for a message that never comes, or one that returned but left a transport, a stream or a process running.
+        $watchdog = EventLoop::delay(10, static function () use ($settled): void {
+            $message = isset($settled['done'])
+                ? 'The closure returned, but what it left running kept the loop from coming to an end for 10 seconds: a transport, a stream or a process it did not close.'
+                : 'The closure did not finish within 10 seconds: is it waiting for a message that never comes?';
+
+            throw new \RuntimeException($message);
         });
         async($closure)
-            ->map(static function (mixed $value) use (&$result, $watchdog): void {
+            ->map(static function (mixed $value) use (&$result, $watchdog, $settled): void {
                 $result = $value;
-                EventLoop::cancel($watchdog);
+                $settled['done'] = true;
+
+                // The timer must not be what keeps the loop alive from here on: what the closure left running is,
+                // and the timer then fires while that keeps the loop going.
+                EventLoop::unreference($watchdog);
             })
-            ->catch(static function (\Throwable $exception) use (&$failure, $watchdog): void {
+            ->catch(static function (\Throwable $exception) use (&$failure, $settled): void {
                 $failure = $exception;
-                EventLoop::cancel($watchdog);
+                $settled['done'] = true;
 
                 // Thrown into the loop, which stops it at once: whatever the closure left running, such as a
                 // process or a peer, must not keep the test waiting for a failure that is already known.
@@ -56,6 +67,8 @@ final class Loop
             if (null === $failure || $uncaught->getPrevious() !== $failure) {
                 throw $uncaught;
             }
+        } finally {
+            EventLoop::cancel($watchdog);
         }
 
         if (null !== $failure) {
