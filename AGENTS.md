@@ -25,6 +25,8 @@ The rules of this repository: a change that breaks one of them is not done.
 - Tests are deterministic: no sleeps, no polling of the clock or the file system. They wait through
   futures and log records (`tests/Support/`) for what a process or a peer still has to write. The
   waits left in `StreamTransportTest`, `ConnectionTest` and `flooding.php` are removed when touched.
+- Any scratch, fuzz, differential or benchmark script runs with a hard memory cap and a time cap: `php -d memory_limit=1G`
+  (raised only on the user's word), under `timeout`, cases streamed and not accumulated, never unattended without both caps.
 
 ## Layers
 
