@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Tests\Unit\JsonRpc;
 
+use Amp\DeferredFuture;
+use Amp\Future;
 use Ineersa\AcpSdk\JsonRpc\Connection;
 use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
 use Ineersa\AcpSdk\Schema\Error;
@@ -30,13 +32,19 @@ final class ConnectionLoggerTest extends TestCase
     {
         $failure = new \RuntimeException('The session store is unreachable.');
         $logger = new RecordingLogger();
+        $failed = new DeferredFuture();
 
         $answers = self::serve(
-            static function (Connection $connection) use ($failure): void {
-                $connection->register('session/prompt', static fn (array $params): array => throw $failure);
+            static function (Connection $connection) use ($failure, $failed): void {
+                $connection->register('session/prompt', static function () use ($failure, $failed): array {
+                    $failed->complete(null);
+
+                    throw $failure;
+                });
             },
             '{"jsonrpc":"2.0","id":7,"method":"session/prompt","params":{}}',
             $logger,
+            $failed->getFuture(),
         );
 
         $this->assertSame(['{"jsonrpc":"2.0","id":7,"error":{"code":-32603,"message":"Internal error"}}'], $answers);
@@ -78,13 +86,19 @@ final class ConnectionLoggerTest extends TestCase
     {
         $failure = new \RuntimeException('The session store is unreachable.');
         $logger = new RecordingLogger();
+        $failed = new DeferredFuture();
 
         $answers = self::serve(
-            static function (Connection $connection) use ($failure): void {
-                $connection->register('session/cancel', static fn (array $params): array => throw $failure);
+            static function (Connection $connection) use ($failure, $failed): void {
+                $connection->register('session/cancel', static function () use ($failure, $failed): array {
+                    $failed->complete(null);
+
+                    throw $failure;
+                });
             },
             '{"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"s1"}}',
             $logger,
+            $failed->getFuture(),
         );
 
         $this->assertSame([], $answers);
@@ -132,14 +146,21 @@ final class ConnectionLoggerTest extends TestCase
             }
         };
 
+        $failed = new DeferredFuture();
+
         $this->assertSame(
             ['{"jsonrpc":"2.0","id":7,"error":{"code":-32603,"message":"Internal error"}}'],
             self::serve(
-                static function (Connection $connection): void {
-                    $connection->register('session/prompt', static fn (array $params): array => throw new \RuntimeException('The session store is unreachable.'));
+                static function (Connection $connection) use ($failed): void {
+                    $connection->register('session/prompt', static function () use ($failed): array {
+                        $failed->complete(null);
+
+                        throw new \RuntimeException('The session store is unreachable.');
+                    });
                 },
                 '{"jsonrpc":"2.0","id":7,"method":"session/prompt","params":{}}',
                 $logger,
+                $failed->getFuture(),
             ),
         );
         $this->assertSame(
@@ -223,18 +244,21 @@ final class ConnectionLoggerTest extends TestCase
      * Feeds one line to a connection and returns every line it answers, until it closes at the end of its input.
      *
      * @param \Closure(Connection): void|null $register
+     * @param ?Future<null>                   $settled  completes once the handlers of the line ran; the input ends only
+     *                                                  then, so that none of them is cancelled before it started
      *
      * @return list<string>
      */
-    private static function serve(?\Closure $register, string $input, LoggerInterface $logger): array
+    private static function serve(?\Closure $register, string $input, LoggerInterface $logger, ?Future $settled = null): array
     {
-        return Loop::run(static function () use ($register, $input, $logger): array {
+        return Loop::run(static function () use ($register, $input, $logger, $settled): array {
             $peer = new Peer(null, $logger);
             if (null !== $register) {
                 $register($peer->connection);
             }
             $run = $peer->start();
             $peer->sendLine($input);
+            $settled?->await();
             $peer->closeInput();
             $run->await();
 

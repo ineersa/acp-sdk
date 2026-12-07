@@ -60,4 +60,13 @@ final class Loop
 
         return $result;
     }
+
+    /**
+     * Lets the fibers started so far run, each until it suspends or returns: the loop starts fibers in the order
+     * they were started, so one started before the call has begun its work once this returns.
+     */
+    public static function tick(): void
+    {
+        async(static fn (): null => null)->await();
+    }
 }

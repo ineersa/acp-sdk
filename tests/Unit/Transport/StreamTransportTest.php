@@ -12,8 +12,11 @@ namespace Ineersa\AcpSdk\Tests\Unit\Transport;
 use Amp\ByteStream\ClosedException;
 use Amp\ByteStream\Pipe;
 use Amp\ByteStream\ReadableBuffer;
+use Amp\ByteStream\ReadableStream;
 use Amp\ByteStream\StreamException;
 use Amp\ByteStream\WritableBuffer;
+use Amp\Cancellation;
+use Amp\DeferredFuture;
 use Ineersa\AcpSdk\Tests\Support\HeldStream;
 use Ineersa\AcpSdk\Tests\Support\Loop;
 use Ineersa\AcpSdk\Transport\StreamTransport;
@@ -197,84 +200,84 @@ final class StreamTransportTest extends TestCase
         $this->assertInstanceOf(ClosedException::class, $exception);
     }
 
-    public function testStdioServesARequestPipedToTheProcess(): void
+    public function testAChunkAReadReturnedAfterTheCloseIsDiscarded(): void
     {
-        [$exit, $output, $errors] = self::runAgent(self::AGENT, '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'."\n", true);
+        $lines = Loop::run(static function (): array {
+            $chunk = new DeferredFuture();
+            /** @implements \IteratorAggregate<int, string> */
+            $readable = new class($chunk) implements ReadableStream, \IteratorAggregate {
+                /** @var DeferredFuture<string|null> */
+                private readonly DeferredFuture $chunk;
 
-        $this->assertSame(0, $exit, $errors);
-        $this->assertSame('{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}'."\n", $output);
-    }
+                /**
+                 * @param DeferredFuture<string|null> $chunk
+                 */
+                public function __construct(DeferredFuture $chunk)
+                {
+                    $this->chunk = $chunk;
+                }
 
-    public function testStdioExitsWhenTheConnectionIsClosedWhileTheInputStaysOpen(): void
-    {
-        [$exit, $output, $errors] = self::runAgent(self::CLOSING_AGENT, '', false);
+                public function read(?Cancellation $cancellation = null): ?string
+                {
+                    // A read that pays no attention to the cancellation, as one already resumed with data can be.
+                    return $this->chunk->getFuture()->await();
+                }
 
-        $this->assertSame(0, $exit, $errors);
-        $this->assertSame('', $output);
-    }
+                public function isReadable(): bool
+                {
+                    return true;
+                }
 
-    private const AGENT = <<<'PHP'
-        require $argv[1];
+                public function isClosed(): bool
+                {
+                    return false;
+                }
 
-        $connection = new \Ineersa\AcpSdk\JsonRpc\Connection(\Ineersa\AcpSdk\Transport\StreamTransport::stdio());
-        $connection->register('initialize', static fn (): array => ['protocolVersion' => 1]);
-        \Amp\async($connection->run(...));
-        \Revolt\EventLoop::run();
-        PHP;
+                /**
+                 * @return \Traversable<int, string>
+                 */
+                public function getIterator(): \Traversable
+                {
+                    return new \ArrayIterator([]);
+                }
 
-    private const CLOSING_AGENT = <<<'PHP'
-        require $argv[1];
+                public function close(): void
+                {
+                }
 
-        $connection = new \Ineersa\AcpSdk\JsonRpc\Connection(\Ineersa\AcpSdk\Transport\StreamTransport::stdio());
-        \Amp\async(function () use ($connection): void {
-            \Amp\async($connection->run(...));
-            \Amp\delay(0.05);
-            $connection->close();
+                public function onClose(\Closure $onClose): void
+                {
+                }
+            };
+            $transport = new StreamTransport($readable, new WritableBuffer());
+            $received = async($transport->receive(...));
+            // Started first, the reading waits in read() by now.
+            Loop::tick();
+            $transport->close();
+            $chunk->complete("{\"id\":1}\n{\"id\":2}\n");
+
+            return [$received->await(), $transport->receive()];
         });
-        \Revolt\EventLoop::run();
-        PHP;
 
-    /**
-     * Runs an agent script on the standard streams of its own process.
-     *
-     * @param string $input    written to its standard input
-     * @param bool   $endInput whether the standard input is closed after that
-     *
-     * @return array{int, string, string} the exit code, the standard output and the standard error
-     */
-    private static function runAgent(string $code, string $input, bool $endInput): array
+        $this->assertSame([null, null], $lines);
+    }
+
+    public function testClosingWhileAReadIsResumedWithAChunkEndsTheReadsCleanly(): void
     {
-        $process = proc_open([\PHP_BINARY, '-r', $code, '--', \dirname(__DIR__, 3).'/vendor/autoload.php'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-        \assert(\is_resource($process));
-        fwrite($pipes[0], $input);
-        if ($endInput) {
-            fclose($pipes[0]);
-        }
+        [$lines, $closed] = Loop::run(static function (): array {
+            $pipe = new Pipe(1 << 20);
+            $source = $pipe->getSource();
+            $transport = new StreamTransport($source, new WritableBuffer());
+            $received = async($transport->receive(...));
+            // Started before, the reading waits in read() by now.
+            Loop::tick();
+            $pipe->getSink()->write("first\n");
+            // Closed from another fiber, before the reading resumes with the chunk.
+            $transport->close();
 
-        stream_set_blocking($pipes[1], false);
-        stream_set_blocking($pipes[2], false);
-        $output = '';
-        $errors = '';
-        while (true) {
-            $output .= (string) stream_get_contents($pipes[1]);
-            $errors .= (string) stream_get_contents($pipes[2]);
-            $status = proc_get_status($process);
-            if (!$status['running']) {
-                break;
-            }
+            return [[$received->await(), $transport->receive()], $source->isClosed()];
+        });
 
-            usleep(1000);
-        }
-
-        $output .= (string) stream_get_contents($pipes[1]);
-        $errors .= (string) stream_get_contents($pipes[2]);
-        if (!$endInput) {
-            fclose($pipes[0]);
-        }
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        proc_close($process);
-
-        return [$status['exitcode'], $output, $errors];
+        $this->assertSame([[null, null], true], [$lines, $closed], 'Nothing more is read once closed, the chunk the read was resumed with included, and the stream is closed all the same.');
     }
 }

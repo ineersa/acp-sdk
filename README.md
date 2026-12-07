@@ -98,37 +98,52 @@ EventLoop::run();
   result is sent as `{}` too. Messages are decoded as arrays, so an empty JSON
   object and an empty JSON array are not told apart in what is received.
 - A handler throws `JsonRpcException` with a `Schema\Error` to answer with that
-  error; any other exception becomes `-32603` without details, a
-  `CancelledException` becomes `-32800`, an unknown method is answered with
-  `-32601`, a malformed line with `-32700` or `-32600` and a message whose
-  `jsonrpc` is not `"2.0"` with `-32600`. A result that cannot be encoded is
-  answered with a bare `-32603`; a response that cannot be read is not
-  answered and fails the request it seems to answer with `-32600`.
+  error; any other exception becomes `-32603` without details, unless the
+  request was cancelled, when it becomes `-32800` like a `CancelledException`
+  would, whether the handler noticed the cancellation or not. An unknown
+  method is answered with `-32601`, a malformed line with `-32700` or `-32600`,
+  and a message whose `jsonrpc` is not `"2.0"` with `-32600`. A result that
+  cannot be encoded is answered with a bare `-32603`; a response that cannot
+  be read is not answered and fails the request it seems to answer with
+  `-32600`.
 - A line longer than 4 MiB, the default maximum line length of `StreamTransport`
   (a constructor argument), ends the reads with an `Amp\ByteStream\StreamException`.
 - `sendRequest()` returns an `Amp\Future` that resolves with the decoded
   result and fails with `JsonRpcException`, `CancelledException` or
   `ConnectionClosedException`; `sendNotification()` sends without expecting an
-  answer. A send that fails closes the connection and throws the same
-  `ConnectionClosedException`.
+  answer. `sendRequest()` returns its future at once, without waiting for its
+  line to be written, so that a request to a peer that reads nothing can be
+  given up on; `sendNotification()` waits for its own write. What is sent
+  reaches the transport in the order it was given. A write the transport
+  refuses closes the connection: the request whose line it was fails with
+  `ConnectionClosedException`, the calls waiting for their own write throw it,
+  and so does the next `sendRequest()`.
 - Cancelling the `Cancellation` given to `sendRequest()` sends
   `$/cancel_request`; an incoming one cancels the cancellation of the matching
-  handler, which is answered as cancelled.
+  handler, which is answered as cancelled if it fails without giving an error
+  of its own, and with its result if it returns.
 - When the stream ends or `close()` is called, every pending request fails with
   one `ConnectionClosedException`, the running handlers are cancelled and no
-  request can be sent anymore. On the end of the stream their answers are still
-  sent before the transport is closed, waiting for the peer to read them;
-  `close()` ends that wait, also while the standard input stays open.
+  request can be sent anymore. On the end of the stream their answers, and
+  anything else given to be sent, are still written before the transport is
+  closed, waiting for the peer to read them; `close()` ends that wait. With
+  `StreamTransport::stdio()` the standard descriptors are never closed: a
+  write waiting for the output is released on closing, and a write that fails
+  because the peer went away fails those waiting for it, the descriptors
+  staying with the process. A message a read returned after `close()` was
+  called is not dispatched, and a `Connection` dropped without `close()` fails
+  its pending requests the same way.
 - Answers are written outside the read loop: a peer that reads slowly does not
   stop the messages it sends from being handled.
 - A `Psr\Log\LoggerInterface` given to the connection, a `NullLogger` by
   default, receives what cannot be answered in detail: a handler that throws
-  anything but `JsonRpcException` at `error` with its method and exception; a
-  notification handler answering with a `JsonRpcException`, which would vanish
-  since a notification is never answered, and a message that cannot be read at
-  `warning`. Only the reason, the length and the method and id of such a
-  message are logged, never its content. What goes over the wire stays generic,
-  and a logger that fails does not keep the connection from answering.
+  anything but `JsonRpcException` at `error` with its method and exception,
+  unless its request was cancelled; a notification handler answering with a
+  `JsonRpcException`, which would vanish since a notification is never
+  answered, and a message that cannot be read at `warning`. Only the reason,
+  the length and the method and id of such a message are logged, never its
+  content. What goes over the wire stays generic, and a logger that fails does
+  not keep the connection from answering.
 
 ## Agent
 
@@ -207,7 +222,8 @@ EventLoop::run();
   failure answers `-32602` with the reason as `data`. What a method returns is
   sent as its `jsonSerialize()` gives it. A `JsonRpcException` is answered with
   its error and a `CancelledException` with `-32800`; anything else becomes
-  `-32603` and is logged, like a result that cannot be encoded.
+  `-32603` and is logged, like a result that cannot be encoded, unless the
+  request was cancelled, when it becomes `-32800` and is not logged.
 - `newSession`, `loadSession`, `resumeSession` and `prompt` receive the
   `Cancellation` of their request, which a `$/cancel_request` of the peer or
   the closing of the connection cancels. `session/cancel` only reaches
@@ -325,7 +341,8 @@ try {
   failure answers `-32602` with the reason as `data`. What a method returns is
   sent as its `jsonSerialize()` gives it. A `JsonRpcException` is answered with
   its error and a `CancelledException` with `-32800`; anything else becomes
-  `-32603` and is logged, like a result that cannot be encoded.
+  `-32603` and is logged, like a result that cannot be encoded, unless the
+  request was cancelled, when it becomes `-32800` and is not logged.
 - `requestPermission`, `waitForTerminalExit` and `createElicitation` receive
   the `Cancellation` of their request, which a `$/cancel_request` of the agent,
   a cancelled turn (see `cancel()`) or the closing of the connection requests:
@@ -347,13 +364,14 @@ try {
 - The last argument of a request method is the `Cancellation` of the wait:
   requested, it sends `$/cancel_request` to the agent and fails the future with
   `CancelledException`.
-- `cancel()` ends the turn of a session from the client's side: every
-  permission request still pending in that turn is answered with the
-  `cancelled` outcome, as the protocol requires, whatever the client would
-  answer, and the `Cancellation` given to `requestPermission` is requested, so
-  a client waiting for the user stops waiting. A permission request arriving
-  once the turn is cancelled is answered the same way without asking the
-  client; the next `prompt()` starts a turn of its own.
+- `cancel()` ends the turn of a session from the client's side, before the
+  `session/cancel` notification is written, since that write waits for the
+  agent to read it: every permission request still pending in that turn is
+  answered with the `cancelled` outcome, as the protocol requires, whatever
+  the client would answer, and the `Cancellation` given to `requestPermission`
+  is requested, so a client waiting for the user stops waiting. A permission
+  request arriving once the turn is cancelled is answered the same way without
+  asking the client; the next `prompt()` starts a turn of its own.
 - The example awaits its futures from the main script, which runs the event
   loop until each of them resolves; inside a fiber, `await()` suspends as usual.
 
@@ -376,7 +394,8 @@ carries the protocol over its standard input and output:
 - `close()` ends the input of the process, which is how an agent is asked to
   exit, and kills the process once the grace period has passed without it
   exiting. A transport that is dropped without being closed is closed the same
-  way; a copy cannot be made of it.
+  way, also while its logger is still being handed a line, which is still
+  forwarded; a copy cannot be made of it.
 - `exitCode()` returns an `Amp\Future` that resolves with the exit code,
   whether the process ended by itself or was killed, once everything the
   process wrote to its stderr was handed to the logger.

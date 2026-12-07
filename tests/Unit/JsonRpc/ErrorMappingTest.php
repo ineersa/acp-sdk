@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Tests\Unit\JsonRpc;
 
+use Amp\Cancellation;
 use Amp\DeferredFuture;
 use Ineersa\AcpSdk\JsonRpc\Connection;
 use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
@@ -16,6 +17,7 @@ use Ineersa\AcpSdk\Schema\Error;
 use Ineersa\AcpSdk\Schema\ErrorCode;
 use Ineersa\AcpSdk\Tests\Support\Loop;
 use Ineersa\AcpSdk\Tests\Support\Peer;
+use Ineersa\AcpSdk\Tests\Support\RecordingLogger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -76,6 +78,64 @@ final class ErrorMappingTest extends TestCase
         });
 
         $this->assertSame('', $answers);
+    }
+
+    public function testARequestCancelledBeforeItsHandlerStartedIsAnsweredAsCancelledWhateverTheHandlerThrows(): void
+    {
+        [$answer, $records] = Loop::run(static function (): array {
+            $logger = new RecordingLogger();
+            $peer = new Peer(null, $logger);
+            $peer->connection->register('slow', static function (array $params, Cancellation $cancellation): array {
+                // What a handler does that finds its request cancelled before it did any work.
+                if ($cancellation->isRequested()) {
+                    throw new \LogicException('Gave up before starting.');
+                }
+
+                return ['ok' => true];
+            });
+            $run = $peer->start();
+            // Both messages arrive in one read, so the cancellation is requested before the handler starts.
+            $peer->write('{"jsonrpc":"2.0","id":1,"method":"slow"}'."\n".'{"jsonrpc":"2.0","method":"$/cancel_request","params":{"requestId":1}}'."\n");
+            $answer = $peer->nextLine();
+            $peer->connection->close();
+            $run->await();
+
+            return [$answer, $logger->records];
+        });
+
+        $this->assertSame('{"jsonrpc":"2.0","id":1,"error":{"code":-32800,"message":"Request cancelled"}}', $answer);
+        $this->assertSame([], $records);
+    }
+
+    public function testARequestCancelledBeforeItsHandlerStartedIsAnsweredWithTheErrorItsHandlerGivesAsAJsonRpcException(): void
+    {
+        [$answer, $records] = Loop::run(static function (): array {
+            $logger = new RecordingLogger();
+            $peer = new Peer(null, $logger);
+            $peer->connection->register('slow', static function (array $params, Cancellation $cancellation): array {
+                // What a handler does that rejects what it was asked for, cancelled or not: the error is its own.
+                if ($cancellation->isRequested()) {
+                    throw new JsonRpcException(new Error(ErrorCode::InvalidParams, 'The params do not hold.'));
+                }
+
+                return ['ok' => true];
+            });
+            $run = $peer->start();
+            // Both messages arrive in one read, so the cancellation is requested before the handler starts.
+            $peer->write('{"jsonrpc":"2.0","id":1,"method":"slow"}'."\n".'{"jsonrpc":"2.0","method":"$/cancel_request","params":{"requestId":1}}'."\n");
+            $answer = $peer->nextLine();
+            $peer->connection->close();
+            $run->await();
+
+            return [$answer, $logger->records];
+        });
+
+        $this->assertSame(
+            '{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"The params do not hold."}}',
+            $answer,
+            'An error the handler chose is answered as such, the request being cancelled or not: an exception it did not shape is what the cancelled error replaces.',
+        );
+        $this->assertSame([], $records);
     }
 
     #[DataProvider('malformedLines')]
