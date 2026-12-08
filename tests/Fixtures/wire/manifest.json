@@ -1,0 +1,2490 @@
+{
+    "repository": "https://github.com/agentclientprotocol/agent-client-protocol",
+    "tag": "schema-v1.35.0",
+    "commit": "065b57951b6b2a91ac5eddd249e145d1f6d54545",
+    "license": "Apache-2.0",
+    "fixtures": [
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/1.json",
+            "sha256": "517e1a87cf9f3e8f04453430f3bb284a716e1cceacc868049e458b5949044d13",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/agent-plan.mdx",
+                "line": 16,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/2.json",
+            "sha256": "c4bb367756d3509c78709390867220f6139e92048bc6e9fffd4b6c9f0ab05978",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/agent-plan.mdx",
+                "line": 59,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/3.json",
+            "sha256": "90b188d5942ba465a5f97e0d445362d4e5bf8baa892ae8e7e33be2047de5be37",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/agent-plan.mdx",
+                "line": 85,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/4.json",
+            "sha256": "907176417ffa9e6e003c361e5d2af7ebaec160b380cbc46f33136fed9374b3ab",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/agent-plan.mdx",
+                "line": 117,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeResponse/1.json",
+            "sha256": "1afd2004126a07e8306e8c494a35b373c074da942dc8b982d6a97c338cb22cad",
+            "group": "docs",
+            "definition": "InitializeResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/authentication.mdx",
+                "line": 52,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/AuthMethod/1.json",
+            "sha256": "f4aea6e304c18b262459fc01ccc911993793cedc7eb814e8d34aac8102a98eec",
+            "group": "docs",
+            "definition": "AuthMethod",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/authentication.mdx",
+                "line": 84,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/AuthMethod/2.json",
+            "sha256": "087451fff476ea4008ac64e674a51d949beaca089561d5e2e10622cb71880c5f",
+            "group": "docs",
+            "definition": "AuthMethod",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/authentication.mdx",
+                "line": 95,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeRequest/1.json",
+            "sha256": "e3522ec9dc21a290d89f066d1b099c0f580e818d0e3f6d494e753e927733afdd",
+            "group": "docs",
+            "definition": "InitializeRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/authentication.mdx",
+                "line": 110,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/AuthenticateRequest/1.json",
+            "sha256": "848b0a84f068757be7a8055eb82f5c291fb93545ac6c38561123f06338826d44",
+            "group": "docs",
+            "definition": "AuthenticateRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/authentication.mdx",
+                "line": 140,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/AuthenticateResponse/1.json",
+            "sha256": "679459877f1425acadacc0f4005f4860b0e73aaf2dd3fc439890cc36b07370a1",
+            "group": "docs",
+            "definition": "AuthenticateResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/authentication.mdx",
+                "line": 158,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/LogoutRequest/1.json",
+            "sha256": "143da28956406216667689fc0bc4dd0b1de647276c9760a6274543cffc459f72",
+            "group": "docs",
+            "definition": "LogoutRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/authentication.mdx",
+                "line": 202,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/LogoutResponse/1.json",
+            "sha256": "f6d41d3d8e4add8ce5fe858685c5746a33ae1d0e3f39943c8bdf918aed21ecdf",
+            "group": "docs",
+            "definition": "LogoutResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/authentication.mdx",
+                "line": 213,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ContentBlock/1.json",
+            "sha256": "c02143fab838dfaf5cb28a6cb1c43eb95439d70283e1f05f96cccb8607dce849",
+            "group": "docs",
+            "definition": "ContentBlock",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/content.mdx",
+                "line": 24,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ContentBlock/2.json",
+            "sha256": "8146412a048728e790611093d60bee64fb42b31e88d11c8b42c310c71ed9b6a4",
+            "group": "docs",
+            "definition": "ContentBlock",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/content.mdx",
+                "line": 46,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ContentBlock/3.json",
+            "sha256": "2bc7f72011841608c3813763ea1b0e822dca09cae842340a7b89a20862158516",
+            "group": "docs",
+            "definition": "ContentBlock",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/content.mdx",
+                "line": 79,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ContentBlock/4.json",
+            "sha256": "e233706405c5f287bdf4909a8c2ad26c40958f24c54291c9cba3051e1859c4ec",
+            "group": "docs",
+            "definition": "ContentBlock",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/content.mdx",
+                "line": 108,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ContentBlock/5.json",
+            "sha256": "83ef94a87c27bafa0a9338702ddcdd428fd99c7e713e08000fe63378bf14ae5a",
+            "group": "docs",
+            "definition": "ContentBlock",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/content.mdx",
+                "line": 172,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/None/1.json",
+            "sha256": "85477f7f34959aa303296337e63a1d01e2b8c6cbc7400f001f1401bea39b254a",
+            "group": "docs",
+            "definition": null,
+            "pointer": null,
+            "role": "fragment",
+            "source": {
+                "file": "docs/protocol/v1/elicitation.mdx",
+                "line": 29,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": false,
+            "reason": "a fragment: it shows members of a definition rather than an instance of it",
+            "schema": null
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/CreateElicitationRequest/1.json",
+            "sha256": "ec12e6dafd56436551baa18b67fbdf30ae29092ee97b6aef4f4dc0eff812dfcd",
+            "group": "docs",
+            "definition": "CreateElicitationRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/elicitation.mdx",
+                "line": 75,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/CreateElicitationRequest/2.json",
+            "sha256": "3056c7a55c3536a91ed506268d26cbbb502f031efaa13225e42aab29f3b6fbb6",
+            "group": "docs",
+            "definition": "CreateElicitationRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/elicitation.mdx",
+                "line": 115,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/Error/1.json",
+            "sha256": "e8f6594b687301c5891a3af408e8cec4f6105bb8330de6eda3817781841c2919",
+            "group": "docs",
+            "definition": "Error",
+            "pointer": "error",
+            "role": "error response",
+            "source": {
+                "file": "docs/protocol/v1/error.mdx",
+                "line": 12,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/PromptRequest/1.json",
+            "sha256": "f7fbacdc08830ba2168b6d78711b913d14095a3a3ad8352dea4986ec4c955783",
+            "group": "docs",
+            "definition": "PromptRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/extensibility.mdx",
+                "line": 16,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/None/2.json",
+            "sha256": "a85551824a0785e7cfe46b7f0cdd58acc95eb315fdff66ba85586a57b55cd282",
+            "group": "docs",
+            "definition": null,
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/extensibility.mdx",
+                "line": 58,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": false,
+            "reason": "a method the schema does not define",
+            "schema": null
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/None/3.json",
+            "sha256": "f9b8d96f81cee6952c18ccacc92b540ec5a5f0f6b036b99e70b53670e4656c0d",
+            "group": "docs",
+            "definition": null,
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/extensibility.mdx",
+                "line": 71,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": false,
+            "reason": "no response definition fits it alone: none declares every member of the result and validates it",
+            "schema": null
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/Error/2.json",
+            "sha256": "540e917f43c847f8ccb56b09f7bd28034fa27ed7bf229516894423b91f5163ea",
+            "group": "docs",
+            "definition": "Error",
+            "pointer": "error",
+            "role": "error response",
+            "source": {
+                "file": "docs/protocol/v1/extensibility.mdx",
+                "line": 86,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/None/4.json",
+            "sha256": "70f3e24453fffcb0ab2c7d9ac01855d2f8ad03dbda22b425c63d52e7b2348ece",
+            "group": "docs",
+            "definition": null,
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/extensibility.mdx",
+                "line": 103,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": false,
+            "reason": "a method the schema does not define",
+            "schema": null
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeResponse/2.json",
+            "sha256": "9c739a62cf069f6eb5422e658cf0ae76c6411dce7e813c0443dee5b0501e7252",
+            "group": "docs",
+            "definition": "InitializeResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/extensibility.mdx",
+                "line": 119,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeRequest/2.json",
+            "sha256": "74e45fe3f4f628cc5fe9e4b96ee65bfb6e508be25a5630b466e301ceff0370de",
+            "group": "docs",
+            "definition": "InitializeRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/file-system.mdx",
+                "line": 12,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ReadTextFileRequest/1.json",
+            "sha256": "e7e03f3b332b4aaf4e2051d27a817a90b4618da462edb34b1474ca9ed71a81f2",
+            "group": "docs",
+            "definition": "ReadTextFileRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/file-system.mdx",
+                "line": 35,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ReadTextFileResponse/1.json",
+            "sha256": "3fe660d6ca2f495942e0aefdba4ab5d6b3734c93b488abb3b65e94e58da311b7",
+            "group": "docs",
+            "definition": "ReadTextFileResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/file-system.mdx",
+                "line": 68,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/WriteTextFileRequest/1.json",
+            "sha256": "f3bad7331bb6e37eabd79ce7e085e2e7f444a9cb66ab3412d1b548782757479d",
+            "group": "docs",
+            "definition": "WriteTextFileRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/file-system.mdx",
+                "line": 82,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/WriteTextFileResponse/1.json",
+            "sha256": "bb42712fa7c4b4a4105ec3cc7d6b4a5ba9f1a451646e6c7ad028bc32a64fbe77",
+            "group": "docs",
+            "definition": "WriteTextFileResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/file-system.mdx",
+                "line": 113,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeRequest/3.json",
+            "sha256": "2258fe7913721f2baa4380294aba74981c777bcbaa6d5825bbcd9174f4567dac",
+            "group": "docs",
+            "definition": "InitializeRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/initialization.mdx",
+                "line": 31,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeResponse/3.json",
+            "sha256": "645a63d925157557d3a7a7d7ca70031e4e355570da2bcefacde9ca9e784a2035",
+            "group": "docs",
+            "definition": "InitializeResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/initialization.mdx",
+                "line": 59,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/5.json",
+            "sha256": "fe550e35efc3653f0d4e73c0769ff963cb303fb5cdcc63aa69846a5916d8d5e8",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 55,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/6.json",
+            "sha256": "6349269e5d51f066e661c020e68a0921926885910c21b525e65cef96a46eb215",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 71,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/PromptRequest/2.json",
+            "sha256": "6c64fec931c6f758fd08c37a6b98a02270461324cd8cf56ae92b4e907fb57841",
+            "group": "docs",
+            "definition": "PromptRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 167,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/7.json",
+            "sha256": "ab3dea9b8b1ed7c5b1f3e4b233ff8855d8fe573db63f7eca649446f4f3c8dc2c",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 214,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/8.json",
+            "sha256": "a863802e92a091781f1084a015b78c18f6fa5c2c27bdd12cf0c69536e3258b40",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 255,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/9.json",
+            "sha256": "f252a6f8b53f343a31e615d4844a837f1ce190b2484c22d53c20d4be15e547f6",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 279,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/10.json",
+            "sha256": "bf4545afb42fe9a1f7f95f10554dbbf5b77b697213a96f2b4684dc6cb7f085be",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 310,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/11.json",
+            "sha256": "487cd7d1efd873aeb00d6ffc5ce506dfdfd5501d6cf335997d0d1cbe04d7806a",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 379,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/12.json",
+            "sha256": "01e5bfa27dae0f6d453e085dcbbecc5817cf05dcd9d131338ac6cf44f3073efd",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 423,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/13.json",
+            "sha256": "0193676280164ee8ed816df9db77153c3b1547bb5d89b89f2209cc039213d593",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 450,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/14.json",
+            "sha256": "447058328c74910a078b5ba2afcc6f78e3bee02b1c7953a47dfbc0038598e824",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 512,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/PromptResponse/1.json",
+            "sha256": "72ffc201056a6e23eabe84cdec6685f4035029c37147b1ae91067623f5519d33",
+            "group": "docs",
+            "definition": "PromptResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 539,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/15.json",
+            "sha256": "a2cd3098eddad977c78812f1d9b161bf07cf0b8979d847c95d7a35749f6db1ba",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 557,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/16.json",
+            "sha256": "b2c67b75651ce64bbea3933055e62a01cb377e5c7da0d23b270e1e5f72f4eb73",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 578,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/CancelNotification/1.json",
+            "sha256": "c684d74e643b27c12b1f869c7480cd28bca8793521237132e5a7f233038ecf7d",
+            "group": "docs",
+            "definition": "CancelNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/prompt-turn.mdx",
+                "line": 636,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/NewSessionResponse/1.json",
+            "sha256": "e03f2aca2afa16ba4e253116aba49d62d4d047761415eaab88eb5e8cdc245274",
+            "group": "docs",
+            "definition": "NewSessionResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-config-options.mdx",
+                "line": 19,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/None/5.json",
+            "sha256": "99a30dc7d56a77ab686d50a635aae624de40d19c603df32d953a5c8a5c315711",
+            "group": "docs",
+            "definition": null,
+            "pointer": null,
+            "role": "fragment",
+            "source": {
+                "file": "docs/protocol/v1/session-config-options.mdx",
+                "line": 150,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": false,
+            "reason": "a fragment: it shows members of a definition rather than an instance of it",
+            "schema": null
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/None/6.json",
+            "sha256": "178986c87f161b30ae9467ff37f1021bc807b33f5b32f98d4646cc5108b67b57",
+            "group": "docs",
+            "definition": null,
+            "pointer": null,
+            "role": "fragment",
+            "source": {
+                "file": "docs/protocol/v1/session-config-options.mdx",
+                "line": 179,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": false,
+            "reason": "a fragment: it shows members of a definition rather than an instance of it",
+            "schema": null
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionConfigOption/1.json",
+            "sha256": "76a9c9af5cdb995d083ec972082d54a28d754561a7d7b5be02653a5a708b2de0",
+            "group": "docs",
+            "definition": "SessionConfigOption",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/session-config-options.mdx",
+                "line": 197,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SetSessionConfigOptionRequest/1.json",
+            "sha256": "1c50460c4dad25ff560b86afece8ac53083450feb6f35ab0c5f25e32a36b717b",
+            "group": "docs",
+            "definition": "SetSessionConfigOptionRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/session-config-options.mdx",
+                "line": 261,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SetSessionConfigOptionRequest/2.json",
+            "sha256": "b516ecb94b8cacafe5dce0f27f28dcf8b4ad8a767a31ce28d832498021dc48b2",
+            "group": "docs",
+            "definition": "SetSessionConfigOptionRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/session-config-options.mdx",
+                "line": 290,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SetSessionConfigOptionResponse/1.json",
+            "sha256": "1dc7b0ee40e76b61f072197138ff946cb2ed92d10b23272febe589a36b43cddb",
+            "group": "docs",
+            "definition": "SetSessionConfigOptionResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-config-options.mdx",
+                "line": 306,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/17.json",
+            "sha256": "0e09f861051bf3763ce95ab9051c935e2e1ecba4d6400e7b1da4e9118ad040ac",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/session-config-options.mdx",
+                "line": 383,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeResponse/4.json",
+            "sha256": "a50245e4cd6b0966908962fab33106e44ddc69fba55222e440b807c369056f2f",
+            "group": "docs",
+            "definition": "InitializeResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-delete.mdx",
+                "line": 37,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/DeleteSessionRequest/1.json",
+            "sha256": "acfe681cba0b591f3afd3634801b99f4f7799fb0e9f48cbdd6f5582c54a32a72",
+            "group": "docs",
+            "definition": "DeleteSessionRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/session-delete.mdx",
+                "line": 58,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/DeleteSessionResponse/1.json",
+            "sha256": "888c78f8df8601ea591c6ffd63cce0bdd1ffef8ebad401fc688180f33ae3371e",
+            "group": "docs",
+            "definition": "DeleteSessionResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-delete.mdx",
+                "line": 75,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeResponse/5.json",
+            "sha256": "63e3a3be42ab3e05a6865d86a661445e1b00cef148488ad1f9bf54b4728c7e84",
+            "group": "docs",
+            "definition": "InitializeResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-list.mdx",
+                "line": 39,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ListSessionsRequest/1.json",
+            "sha256": "0194d0ffea4e0343e9ff45fb5b1c9eab40791174c7eb13918fbe6440e9187cd7",
+            "group": "docs",
+            "definition": "ListSessionsRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/session-list.mdx",
+                "line": 70,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ListSessionsResponse/1.json",
+            "sha256": "26a5e6960207a0ff2510a677e94d30f35fede003ad069d83ca944209e6012da5",
+            "group": "docs",
+            "definition": "ListSessionsResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-list.mdx",
+                "line": 96,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/18.json",
+            "sha256": "8b98cf616e4b4b12b4a3a3027df7fb1cc3fb957823551d63d1daffc13fbd313c",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/session-list.mdx",
+                "line": 181,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/NewSessionResponse/2.json",
+            "sha256": "32f20b994cbe0f76eeae3e87cc86211d5d0e0e9308aea8014d74b33e060ba485",
+            "group": "docs",
+            "definition": "NewSessionResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-modes.mdx",
+                "line": 19,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SetSessionModeRequest/1.json",
+            "sha256": "b1501b5c84bd64d871ae2b55ceea25a741e44d606f0feb95e3f9023202140baf",
+            "group": "docs",
+            "definition": "SetSessionModeRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/session-modes.mdx",
+                "line": 85,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/19.json",
+            "sha256": "d2739740eaf12458ff5b86b029677c8dec6dfd32caff6e814eb06e7dd0026077",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/session-modes.mdx",
+                "line": 110,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/RequestPermissionRequest/1.json",
+            "sha256": "f5a339e382652d76cdefeae48b46c5169ddea67930f77a50178406c9cb30707a",
+            "group": "docs",
+            "definition": "RequestPermissionRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/session-modes.mdx",
+                "line": 130,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/NewSessionRequest/1.json",
+            "sha256": "cee28cf69ca439021379db85737cd39a06a489e8d983cff287f8ad59d49c97a8",
+            "group": "docs",
+            "definition": "NewSessionRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 54,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/NewSessionResponse/3.json",
+            "sha256": "f969fc857537f52f0e1df72f2071ce9e851c38fdaf846f636c927f45eea72dc1",
+            "group": "docs",
+            "definition": "NewSessionResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 75,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeResponse/6.json",
+            "sha256": "39aaac3b27477367562fa38ea98e58abc86aff8b18ce341c4a8550420eafcd87",
+            "group": "docs",
+            "definition": "InitializeResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 93,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/LoadSessionRequest/1.json",
+            "sha256": "7138316054cdc40987884fa75064fb7db9b8dda3306ef081b9e8c6f25d990f01",
+            "group": "docs",
+            "definition": "LoadSessionRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 116,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/20.json",
+            "sha256": "07d0a0f026bf0e4d2bca6f3bd0543e4085b32f8cbee67edccf5fb570d36da2df",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 151,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/21.json",
+            "sha256": "788c8ce45d771310c521cfa6b4c01e9b317af375762c4b7d7d1ef25cf8096778",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 171,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/LoadSessionResponse/1.json",
+            "sha256": "679459877f1425acadacc0f4005f4860b0e73aaf2dd3fc439890cc36b07370a1",
+            "group": "docs",
+            "definition": "LoadSessionResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 193,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeResponse/7.json",
+            "sha256": "6e692f88a03d8008f2463210f2845cd27f6a9c03da6a8444680b44b9932831ee",
+            "group": "docs",
+            "definition": "InitializeResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 213,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ResumeSessionRequest/1.json",
+            "sha256": "cb686e2391af249ef4a0c19b9afe6e7935d9806fd1d3b3c66728824cb39f0c5f",
+            "group": "docs",
+            "definition": "ResumeSessionRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 238,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ResumeSessionResponse/1.json",
+            "sha256": "f6d41d3d8e4add8ce5fe858685c5746a33ae1d0e3f39943c8bdf918aed21ecdf",
+            "group": "docs",
+            "definition": "ResumeSessionResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 260,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeResponse/8.json",
+            "sha256": "1e9a21cfcfcb8cf53fb5915e3bf9c370d5cf2e41c0e291bb00466b3d8f736e3f",
+            "group": "docs",
+            "definition": "InitializeResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 278,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/CloseSessionRequest/1.json",
+            "sha256": "c37c581bb4bc046634a471f36ea83cc2ae8e0e66c552fbe529ce325e4483758d",
+            "group": "docs",
+            "definition": "CloseSessionRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 299,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/CloseSessionResponse/1.json",
+            "sha256": "f6d41d3d8e4add8ce5fe858685c5746a33ae1d0e3f39943c8bdf918aed21ecdf",
+            "group": "docs",
+            "definition": "CloseSessionResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 318,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/LoadSessionRequest/2.json",
+            "sha256": "13bb95d3c1649d737424ae0da7976763e74b10f977aaeaafc7a8eac11dae99c0",
+            "group": "docs",
+            "definition": "LoadSessionRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 338,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/NewSessionRequest/2.json",
+            "sha256": "8c4bcce99f5ed652c2af3ca5c19173a6389149285c39db12521ca7d0e6f9ad81",
+            "group": "docs",
+            "definition": "NewSessionRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 370,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeResponse/9.json",
+            "sha256": "08f2dbc4d621015f35670f1ef57b91e609affe6563d63049b0d0e8a074e0ae7b",
+            "group": "docs",
+            "definition": "InitializeResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 405,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/McpServer/1.json",
+            "sha256": "9621aaedde4330f20ff81f2d2ab74af737f38ff1afa5a92efded403f30aa1b83",
+            "group": "docs",
+            "definition": "McpServer",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 496,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/McpServer/2.json",
+            "sha256": "ad1b3c109fa5b7f9029ccd77a3e1fc8140dbc1c7c7536d7e54aa2ea723a2a9f5",
+            "group": "docs",
+            "definition": "McpServer",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 541,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/McpServer/3.json",
+            "sha256": "8a8d83112e4fa57cdccc716527d9ecc6fefd2e8da2e417c8b343538e27345807",
+            "group": "docs",
+            "definition": "McpServer",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 592,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeResponse/10.json",
+            "sha256": "54d58140b0b1c960f6b6560384a9181f6c4bbc38ce5c7cde49cb8175d084ab08",
+            "group": "docs",
+            "definition": "InitializeResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/session-setup.mdx",
+                "line": 610,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/22.json",
+            "sha256": "7c3dbc3ab9f35e341bdf09f8035cd8a4a6d766d64661b0abf7e408b5be31d0a8",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/slash-commands.mdx",
+                "line": 12,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/PromptRequest/3.json",
+            "sha256": "9cc03691baea9b26b46de2f253616b9af5795d98352b950e2bee479c2cc53331",
+            "group": "docs",
+            "definition": "PromptRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/slash-commands.mdx",
+                "line": 79,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeRequest/4.json",
+            "sha256": "fc23d3e228d9ee24cf4fda25f3f30c2a80ea725d0c4fa50cf3f86df8df5fb6fa",
+            "group": "docs",
+            "definition": "InitializeRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/subagents.mdx",
+                "line": 38,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/23.json",
+            "sha256": "7975ecb61b5249cb7e2bb9221362bb194e3cb6ab0e2f236ed8971c0da316852b",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/subagents.mdx",
+                "line": 67,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/24.json",
+            "sha256": "0a1b8ea01335b537deeca94044327909a8bcdf52c5afe8b0b6a90896a3656c49",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/subagents.mdx",
+                "line": 163,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/RequestPermissionRequest/2.json",
+            "sha256": "e6f34dc91c305d85b590796f44b043663f6d759a6f80d14df487fe59cf9d0e2e",
+            "group": "docs",
+            "definition": "RequestPermissionRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/subagents.mdx",
+                "line": 182,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/25.json",
+            "sha256": "e1123cb0b56297370a2427aa848c2362214c4447a8731064355ec2b40a5b29b3",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/subagents.mdx",
+                "line": 234,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/26.json",
+            "sha256": "c16a4efaeb69f210810483b7172f09591d14791d67f6d9ed9bcaf8a874974e6f",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/subagents.mdx",
+                "line": 289,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/27.json",
+            "sha256": "70ac9a0e01520192dd31d687d29839356df13207751d7e38348e6bf3bf648ac1",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/subagents.mdx",
+                "line": 334,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/28.json",
+            "sha256": "8092ccda4577e72c53c3b3afc1102f95aa24465c86edef737e7b5de55e0fdb4b",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/subagents.mdx",
+                "line": 382,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/CancelNotification/2.json",
+            "sha256": "dbc64c569d13874d79b023372cca04e9170f532a0f20c2786482f7013ec52a67",
+            "group": "docs",
+            "definition": "CancelNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/subagents.mdx",
+                "line": 442,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/InitializeRequest/5.json",
+            "sha256": "6ad68380f816a1fb631a208dbecd4bc52a0b148bd4645a11c6ab45fe2b82ec1a",
+            "group": "docs",
+            "definition": "InitializeRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/terminals.mdx",
+                "line": 12,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/CreateTerminalRequest/1.json",
+            "sha256": "cb00fbc958bd39fd7e26a280f166a7dba1c313a4e791d288ac8f40c2ecb4693f",
+            "group": "docs",
+            "definition": "CreateTerminalRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/terminals.mdx",
+                "line": 32,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/CreateTerminalResponse/1.json",
+            "sha256": "2f5f858ccf70602a6f8901e9c96f97ec0af5a13d268694bb977c9ea8ddc2680a",
+            "group": "docs",
+            "definition": "CreateTerminalResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/terminals.mdx",
+                "line": 94,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/29.json",
+            "sha256": "c1edb17873a237efc48392caf3dc32ebb7f0a74c9b9ffd359c8ff8554480b94d",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/terminals.mdx",
+                "line": 117,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/TerminalOutputRequest/1.json",
+            "sha256": "4194d68e7ea172c92d3765a7cde429aca5e55c2eec6b69a0e366e7b98894e014",
+            "group": "docs",
+            "definition": "TerminalOutputRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/terminals.mdx",
+                "line": 146,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/TerminalOutputResponse/1.json",
+            "sha256": "5a9946ee3ea97e2cdd0bc5425623289a3bd13c703d07e1308c7d021cde20ec76",
+            "group": "docs",
+            "definition": "TerminalOutputResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/terminals.mdx",
+                "line": 160,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/WaitForTerminalExitRequest/1.json",
+            "sha256": "5ac3d7afe675ea1e9859dcd096b458da51ad856d3ce703a8918a084f236819cb",
+            "group": "docs",
+            "definition": "WaitForTerminalExitRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/terminals.mdx",
+                "line": 195,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/WaitForTerminalExitResponse/1.json",
+            "sha256": "9b0953ffbb475d5cd75d1cda554d122e0da4f1ad8e35d2d75452fd43e8183013",
+            "group": "docs",
+            "definition": "WaitForTerminalExitResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/terminals.mdx",
+                "line": 209,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/KillTerminalRequest/1.json",
+            "sha256": "c6a7faa8367af93e19f278cf08d7febae440d9cba89b75041580ea603f9165f4",
+            "group": "docs",
+            "definition": "KillTerminalRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/terminals.mdx",
+                "line": 232,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ReleaseTerminalRequest/1.json",
+            "sha256": "3df22dd9755c589e6753fd34857c5d5e046ae5de61c8f73d5bec3865ad4b5d15",
+            "group": "docs",
+            "definition": "ReleaseTerminalRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/terminals.mdx",
+                "line": 268,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/30.json",
+            "sha256": "5b68e639de44b972ccadad0641be0776b75512a2ca3fc564cfaa11b0b06a0629",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/tool-calls.mdx",
+                "line": 16,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/SessionNotification/31.json",
+            "sha256": "9cccc539fae6098c2096b460e8fb03dcf55520004581d86f0a65821e35155ff2",
+            "group": "docs",
+            "definition": "SessionNotification",
+            "pointer": "params",
+            "role": "notification",
+            "source": {
+                "file": "docs/protocol/v1/tool-calls.mdx",
+                "line": 106,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/RequestPermissionRequest/3.json",
+            "sha256": "45b125bd5060cf6575068f7d8f6277ba0c9d9ff1ea06ccd37b047b5b459ba017",
+            "group": "docs",
+            "definition": "RequestPermissionRequest",
+            "pointer": "params",
+            "role": "request",
+            "source": {
+                "file": "docs/protocol/v1/tool-calls.mdx",
+                "line": 139,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/RequestPermissionResponse/1.json",
+            "sha256": "e186d4cefeea9120647642a2a9373ab343926bc74403533c223a08403c413b89",
+            "group": "docs",
+            "definition": "RequestPermissionResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/tool-calls.mdx",
+                "line": 180,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/RequestPermissionResponse/2.json",
+            "sha256": "78631212225a44f306b6eabba541994ff93c76cfc97bfae84ad53c03d872df40",
+            "group": "docs",
+            "definition": "RequestPermissionResponse",
+            "pointer": "result",
+            "role": "response",
+            "source": {
+                "file": "docs/protocol/v1/tool-calls.mdx",
+                "line": 197,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ToolCallContent/1.json",
+            "sha256": "4470f79d00cde5798dcdc41cad142d58926de0161903eab8fefcc855e54aaf4b",
+            "group": "docs",
+            "definition": "ToolCallContent",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/tool-calls.mdx",
+                "line": 280,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ToolCallContent/2.json",
+            "sha256": "8d1b4bee46170b797c2f7da6b7d82abb228525511088518c82521943af77de0a",
+            "group": "docs",
+            "definition": "ToolCallContent",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/tool-calls.mdx",
+                "line": 294,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ToolCallContent/3.json",
+            "sha256": "f23f644b3d77fd87f9d33050421fb181004ca2816eacd6c0f628ec6f63fcaa47",
+            "group": "docs",
+            "definition": "ToolCallContent",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/tool-calls.mdx",
+                "line": 319,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ToolCallContent/4.json",
+            "sha256": "618b361fdea4ab537d086323b5e429f447b7c3a8d78fbfa5f1b817861855ceb4",
+            "group": "docs",
+            "definition": "ToolCallContent",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/tool-calls.mdx",
+                "line": 341,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/docs/ToolCallLocation/1.json",
+            "sha256": "959a7694753daf237f96c9ae3815ed914572e774df706ab2222fb769eec0cf87",
+            "group": "docs",
+            "definition": "ToolCallLocation",
+            "pointer": null,
+            "role": "object",
+            "source": {
+                "file": "docs/protocol/v1/tool-calls.mdx",
+                "line": 370,
+                "test": null
+            },
+            "upstream": null,
+            "asserted": true,
+            "reason": null,
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/1.json",
+            "sha256": "c1bc6b592f3db4169cbe842e42a54a3a27a31a04a129e57fafd4c714b119f45a",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "valid",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/2.json",
+            "sha256": "d503784633c6ffae01a379b985d95e4a3295a42c8bf52905d402bb95f12172de",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "valid",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/3.json",
+            "sha256": "f63ef9d7c7f1b70c94f4eed5a520f193dadd66bec820b9d94adebd12fb439245",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "valid",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/4.json",
+            "sha256": "12b28a1f3624e7067b383d33aecce514e812e87061f52ca40f79f547fd90d3f5",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "invalid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/5.json",
+            "sha256": "c3ac0ab65e3f6debbb4cc5554b2847b65ff0d7f22d2c0112e9eb508b155f2bfe",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/6.json",
+            "sha256": "3c87db5d6a7ce2a24e7d37453675495a47529b89b3b7d9925e22244070585758",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/7.json",
+            "sha256": "fc40132942967877284d03bc620e9a535790cd8e1174ea0bb3c15a17b9aa97e4",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/8.json",
+            "sha256": "891393cb9b2215b1f3602cf78e004824e315703255d14d2f632d9a775669749c",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/9.json",
+            "sha256": "e1f004fc85beadb8c91ca47bfd32a2e751eb8d02d05a05aadafb06758169cb91",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/10.json",
+            "sha256": "cd290196093aef92da511f7b82c49514991f389446e4d93c9a951c535a613856",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "valid",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/11.json",
+            "sha256": "4cdaf3895a0fd1a4c0be37d7b4e9fd07f69174266e4bc84890f6c409e3f43416",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "valid",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/12.json",
+            "sha256": "1976a9bdfd3099b650b49232ddc5af38b1fae5aa2e73703ae2fa2fa73fae7496",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "valid",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/13.json",
+            "sha256": "d87b4e085efba1149c416d5de61817b46049c23d40055e375280808ceb349995",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "invalid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/14.json",
+            "sha256": "55e657d33f8ad631ad048ceb4e58cc43c4423df931d9e0b725b3ce5fc2d1e8b9",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/15.json",
+            "sha256": "3b2f924b8cced86d80aaabc2f87e7bdcbe5ca5ade9b07ee74b18f81661eff6df",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/16.json",
+            "sha256": "5032342bb0479066da9b835907ff641bcbc3fe4a8e4215531a999bad72fe7fce",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/17.json",
+            "sha256": "7aaed80c2a44d9e47494745d0800a20463e258a541b3e9861b928fc662f19657",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/18.json",
+            "sha256": "5673bde976ce8045cd1daa782670d7c38073c490728f0b430d39c4c5c77a7fd7",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/19.json",
+            "sha256": "bb3d90221d56b3108e617890b1e2eec3be4e87cef8ce35f261bceb34e07a0807",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "valid",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/20.json",
+            "sha256": "ccaccbbd4d6748993c4cfb56ebfb95b219425efe5f957a4cb95aae5cf0ea85a8",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "valid",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/21.json",
+            "sha256": "5c28d39a11f1cd21122530f948e6681863fca746e7632480f1224c52e317f87d",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "valid",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/22.json",
+            "sha256": "f4642a79d9d5f81272ea52136ced92bc14a8f4342df82590087fc9e1568c9106",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "invalid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/23.json",
+            "sha256": "39346ed42c621809073e7a25beb7335a4a2f63cd1bccb1388deb009b4a091318",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/24.json",
+            "sha256": "3fa434b9464be8fb35a791fc0f0b6161dac6e5b89700775b36c35c58128e39b6",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/25.json",
+            "sha256": "64d33ea9afba58ea1ef8ae22d0894e8dc4466f91cec042adffe5c3127610da56",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/26.json",
+            "sha256": "c7d5c41f428b3e2774a8a359d82f5d88db6659c01e9c9a6cc4b62ae708179f81",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        },
+        {
+            "path": "tests/Fixtures/wire/scope/CreateElicitationRequest/27.json",
+            "sha256": "d94e105e5d8296e47ff98365ce94debe2e9a9178a9775d4731f86384a4501852",
+            "group": "scope",
+            "definition": "CreateElicitationRequest",
+            "pointer": null,
+            "role": "instance",
+            "upstream": "invalid",
+            "asserted": false,
+            "reason": "the v1 schema says valid where the table, written for v2, says invalid",
+            "source": {
+                "file": "scripts/schema-tests/elicitation.test.mjs",
+                "line": 5,
+                "test": "elicitation scope is selected by key presence"
+            },
+            "schema": "valid"
+        }
+    ]
+}

@@ -1,0 +1,13 @@
+The wire fixtures in this directory come from the Agent Client Protocol repository,
+https://github.com/agentclientprotocol/agent-client-protocol, and are licensed under the Apache License,
+Version 2.0. The LICENSE file next to this notice is the upstream one. manifest.json, which a tool writes,
+and frozen.json, which is kept by hand, each name the tag and the commit the fixtures were taken from, and
+say where each of them comes from.
+
+Nothing in an example was edited. JSON blocks were copied out of the documentation pages, literals were read
+out of the Rust crate's tests, and one table of the Node schema tests was expanded into its instances.
+
+The fixtures under rust/ and dispatch/ were taken once from the schema crate's tests, at upstream commit
+065b579, and are kept by hand: a later schema update adds or corrects them by hand, against upstream, never
+by a tool, which writes nothing there. The instances under scope/ are constants restated by hand from one
+table of the Node schema tests; the fetch refuses to write when upstream's lines of that table have changed.

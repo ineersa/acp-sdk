@@ -1,0 +1,7 @@
+{
+    "messageId": "m1",
+    "senderSessionId": "parent",
+    "recipientSessionId": "child",
+    "content": false,
+    "_meta": false
+}

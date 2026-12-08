@@ -1,0 +1,13 @@
+{
+    "compactionId": "cmp_001",
+    "status": "completed",
+    "summary": [
+        {
+            "type": "text",
+            "text": "retained"
+        },
+        {
+            "type": "text"
+        }
+    ]
+}

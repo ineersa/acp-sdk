@@ -1,0 +1,8 @@
+{
+    "action": "accept",
+    "content": {
+        "profile": {
+            "name": "Alice"
+        }
+    }
+}

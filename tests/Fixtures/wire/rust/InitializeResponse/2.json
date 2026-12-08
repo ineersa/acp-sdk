@@ -1,0 +1,35 @@
+{
+    "protocolVersion": 1,
+    "authMethods": [
+        {
+            "type": "terminal",
+            "id": "bad-args",
+            "name": "Log in",
+            "args": [
+                "auth",
+                "--port",
+                8123
+            ]
+        },
+        {
+            "type": "terminal",
+            "id": "bad-env",
+            "name": "Log in",
+            "env": {
+                "AUTH_MODE": "device",
+                "DEBUG": 1
+            }
+        },
+        {
+            "type": "terminal",
+            "id": "null-config",
+            "name": "Log in",
+            "args": null,
+            "env": null
+        },
+        {
+            "id": "agent",
+            "name": "Agent login"
+        }
+    ]
+}

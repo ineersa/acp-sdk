@@ -1,0 +1,8 @@
+{
+    "state": "idle",
+    "stopReason": "end_turn",
+    "error": {
+        "code": -32603,
+        "message": "Internal error"
+    }
+}

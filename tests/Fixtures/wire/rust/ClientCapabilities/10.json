@@ -1,0 +1,7 @@
+{
+    "fs": {
+        "readTextFile": "yes",
+        "writeTextFile": true
+    },
+    "terminal": {}
+}

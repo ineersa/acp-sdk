@@ -1,0 +1,7 @@
+{
+    "compactionId": "cmp_001",
+    "status": "failed",
+    "summary": false,
+    "error": 42,
+    "_meta": "invalid"
+}

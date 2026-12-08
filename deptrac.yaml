@@ -25,6 +25,11 @@ deptrac:
       collectors:
         - type: classNameRegex
           value: '#^Psr\\Log\\#'
+    # The JSON Schema validator, a dev dependency the wire-fixture tool screens with.
+    - name: OpisJsonSchema
+      collectors:
+        - type: classNameRegex
+          value: '#^Opis\\JsonSchema\\#'
     - name: Agent
       collectors:
         - type: classNameRegex
@@ -55,6 +60,12 @@ deptrac:
       collectors:
         - type: classNameRegex
           value: '#^Ineersa\\AcpSdk\\Tools\\Generator\\(?!Model(\\|$)|Support\\|Interpret\\|Render\\)[A-Za-z]+$#'
+    # The tool that fetches the wire fixtures under tests/Fixtures/wire: a run with its input and output like the
+    # generator's top level, whose support and Writer it uses.
+    - name: WireFixtures
+      collectors:
+        - type: classNameRegex
+          value: '#^Ineersa\\AcpSdk\\Tools\\WireFixtures\\#'
   ruleset:
     Schema: []
     Amp: []
@@ -62,6 +73,7 @@ deptrac:
       - Amp
       - PsrLog
     PsrLog: []
+    OpisJsonSchema: []
     JsonRpc:
       - Schema
       - Transport
@@ -94,3 +106,7 @@ deptrac:
       - GeneratorModel
       - GeneratorInterpret
       - GeneratorRender
+    WireFixtures:
+      - GeneratorSupport
+      - Generator
+      - OpisJsonSchema

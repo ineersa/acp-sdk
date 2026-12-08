@@ -1,0 +1,9 @@
+{
+    "sessionId": "s1",
+    "mode": "form",
+    "message": "Choose",
+    "requestedSchema": {
+        "type": "object",
+        "properties": {}
+    }
+}

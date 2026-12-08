@@ -1,0 +1,48 @@
+{
+    "sessionUpdate": "prompt_suggestions_update",
+    "suggestions": [
+        {
+            "prompt": [
+                {
+                    "type": "text",
+                    "text": "Keep the first"
+                }
+            ]
+        },
+        {
+            "text": "A suggestion without a prompt"
+        },
+        {
+            "prompt": "Not a list"
+        },
+        {
+            "prompt": [
+                {
+                    "type": "text",
+                    "text": "Open "
+                },
+                {
+                    "type": "text"
+                }
+            ]
+        },
+        {
+            "prompt": [
+                {
+                    "type": "hologram",
+                    "data": "AAAA"
+                }
+            ]
+        },
+        "not an object",
+        {
+            "prompt": [
+                {
+                    "type": "text",
+                    "text": "Keep the last"
+                }
+            ],
+            "_meta": false
+        }
+    ]
+}

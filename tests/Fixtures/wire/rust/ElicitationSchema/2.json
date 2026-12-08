@@ -1,0 +1,8 @@
+{
+    "type": "array",
+    "properties": {
+        "name": {
+            "type": "string"
+        }
+    }
+}
