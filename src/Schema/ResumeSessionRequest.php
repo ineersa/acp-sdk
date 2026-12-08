@@ -52,23 +52,29 @@ final class ResumeSessionRequest implements \JsonSerializable
         }
         $cwd = \is_string($v = $data['cwd'] ?? null) ? $v : throw new \InvalidArgumentException('ResumeSessionRequest.cwd must be a string.');
         $additionalDirectories = null;
-        if (null !== ($v = $data['additionalDirectories'] ?? null)) {
-            if (!\is_array($v) || !array_is_list($v)) {
-                throw new \InvalidArgumentException('ResumeSessionRequest.additionalDirectories must be an array.');
-            }
+        if (\array_key_exists('additionalDirectories', $data)) {
             $additionalDirectories = [];
-            foreach ($v as $item) {
-                $additionalDirectories[] = \is_string($item) ? $item : throw new \InvalidArgumentException('ResumeSessionRequest.additionalDirectories items must be a string.');
+            if (null !== ($v = $data['additionalDirectories'] ?? null)) {
+                if (!\is_array($v) || !array_is_list($v)) {
+                    throw new \InvalidArgumentException('ResumeSessionRequest.additionalDirectories must be an array.');
+                }
+                $additionalDirectories = [];
+                foreach ($v as $item) {
+                    $additionalDirectories[] = \is_string($item) ? $item : throw new \InvalidArgumentException('ResumeSessionRequest.additionalDirectories items must be a string.');
+                }
             }
         }
         $mcpServers = null;
-        if (null !== ($v = $data['mcpServers'] ?? null)) {
-            if (!\is_array($v) || !array_is_list($v)) {
-                throw new \InvalidArgumentException('ResumeSessionRequest.mcpServers must be an array.');
-            }
+        if (\array_key_exists('mcpServers', $data)) {
             $mcpServers = [];
-            foreach ($v as $item) {
-                $mcpServers[] = \is_array($item) ? McpServer::fromArray($item) : throw new \InvalidArgumentException('ResumeSessionRequest.mcpServers items must be objects.');
+            if (null !== ($v = $data['mcpServers'] ?? null)) {
+                if (!\is_array($v) || !array_is_list($v)) {
+                    throw new \InvalidArgumentException('ResumeSessionRequest.mcpServers must be an array.');
+                }
+                $mcpServers = [];
+                foreach ($v as $item) {
+                    $mcpServers[] = \is_array($item) ? McpServer::fromArray($item) : throw new \InvalidArgumentException('ResumeSessionRequest.mcpServers items must be objects.');
+                }
             }
         }
         $systemPrompt = null === ($v = $data['systemPrompt'] ?? null) ? null : (\is_array($v) ? SystemPrompt::fromArray($v) : throw new \InvalidArgumentException('ResumeSessionRequest.systemPrompt must be an object.'));

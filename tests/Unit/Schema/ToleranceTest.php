@@ -9,15 +9,20 @@
 
 namespace Ineersa\AcpSdk\Tests\Unit\Schema;
 
+use Ineersa\AcpSdk\Schema\AuthMethod;
 use Ineersa\AcpSdk\Schema\CompactionCapabilities;
 use Ineersa\AcpSdk\Schema\ContentBlock\Text;
+use Ineersa\AcpSdk\Schema\CreateTerminalRequest;
+use Ineersa\AcpSdk\Schema\LoadSessionRequest;
 use Ineersa\AcpSdk\Schema\McpServer;
 use Ineersa\AcpSdk\Schema\McpServer\Http;
 use Ineersa\AcpSdk\Schema\NewSessionRequest;
 use Ineersa\AcpSdk\Schema\PromptRequest;
+use Ineersa\AcpSdk\Schema\ResumeSessionRequest;
 use Ineersa\AcpSdk\Schema\ToolCallContent\Content;
 use Ineersa\AcpSdk\Schema\ToolCallLocation;
 use Ineersa\AcpSdk\Schema\ToolCallUpdate;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -52,6 +57,41 @@ final class ToleranceTest extends TestCase
 
         $this->assertSame([], $request->mcpServers);
         $this->assertSame(['cwd' => '/tmp', 'mcpServers' => []], $request->jsonSerialize());
+    }
+
+    /**
+     * Every optional property the schema marks as defaulting on null, as `x-deserialize-default-on-null`.
+     *
+     * @return iterable<string, array{class-string, string, string, array<string, mixed>}>
+     */
+    public static function optionalPropertiesDefaultedOnNull(): iterable
+    {
+        yield 'CreateTerminalRequest::$args' => [CreateTerminalRequest::class, 'args', 'args', ['sessionId' => 'sess_1', 'command' => 'make']];
+        yield 'CreateTerminalRequest::$env' => [CreateTerminalRequest::class, 'env', 'env', ['sessionId' => 'sess_1', 'command' => 'make']];
+        yield 'AuthMethod\Terminal::$args' => [AuthMethod::class, 'args', 'args', ['type' => 'terminal', 'id' => 'auth_1', 'name' => 'Login']];
+        yield 'AuthMethod\Terminal::$env' => [AuthMethod::class, 'env', 'env', ['type' => 'terminal', 'id' => 'auth_1', 'name' => 'Login']];
+        yield 'NewSessionRequest::$additionalDirectories' => [NewSessionRequest::class, 'additionalDirectories', 'additionalDirectories', ['cwd' => '/tmp']];
+        yield 'LoadSessionRequest::$additionalDirectories' => [LoadSessionRequest::class, 'additionalDirectories', 'additionalDirectories', ['sessionId' => 'sess_1', 'cwd' => '/tmp', 'mcpServers' => []]];
+        yield 'ResumeSessionRequest::$additionalDirectories' => [ResumeSessionRequest::class, 'additionalDirectories', 'additionalDirectories', ['sessionId' => 'sess_1', 'cwd' => '/tmp']];
+        yield 'ResumeSessionRequest::$mcpServers' => [ResumeSessionRequest::class, 'mcpServers', 'mcpServers', ['sessionId' => 'sess_1', 'cwd' => '/tmp']];
+    }
+
+    /**
+     * @param class-string         $class
+     * @param array<string, mixed> $base  a valid value, without the property
+     */
+    #[DataProvider('optionalPropertiesDefaultedOnNull')]
+    public function testOptionalPropertyDefaultedOnNullReadsAWrittenNullAsEmptyAndAMissingOneAsAbsent(string $class, string $property, string $json, array $base): void
+    {
+        $written = $class::fromArray($base + [$json => null]);
+        $this->assertInstanceOf(\JsonSerializable::class, $written);
+        $this->assertSame([], (new \ReflectionProperty($written, $property))->getValue($written), "a null the peer wrote on {$class}::\${$property} is the empty list or map");
+        $this->assertArrayHasKey($json, $written->jsonSerialize());
+
+        $missing = $class::fromArray($base);
+        $this->assertInstanceOf(\JsonSerializable::class, $missing);
+        $this->assertNull((new \ReflectionProperty($missing, $property))->getValue($missing), "a missing {$class}::\${$property} stays absent");
+        $this->assertArrayNotHasKey($json, $missing->jsonSerialize());
     }
 
     public function testRequiredMapDefaultedOnNullBecomesEmpty(): void
