@@ -54,23 +54,29 @@ final class CreateTerminalRequest implements \JsonSerializable
         }
         $command = \is_string($v = $data['command'] ?? null) ? $v : throw new \InvalidArgumentException('CreateTerminalRequest.command must be a string.');
         $args = null;
-        if (null !== ($v = $data['args'] ?? null)) {
-            if (!\is_array($v) || !array_is_list($v)) {
-                throw new \InvalidArgumentException('CreateTerminalRequest.args must be an array.');
-            }
+        if (\array_key_exists('args', $data)) {
             $args = [];
-            foreach ($v as $item) {
-                $args[] = \is_string($item) ? $item : throw new \InvalidArgumentException('CreateTerminalRequest.args items must be a string.');
+            if (null !== ($v = $data['args'] ?? null)) {
+                if (!\is_array($v) || !array_is_list($v)) {
+                    throw new \InvalidArgumentException('CreateTerminalRequest.args must be an array.');
+                }
+                $args = [];
+                foreach ($v as $item) {
+                    $args[] = \is_string($item) ? $item : throw new \InvalidArgumentException('CreateTerminalRequest.args items must be a string.');
+                }
             }
         }
         $env = null;
-        if (null !== ($v = $data['env'] ?? null)) {
-            if (!\is_array($v) || !array_is_list($v)) {
-                throw new \InvalidArgumentException('CreateTerminalRequest.env must be an array.');
-            }
+        if (\array_key_exists('env', $data)) {
             $env = [];
-            foreach ($v as $item) {
-                $env[] = \is_array($item) ? EnvVariable::fromArray($item) : throw new \InvalidArgumentException('CreateTerminalRequest.env items must be objects.');
+            if (null !== ($v = $data['env'] ?? null)) {
+                if (!\is_array($v) || !array_is_list($v)) {
+                    throw new \InvalidArgumentException('CreateTerminalRequest.env must be an array.');
+                }
+                $env = [];
+                foreach ($v as $item) {
+                    $env[] = \is_array($item) ? EnvVariable::fromArray($item) : throw new \InvalidArgumentException('CreateTerminalRequest.env items must be objects.');
+                }
             }
         }
         $cwd = null === ($v = $data['cwd'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('CreateTerminalRequest.cwd must be a string.'));

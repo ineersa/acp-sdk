@@ -112,6 +112,10 @@ final class Statements
                     ? "{$var} = null;\nif ({$isList}) {\n    {$var} = [];\n".Text::indent($loop)."\n}"
                     : "if (!{$present}) {\n    throw {$missing};\n}\n{$var} = [];\nif ({$isList}) {\n".Text::indent($loop)."\n}";
             }
+            if ($opt && $p->defaultOnNull) {
+                // x-deserialize-default-on-null: a present null counts as an empty list, while a missing key stays absent
+                return "{$var} = null;\nif ({$present}) {\n    {$var} = [];\n    if (null !== {$read}) {\n".Text::indent(Text::indent($mustList))."\n".Text::indent(Text::indent("{$var} = [];\n{$loop}"))."\n    }\n}";
+            }
             if ($opt) {
                 return "{$var} = null;\nif (null !== {$read}) {\n".Text::indent($mustList)."\n".Text::indent("{$var} = [];\n{$loop}")."\n}";
             }

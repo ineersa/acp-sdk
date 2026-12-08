@@ -53,13 +53,16 @@ final class Terminal extends AuthMethod
         $name = \is_string($v = $data['name'] ?? null) ? $v : throw new \InvalidArgumentException('Terminal.name must be a string.');
         $description = \is_string($v = $data['description'] ?? null) ? $v : null;
         $args = null;
-        if (null !== ($v = $data['args'] ?? null)) {
-            if (!\is_array($v) || !array_is_list($v)) {
-                throw new \InvalidArgumentException('Terminal.args must be an array.');
-            }
+        if (\array_key_exists('args', $data)) {
             $args = [];
-            foreach ($v as $item) {
-                $args[] = \is_string($item) ? $item : throw new \InvalidArgumentException('Terminal.args items must be a string.');
+            if (null !== ($v = $data['args'] ?? null)) {
+                if (!\is_array($v) || !array_is_list($v)) {
+                    throw new \InvalidArgumentException('Terminal.args must be an array.');
+                }
+                $args = [];
+                foreach ($v as $item) {
+                    $args[] = \is_string($item) ? $item : throw new \InvalidArgumentException('Terminal.args items must be a string.');
+                }
             }
         }
         $env = null;
