@@ -36,6 +36,13 @@ use Ineersa\AcpSdk\Tools\Generator\Support\Assert;
 final class TypeResolver
 {
     /**
+     * The definitions whose type is being resolved, outermost first: one of them met again is a reference cycle.
+     *
+     * @var array<string, true>
+     */
+    private array $resolving = [];
+
+    /**
      * @param list<string> $types
      *
      * @return list<string>
@@ -145,8 +152,28 @@ final class TypeResolver
 
     /**
      * The type a definition names when it is used as a property's type.
+     *
+     * A definition whose type is defined through itself, directly or through other definitions, is refused and the cycle
+     * named: it has no PHP type. An object is a type by its name alone, so a definition that lists itself is no cycle.
      */
     public function ofDefinition(string $name, Model $model): Type
+    {
+        if (isset($this->resolving[$name])) {
+            Assert::fail("def {$name}", 'a reference cycle is not supported ('.implode(' -> ', [...array_keys($this->resolving), $name]).')');
+        }
+
+        $this->resolving[$name] = true;
+        try {
+            return $this->typeOf($name, $model);
+        } finally {
+            unset($this->resolving[$name]);
+        }
+    }
+
+    /**
+     * The type of a definition, following an alias to its target.
+     */
+    private function typeOf(string $name, Model $model): Type
     {
         $definition = $model->definition($name);
         if ($definition instanceof ObjectDefinition) {

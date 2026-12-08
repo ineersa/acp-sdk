@@ -19,6 +19,9 @@ use PHPUnit\Framework\TestCase;
  * The messages are those of the old single file: each document was run through it when the file was split, and the
  * split was to change none of them. The generated code of the vendored schema triggers no rejection, so without
  * these documents nothing would notice a message that changes.
+ *
+ * A reference cycle is refused with the same kind of message, but in a child process, since one left unresolved takes
+ * all the memory of the process it runs in: GeneratorCycleTest.
  */
 final class GeneratorRejectionTest extends TestCase
 {
