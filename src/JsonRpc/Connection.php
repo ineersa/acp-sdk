@@ -93,9 +93,16 @@ final class Connection
      * Every call runs in its own fiber, so a slow handler does not delay the other messages.
      *
      * @param callable(array<string, mixed>, Cancellation): array<string, mixed> $handler
+     *
+     * @throws \InvalidArgumentException when the method already has a handler: that one stays, since a handler
+     *                                   replaced by mistake would answer for a method it was not written for
      */
     public function register(string $method, callable $handler): void
     {
+        if (isset($this->handlers[$method])) {
+            throw new \InvalidArgumentException(\sprintf('A handler for %s is already registered.', $method));
+        }
+
         $this->handlers[$method] = $handler;
     }
 
@@ -269,7 +276,7 @@ final class Connection
      */
     private static function invalidRequest(string|int|null $id): ErrorResponse
     {
-        return new ErrorResponse($id, new Error(ErrorCode::InvalidRequest, 'Invalid request'));
+        return new ErrorResponse($id, new Error(ErrorCode::InvalidRequest, 'Invalid Request'));
     }
 
     /**

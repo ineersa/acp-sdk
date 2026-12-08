@@ -123,6 +123,10 @@ EventLoop::run();
   answered. Params are always sent as an object, `{}` when empty, and an empty
   result is sent as `{}` too. Messages are decoded as arrays, so an empty JSON
   object and an empty JSON array are not told apart in what is received.
+- A method has one handler: `register()` throws `\InvalidArgumentException` when
+  the method already has one, and that one stays. `AgentConnection` and
+  `ClientConnection` register the methods of their side themselves, so what is
+  left to register through `connection()` is an extension method.
 - A handler throws `JsonRpcException` with a `Schema\Error` to answer with that
   error; any other exception becomes `-32603` without details, unless the
   request was cancelled, when it becomes `-32800` like a `CancelledException`

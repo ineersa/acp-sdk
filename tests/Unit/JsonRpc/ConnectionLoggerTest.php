@@ -198,37 +198,37 @@ final class ConnectionLoggerTest extends TestCase
         ];
         yield 'JSON that is not an object' => [
             '[1,2]',
-            ['{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid request"}}'],
+            ['{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}'],
             'Invalid request: {reason}',
             ['reason' => 'jsonrpc must be "2.0".'],
         ];
         yield 'a request of another protocol version' => [
             '{"jsonrpc":"1.0","id":7,"method":"session/prompt","params":{}}',
-            ['{"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid request"}}'],
+            ['{"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid Request"}}'],
             'Invalid request: {reason}',
             ['reason' => 'jsonrpc must be "2.0".', 'method' => 'session/prompt', 'id' => 7],
         ];
         yield 'a request whose params and id must not reach the logs' => [
             '{"jsonrpc":"1.0","id":{"request":7},"method":"authenticate","params":{"methodId":"secret-token"}}',
-            ['{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid request"}}'],
+            ['{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}'],
             'Invalid request: {reason}',
             ['reason' => 'jsonrpc must be "2.0".', 'method' => 'authenticate'],
         ];
         yield 'an id that must not forge a line in the logs' => [
             '{"jsonrpc":"2.0","id":"first\nsecond","method":7}',
-            ['{"jsonrpc":"2.0","id":"first\nsecond","error":{"code":-32600,"message":"Invalid request"}}'],
+            ['{"jsonrpc":"2.0","id":"first\nsecond","error":{"code":-32600,"message":"Invalid Request"}}'],
             'Invalid request: {reason}',
             ['reason' => 'method must be a string.', 'id' => 'first\nsecond'],
         ];
         yield 'an id longer than the logs keep' => [
             '{"jsonrpc":"2.0","id":"'.str_repeat('a', 250).'","method":7}',
-            ['{"jsonrpc":"2.0","id":"'.str_repeat('a', 250).'","error":{"code":-32600,"message":"Invalid request"}}'],
+            ['{"jsonrpc":"2.0","id":"'.str_repeat('a', 250).'","error":{"code":-32600,"message":"Invalid Request"}}'],
             'Invalid request: {reason}',
             ['reason' => 'method must be a string.', 'id' => str_repeat('a', 200).'...'],
         ];
         yield 'an id cut between characters' => [
             '{"jsonrpc":"2.0","id":"'.str_repeat('a', 199).'\u00e9bbbb","method":7}',
-            ['{"jsonrpc":"2.0","id":"'.str_repeat('a', 199).'ébbbb","error":{"code":-32600,"message":"Invalid request"}}'],
+            ['{"jsonrpc":"2.0","id":"'.str_repeat('a', 199).'ébbbb","error":{"code":-32600,"message":"Invalid Request"}}'],
             'Invalid request: {reason}',
             ['reason' => 'method must be a string.', 'id' => str_repeat('a', 199).'...'],
         ];
