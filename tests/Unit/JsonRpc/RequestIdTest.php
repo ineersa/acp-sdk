@@ -32,7 +32,7 @@ final class RequestIdTest extends TestCase
 {
     private const string METHOD_NOT_FOUND = '"error":{"code":-32601,"message":"Method not found"}';
 
-    private const string INVALID_REQUEST = '"error":{"code":-32600,"message":"Invalid request"}';
+    private const string INVALID_REQUEST = '"error":{"code":-32600,"message":"Invalid Request"}';
 
     #[DataProvider('idsAsSent')]
     public function testARequestIsAnsweredWithItsIdAsTheConnectionReadsIt(string $id, string $answeredId, string $error): void

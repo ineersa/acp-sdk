@@ -67,7 +67,7 @@ final class SpecificationTableTest extends TestCase
         $parseError = '{"jsonrpc": "2.0", "error": {"code": -32700, "message": "Parse error"}, "id": null}';
         $invalidRequest = '{"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request"}, "id": null}';
         $methodNotFound = '{"jsonrpc": "2.0", "error": {"code": -32601, "message": "Method not found"}, "id": "1"}';
-        $answered = '{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid request"}}';
+        $answered = '{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}';
 
         yield 'positional parameters, 42 and 23' => [
             '{"jsonrpc": "2.0", "method": "subtract", "params": [42, 23], "id": 1}',
@@ -145,8 +145,8 @@ final class SpecificationTableTest extends TestCase
             '{"jsonrpc": "2.0", "method": 1, "params": "bar"}',
             self::answers($answered),
             self::answers($invalidRequest),
-            self::DEVIATION,
-            'Open: the code and the null id are as the specification says; only the message differs, "Invalid request" against "Invalid Request".',
+            self::AS_THE_SPECIFICATION_SAYS,
+            'The id cannot be read from a Request object that is not valid, so it is answered with null.',
             [],
         ];
 
@@ -163,8 +163,8 @@ final class SpecificationTableTest extends TestCase
             '[]',
             self::answers($answered),
             self::answers($invalidRequest),
-            self::DEVIATION,
-            'Open: the code and the null id are as the specification says; only the message differs, "Invalid request" against "Invalid Request".',
+            self::AS_THE_SPECIFICATION_SAYS,
+            'An empty array holds no message here: one invalid request is answered, with a null id.',
             [],
         ];
 

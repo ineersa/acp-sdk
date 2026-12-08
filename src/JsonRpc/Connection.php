@@ -276,7 +276,7 @@ final class Connection
      */
     private static function invalidRequest(string|int|null $id): ErrorResponse
     {
-        return new ErrorResponse($id, new Error(ErrorCode::InvalidRequest, 'Invalid request'));
+        return new ErrorResponse($id, new Error(ErrorCode::InvalidRequest, 'Invalid Request'));
     }
 
     /**

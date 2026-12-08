@@ -159,19 +159,19 @@ final class ErrorMappingTest extends TestCase
     {
         yield 'invalid JSON' => ['not json', '{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}'];
 
-        yield 'JSON that is not an object' => ['42', '{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid request"}}'];
+        yield 'JSON that is not an object' => ['42', '{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}'];
 
-        yield 'not a message' => ['{"jsonrpc":"2.0","id":7}', '{"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid request"}}'];
+        yield 'not a message' => ['{"jsonrpc":"2.0","id":7}', '{"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid Request"}}'];
 
-        yield 'invalid id' => ['{"jsonrpc":"2.0","id":[1],"method":"known"}', '{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid request"}}'];
+        yield 'invalid id' => ['{"jsonrpc":"2.0","id":[1],"method":"known"}', '{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}'];
 
         yield 'unknown method' => ['{"jsonrpc":"2.0","id":"abc","method":"unknown"}', '{"jsonrpc":"2.0","id":"abc","error":{"code":-32601,"message":"Method not found"}}'];
 
         yield 'string id survives the answer' => ['{"jsonrpc":"2.0","id":"abc","method":"known"}', '{"jsonrpc":"2.0","id":"abc","result":{"ok":true}}'];
 
-        yield 'missing version' => ['{"id":7,"method":"known"}', '{"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid request"}}'];
+        yield 'missing version' => ['{"id":7,"method":"known"}', '{"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid Request"}}'];
 
-        yield 'other version' => ['{"jsonrpc":"1.0","id":7,"method":"known"}', '{"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid request"}}'];
+        yield 'other version' => ['{"jsonrpc":"1.0","id":7,"method":"known"}', '{"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid Request"}}'];
 
         yield 'null id is answered with null' => ['{"jsonrpc":"2.0","id":null,"method":"known"}', '{"jsonrpc":"2.0","id":null,"result":{"ok":true}}'];
     }
