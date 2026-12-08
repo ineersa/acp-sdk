@@ -12,8 +12,8 @@ namespace Ineersa\AcpSdk\Tools\WireFixtures;
 /**
  * The JSON literals of the schema crate's tests (agent-client-protocol-schema): those a statement types, with the
  * verdict the statement states, the params and result of every request_case! of the v1 tests, and the literals a
- * v1 test dispatches by method, inline or through a variable it binds them to first. A literal with Rust inside
- * it, and one in production code, is left out.
+ * v1 test dispatches by method, inline or through a variable it binds them to first. A file gated to v2 as a whole
+ * and the items gated to it are not read. A literal with Rust inside it, and one in production code, is left out.
  *
  * @internal
  */
@@ -33,7 +33,10 @@ final class RustTests
 
     private const string CASE = '/request_case!\(\s*\w+\s*,\s*\w+\s*,\s*(\w+)\s*=>\s*(\w+)\s*,\s*"[^"]+"\s*,\s*json!\(/';
 
-    private const string BY_METHOD = '/from_method_and_(?:params|result)\(\s*"([^"]+)"\s*,\s*&\s*(?:json!\(|(\w+)\s*[,)])/';
+    /** How a test dispatches a literal by a method written out: the params borrowed and a result owned, as upstream's two APIs take them; a literal written in the call, or a variable it is bound to first. */
+    private const string BY_METHOD = '/(?|from_method_and_params\(\s*"([^"]+)"\s*,\s*&\s*(?:json!\(|(\w+)\s*[,)])|from_method_and_result\(\s*"([^"]+)"\s*,\s*(?!&)(?:json!\(|(\w+)\s*(?:\.\s*clone\(\)\s*)?[,)]))/';
+
+    private const string V2_FILE = '/^#!\[cfg\(feature = "unstable_protocol_v2"\)\]/m';
 
     /**
      * @param array<string, list<string>> $byMethod the definitions that carry a method, by method
@@ -45,10 +48,15 @@ final class RustTests
         $entries = [];
         $root = $tree.'/'.self::CRATE.'/';
         foreach ([...glob($root.'src/v1/*.rs') ?: [], $root.'src/rpc.rs', ...glob($root.'tests/*.rs') ?: []] as $path) {
-            $text = (string) file_get_contents($path);
-            // The v2 tests of a file are not read: nothing from `mod v2 {` on is.
-            $text = substr($text, 0, strpos($text, 'mod v2 {') ?: \strlen($text));
             $file = self::CRATE.'/'.substr($path, \strlen($root));
+            $text = (string) file_get_contents($path);
+            if (1 === preg_match(self::V2_FILE, $text)) {
+                // Said, so that a file gated as a whole does not look like one that holds no example.
+                echo "{$file} is gated to v2 as a whole: not read.\n";
+
+                continue;
+            }
+            $text = self::v1($text, $file);
             $testsAt = str_starts_with($file, self::CRATE.'/tests/') ? 0 : strpos($text, '#[cfg(test)]');
 
             $uses = [];
@@ -60,10 +68,21 @@ final class RustTests
                 $uses[$second] = [$cases[2][$i][0], 'result', 'accepts'];
             }
             preg_match_all(self::BY_METHOD, $text, $calls, \PREG_OFFSET_CAPTURE);
+            // A call in a form this does not read would be a fixture silently left out.
+            preg_match_all('/from_method_and_(?:params|result)\(\s*"[^"]+"/', $text, $dispatched, \PREG_OFFSET_CAPTURE);
+            foreach ($dispatched[0] as [$head, $at]) {
+                if (!\in_array($at, array_column($calls[0], 1), true)) {
+                    throw new \RuntimeException("{$file}:".(substr_count(substr($text, 0, $at), "\n") + 1).": dispatches by a method written out in a form this tool does not read: {$head}; read it again.");
+                }
+            }
             foreach ($calls[0] as $i => [$head, $at]) {
                 // A literal the test bound to a variable first is dispatched by method too; its verdict stands at the call.
                 $bound = $calls[2][$i][0];
-                $offset = '' === $bound ? $at + \strlen($head) - 6 : (int) strrpos(substr($text, 0, $at), 'let '.$bound.' = json!(') + \strlen('let '.$bound.' = ');
+                $let = '' === $bound ? $at : strrpos(substr($text, 0, $at), 'let '.$bound.' = json!(');
+                if (false === $let) {
+                    throw new \RuntimeException("{$file}:".(substr_count(substr($text, 0, $at), "\n") + 1).": dispatches the variable {$bound}, which is not bound as this tool follows; read it again.");
+                }
+                $offset = '' === $bound ? $at + \strlen($head) - 6 : $let + \strlen('let '.$bound.' = ');
                 $names = $byMethod[$calls[1][$i][0]] ?? [];
                 $isResult = str_contains($head, 'from_method_and_result');
                 $fits = array_values(array_filter($names, static fn (string $name): bool => str_ends_with($name, 'Response') === $isResult));
@@ -86,6 +105,46 @@ final class RustTests
         }
 
         return $entries;
+    }
+
+    /**
+     * What of a file's text is v1. Nothing from `mod v2 {` on is, nor is an item under the v2 feature's cfg attribute:
+     * one of a single line, or one with a block, which closes where its attributes are indented. The lines are kept,
+     * empty, for the ones after them to keep their numbers. What is left must not name the feature or the v2 module:
+     * a form this does not know is refused, not read as v1.
+     *
+     * @throws \RuntimeException
+     */
+    private static function v1(string $text, string $file): string
+    {
+        $lines = explode("\n", substr($text, 0, strpos($text, 'mod v2 {') ?: \strlen($text)));
+        for ($i = 0, $n = \count($lines); $i < $n; ++$i) {
+            if (1 !== preg_match('/^(\s*)#\[cfg\(feature = "unstable_protocol_v2"\)\]/', $lines[$i], $attribute)) {
+                continue;
+            }
+            $end = $i;
+            while (str_starts_with($lines[$end + 1] ?? '', $attribute[1].'#[')) {
+                ++$end;
+            }
+            while (isset($lines[$end + 1]) && 1 !== preg_match('/[{};]\s*$/', $lines[$end + 1])) {
+                ++$end;
+            }
+            if (1 === preg_match('/\{\s*$/', $lines[$end + 1] ?? '')) {
+                while (isset($lines[$end + 1]) && 1 !== preg_match('/^'.preg_quote($attribute[1], '/').'\}/', $lines[$end + 1])) {
+                    ++$end;
+                }
+            }
+            for ($k = $i; $k <= $end + 1 && isset($lines[$k]); ++$k) {
+                $lines[$k] = '';
+            }
+            $i = $end + 1;
+        }
+        $text = implode("\n", $lines);
+        if (preg_match('/unstable_protocol_v2|\b(?:crate::)?v2::/', $text, $named, \PREG_OFFSET_CAPTURE)) {
+            throw new \RuntimeException("{$file}:".(substr_count(substr($text, 0, $named[0][1]), "\n") + 1).': names the v2 feature or module where nothing of this tool skips it; read it again.');
+        }
+
+        return $text;
     }
 
     /**

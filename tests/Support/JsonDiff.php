@@ -14,7 +14,9 @@ namespace Ineersa\AcpSdk\Tests\Support;
  *
  * An empty object and an empty list differ, as do a null and an absent member, an integer and the string that spells
  * it, and a list that lost an item. Each difference is one line: the path of the member, what was read, an arrow,
- * and what was written, where "absent" stands for a member that one of the two does not have.
+ * and what was written, where "absent" stands for a member that one of the two does not have. Nothing is cut short:
+ * a line says all that was written. A number is compared as what it is: an integer and the float of the same value
+ * differ, as `1` and `1.0` do on the wire.
  */
 final class JsonDiff
 {
@@ -40,7 +42,7 @@ final class JsonDiff
     {
         $at = '' === $path ? 'the value' : $path;
         $kind = self::kind($read);
-        if ($kind !== self::kind($written) || ('value' === $kind && !self::same($read, $written))) {
+        if ($kind !== self::kind($written) || ('value' === $kind && $read !== $written)) {
             $differences[] = "{$at}: ".self::show($read).' -> '.self::show($written);
 
             return;
@@ -88,13 +90,6 @@ final class JsonDiff
         return $value instanceof \stdClass ? get_object_vars($value) : (array) $value;
     }
 
-    private static function same(mixed $read, mixed $written): bool
-    {
-        $numbers = (\is_int($read) || \is_float($read)) && (\is_int($written) || \is_float($written));
-
-        return $numbers ? $read == $written : $read === $written;
-    }
-
     private static function show(mixed $value): string
     {
         if ($value instanceof \stdClass) {
@@ -106,7 +101,8 @@ final class JsonDiff
         }
         $text = json_encode($value, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR);
 
-        return 100 < \strlen($text) ? substr($text, 0, 97).'...' : $text;
+        // A whole float would be spelled as the integer of the same value.
+        return \is_float($value) && !str_contains($text, '.') ? $text.'.0' : $text;
     }
 
     private function __construct()

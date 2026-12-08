@@ -60,13 +60,9 @@ final class WireMessageTest extends TestCase
         foreach ($causes as $cause) {
             $this->assertTrue(WireDifferences::holds($cause, $reading), "{$key} is listed with a cause it does not show: {$cause}");
         }
-        foreach ($reading['differences'] as $difference) {
-            $explained = array_filter($causes, static fn (string $cause): bool => WireDifferences::accountsFor($cause, $difference, $reading));
-            $this->assertNotSame([], $explained, "{$key} differs where no cause of its explains it: {$difference}");
-        }
-        if ([] === $causes) {
-            $this->assertSame([], $reading['differences'], "{$key} does not come back as it went in.");
-        }
+        $this->assertSame(WireDifferences::messageDifferences($key), $reading['differences'], [] === $causes
+            ? "{$key} does not come back as it went in."
+            : "{$key} differs from how it went in somewhere other than where it is listed.");
     }
 
     public function testTheMessagesAreTheOnesOfTheDocumentationAtThisPin(): void

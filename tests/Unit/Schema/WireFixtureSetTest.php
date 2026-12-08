@@ -29,7 +29,7 @@ final class WireFixtureSetTest extends TestCase
      * Each group's fixtures, and among them the asserted ones, as the fetch read them at this pin. A re-pin that
      * changes a number fails here, to be looked at and written anew.
      */
-    private const array COUNTS = ['docs' => [119, 113], 'rust' => [72, 55], 'dispatch' => [46, 46], 'scope' => [27, 12]];
+    private const array COUNTS = ['docs' => [119, 113], 'rust' => [71, 54], 'dispatch' => [47, 47], 'scope' => [27, 12]];
 
     /** What the fetch left out, by cause. */
     private const array NOT_KEPT = ['a type the vendored schema does not name' => 24];

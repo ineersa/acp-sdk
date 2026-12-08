@@ -3238,23 +3238,6 @@
             "schema": "invalid"
         },
         {
-            "path": "tests/Fixtures/wire/rust/AgentCapabilities/2.json",
-            "sha256": "fc25b77c5e190cd638177159517b5c5abe1e7992eecb1846864767aa6f00dabe",
-            "group": "rust",
-            "definition": "AgentCapabilities",
-            "pointer": null,
-            "role": "instance",
-            "upstream": "accepts",
-            "asserted": true,
-            "reason": null,
-            "source": {
-                "file": "agent-client-protocol-schema/tests/experimental_compatibility.rs",
-                "line": 163,
-                "test": "experimental_types_do_not_imply_provider_capability"
-            },
-            "schema": "valid"
-        },
-        {
             "path": "tests/Fixtures/wire/dispatch/NewSessionRequest/1.json",
             "sha256": "fd76a6ce05a9d21a558ea6b60cf3e8b5ffd5fb0bb6b1e7dbbcbede01d9df8962",
             "group": "dispatch",
@@ -3505,6 +3488,23 @@
             "source": {
                 "file": "agent-client-protocol-schema/tests/method_dispatch.rs",
                 "line": 104,
+                "test": "known_malformed_payload_reports_its_method_and_source"
+            },
+            "schema": "invalid"
+        },
+        {
+            "path": "tests/Fixtures/wire/dispatch/NewSessionResponse/2.json",
+            "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+            "group": "dispatch",
+            "definition": "NewSessionResponse",
+            "pointer": null,
+            "role": "result",
+            "upstream": "refuses",
+            "asserted": true,
+            "reason": null,
+            "source": {
+                "file": "agent-client-protocol-schema/tests/method_dispatch.rs",
+                "line": 111,
                 "test": "known_malformed_payload_reports_its_method_and_source"
             },
             "schema": "invalid"

@@ -471,12 +471,14 @@ it comes from, what upstream states of it and what the vendored schema says; `NO
 were taken.
 
 `tests/Support/WireDifferences.php` lists every fixture the SDK reads differently today, with its
-cause: to be fixed by a later change, or by design. When a fix makes one of its entries false, a test
-fails until the entry is deleted.
+cause, to be fixed by a later change or by design, and with every difference: what the SDK writes back
+differs from what went in exactly where the list says, and nowhere else. When a fix makes one of its
+entries false, a test fails until the entry is deleted.
 
 After a re-pin, run `php tools/fetch-wire-fixtures.php` or `make fetch-wire-fixtures`; it needs the
-network. It stops before writing anything when the tree lacks a source, or when the Node scope table it
-reads is not the one it read (`Scope::AS_READ`).
+network. It stops before writing anything when the tree lacks a source, when the Node scope table it
+reads is not the one it read (`Scope::AS_READ`), or when a Rust file names v2 where the tool skips
+nothing; a file the crate gates to v2 as a whole is not read, and the tool says so.
 
 ## Development
 

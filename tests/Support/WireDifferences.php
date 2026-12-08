@@ -10,12 +10,14 @@
 namespace Ineersa\AcpSdk\Tests\Support;
 
 /**
- * The wire fixtures the SDK reads differently today from how upstream wrote them, each with its causes.
+ * The wire fixtures the SDK reads differently today from how upstream wrote them, each with its causes and with
+ * every difference.
  *
  * A cause is either to be fixed, and names the plan item that removes it, or by design, and names the rule that
  * makes it. A fixture listed here must show exactly its causes: each of its causes must hold of what the SDK made
- * of it, and everything that differs must be accounted for by one of them. A fixture that is not listed here must
- * come back as it went in, as the class it names. A fix deletes the fixtures it makes false.
+ * of it, and what the SDK wrote back must differ from what went in exactly as listed, nowhere else. A cause excuses
+ * the members and items its fixtures name here, not whatever else may have the same shape. A fixture that is not
+ * listed here must come back as it went in, as the class it names. A fix deletes the fixtures it makes false.
  *
  * @phpstan-import-type Reading from WireReading
  */
@@ -42,50 +44,103 @@ final class WireDifferences
     public const string EMPTY_OBJECT_AS_LIST = 'by design, the limitation the README names: an empty object arrives as an empty list and is written as one';
 
     /**
-     * Each cause and the fixtures that are instances of a definition and show it, by their key.
+     * Each fixture that is an instance of a definition and is read differently, by its key: its causes, and every
+     * difference between what went in and what the SDK wrote back, as JsonDiff writes it, uncut.
      *
-     * @var array<string, list<string>>
+     * @var array<string, array{causes: list<string>, differences: list<string>}>
      */
     private const array TYPED = [
-        self::NULL_DROPPED => [
-            'docs/TerminalOutputResponse/1.json', 'docs/WaitForTerminalExitResponse/1.json',
-            'rust/ClientCapabilities/2.json', 'rust/ClientCapabilities/4.json', 'rust/ClientCapabilities/14.json', 'rust/ClientCapabilities/15.json',
-            'rust/ClientCapabilities/16.json', 'rust/ClientCapabilities/17.json', 'rust/ClientSessionCapabilities/2.json', 'rust/StateUpdate/3.json',
-            'scope/CreateElicitationRequest/1.json', 'scope/CreateElicitationRequest/10.json', 'scope/CreateElicitationRequest/19.json',
+        'docs/TerminalOutputResponse/1.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/exitStatus/signal: null -> absent']],
+        'docs/WaitForTerminalExitResponse/1.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/signal: null -> absent']],
+        'rust/ClientCapabilities/2.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/subagents: null -> absent']],
+        'rust/ClientCapabilities/4.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/elicitation: null -> absent']],
+        'rust/ClientCapabilities/14.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/session: null -> absent']],
+        'rust/ClientCapabilities/15.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/session/configOptions: null -> absent']],
+        'rust/ClientCapabilities/16.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/session/configOptions/boolean: null -> absent']],
+        'rust/ClientCapabilities/17.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/plan: null -> absent']],
+        'rust/ClientSessionCapabilities/2.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/compaction: null -> absent']],
+        'rust/StateUpdate/3.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/stopReason: null -> absent']],
+        'scope/CreateElicitationRequest/1.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/toolCallId: null -> absent']],
+        'scope/CreateElicitationRequest/10.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/toolCallId: null -> absent']],
+        'scope/CreateElicitationRequest/19.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/toolCallId: null -> absent']],
+        'dispatch/CancelRequestNotification/1.json' => ['causes' => [self::REQUIRED_NULLABLE], 'differences' => []],
+        'scope/CreateElicitationRequest/4.json' => ['causes' => [self::SCOPE_UNVALIDATED], 'differences' => []],
+        'scope/CreateElicitationRequest/13.json' => ['causes' => [self::SCOPE_UNVALIDATED], 'differences' => []],
+        'scope/CreateElicitationRequest/22.json' => ['causes' => [self::SCOPE_UNVALIDATED], 'differences' => []],
+        // It shows an empty object written as a list, next to the scope it does not validate.
+        'rust/ElicitationPropertySchema/2.json' => ['causes' => [self::SCOPE_UNVALIDATED, self::EMPTY_OBJECT_AS_LIST], 'differences' => ['the value: {} -> []']],
+        'dispatch/SetSessionConfigOptionRequest/1.json' => ['causes' => [self::UNKNOWN_OVER_UNTAGGED], 'differences' => []],
+        'rust/InitializeRequest/1.json' => ['causes' => [self::TOLERANT_MEMBER_ABSENT], 'differences' => ['the value/clientCapabilities: false -> absent']],
+        'rust/InitializeResponse/1.json' => ['causes' => [self::TOLERANT_MEMBER_ABSENT], 'differences' => ['the value/agentCapabilities: false -> absent']],
+        'rust/AgentCapabilities/1.json' => [
+            'causes' => [self::TOLERANT_MEMBER_ABSENT],
+            'differences' => [
+                'the value/auth: false -> absent',
+                'the value/loadSession: "yes" -> absent',
+                'the value/mcpCapabilities/http: "yes" -> absent',
+                'the value/promptCapabilities/embeddedContext: {} -> absent',
+                'the value/promptCapabilities/image: "yes" -> absent',
+                'the value/sessionCapabilities: false -> absent',
+            ],
         ],
-        self::REQUIRED_NULLABLE => ['dispatch/CancelRequestNotification/1.json'],
-        self::SCOPE_UNVALIDATED => [
-            'scope/CreateElicitationRequest/4.json', 'scope/CreateElicitationRequest/13.json', 'scope/CreateElicitationRequest/22.json', 'rust/ElicitationPropertySchema/2.json',
+        'rust/SessionCapabilities/2.json' => ['causes' => [self::TOLERANT_MEMBER_ABSENT], 'differences' => ['the value/systemPrompt: "yes" -> absent']],
+        'rust/SessionCapabilities/3.json' => ['causes' => [self::TOLERANT_MEMBER_ABSENT], 'differences' => ['the value/systemPrompt/mode/override: true -> absent']],
+        'rust/SessionCapabilities/4.json' => ['causes' => [self::TOLERANT_MEMBER_ABSENT], 'differences' => ['the value/systemPrompt/mode: "override" -> absent']],
+        'rust/StateUpdate/2.json' => ['causes' => [self::TOLERANT_MEMBER_ABSENT], 'differences' => ['the value/stopReason: false -> absent']],
+        'rust/ClientCapabilities/5.json' => ['causes' => [self::TOLERANT_MEMBER_ABSENT], 'differences' => ['the value/elicitation: false -> absent']],
+        'rust/ClientCapabilities/10.json' => [
+            'causes' => [self::TOLERANT_MEMBER_ABSENT],
+            'differences' => [
+                'the value/fs/readTextFile: "yes" -> absent',
+                'the value/terminal: {} -> absent',
+            ],
         ],
-        self::UNKNOWN_OVER_UNTAGGED => ['dispatch/SetSessionConfigOptionRequest/1.json'],
-        self::TOLERANT_MEMBER_ABSENT => [
-            'rust/InitializeRequest/1.json', 'rust/InitializeResponse/1.json', 'rust/AgentCapabilities/1.json', 'rust/SessionCapabilities/2.json',
-            'rust/SessionCapabilities/3.json', 'rust/SessionCapabilities/4.json', 'rust/StateUpdate/2.json', 'rust/ClientCapabilities/5.json',
-            'rust/ClientCapabilities/10.json', 'rust/ClientCapabilities/11.json', 'rust/ClientCapabilities/12.json', 'rust/AuthCapabilities/1.json',
+        'rust/ClientCapabilities/11.json' => ['causes' => [self::TOLERANT_MEMBER_ABSENT], 'differences' => ['the value/fs: false -> absent']],
+        'rust/ClientCapabilities/12.json' => ['causes' => [self::TOLERANT_MEMBER_ABSENT], 'differences' => ['the value/auth: false -> absent']],
+        'rust/AuthCapabilities/1.json' => ['causes' => [self::TOLERANT_MEMBER_ABSENT], 'differences' => ['the value/terminal: {} -> absent']],
+        'rust/SessionInfo/1.json' => ['causes' => [self::UNKNOWN_MEMBER_DROPPED], 'differences' => ['the value/archived: "yes" -> absent']],
+        'rust/ClientSessionCapabilities/3.json' => ['causes' => [self::UNKNOWN_MEMBER_DROPPED], 'differences' => ['the value/cursors: {} -> absent']],
+        'scope/CreateElicitationRequest/3.json' => ['causes' => [self::UNKNOWN_MEMBER_DROPPED], 'differences' => ['the value/futureField: true -> absent']],
+        'scope/CreateElicitationRequest/12.json' => ['causes' => [self::UNKNOWN_MEMBER_DROPPED], 'differences' => ['the value/futureField: true -> absent']],
+        'rust/InitializeResponse/2.json' => [
+            'causes' => [self::INVALID_ITEMS_DROPPED, self::EMPTY_DEFAULT_WRITTEN],
+            'differences' => [
+                'the value/authMethods/0/args: ["auth","--port",8123] -> absent',
+                'the value/authMethods/0/env: absent -> {}',
+                'the value/authMethods/0/id: "bad-args" -> "null-config"',
+                'the value/authMethods/1/env: {"AUTH_MODE":"device","DEBUG":1} -> absent',
+                'the value/authMethods/1/id: "bad-env" -> "agent"',
+                'the value/authMethods/1/name: "Log in" -> "Agent login"',
+                'the value/authMethods/1/type: "terminal" -> absent',
+                'the value/authMethods: 4 items -> 2 items',
+            ],
         ],
-        self::UNKNOWN_MEMBER_DROPPED => [
-            'rust/SessionInfo/1.json', 'rust/ClientSessionCapabilities/3.json', 'rust/AgentCapabilities/2.json',
-            'scope/CreateElicitationRequest/3.json', 'scope/CreateElicitationRequest/12.json',
-        ],
-        self::INVALID_ITEMS_DROPPED => ['rust/InitializeResponse/2.json'],
-        self::EMPTY_DEFAULT_WRITTEN => ['rust/InitializeResponse/2.json'],
-        self::UNKNOWN_VALUE_KEPT => [
-            'rust/PromptResponse/2.json', 'rust/ElicitationSchema/2.json', 'rust/SessionUpdate/1.json', 'rust/SessionUpdate/2.json', 'rust/SessionUpdate/3.json',
-        ],
-        // rust/ElicitationPropertySchema/2.json shows this next to the unvalidated scope above.
-        self::EMPTY_OBJECT_AS_LIST => ['rust/ElicitationPropertySchema/2.json'],
+        'rust/PromptResponse/2.json' => ['causes' => [self::UNKNOWN_VALUE_KEPT], 'differences' => []],
+        'rust/ElicitationSchema/2.json' => ['causes' => [self::UNKNOWN_VALUE_KEPT], 'differences' => []],
+        'rust/SessionUpdate/1.json' => ['causes' => [self::UNKNOWN_VALUE_KEPT], 'differences' => []],
+        'rust/SessionUpdate/2.json' => ['causes' => [self::UNKNOWN_VALUE_KEPT], 'differences' => []],
+        'rust/SessionUpdate/3.json' => ['causes' => [self::UNKNOWN_VALUE_KEPT], 'differences' => []],
     ];
 
     /**
-     * Each cause and the whole messages that show it, by their key.
+     * Each whole message that is read differently, by its key: its causes, and every difference.
      *
-     * @var array<string, list<string>>
+     * @var array<string, array{causes: list<string>, differences: list<string>}>
      */
     private const array MESSAGES = [
-        self::EMPTY_OBJECT_AS_LIST => [
-            'docs/InitializeResponse/1.json', 'docs/InitializeResponse/4.json', 'docs/InitializeResponse/5.json', 'docs/InitializeResponse/7.json',
-            'docs/InitializeResponse/8.json', 'docs/InitializeResponse/9.json', 'docs/InitializeRequest/4.json', 'docs/SessionNotification/23.json',
+        'docs/InitializeResponse/1.json' => ['causes' => [self::EMPTY_OBJECT_AS_LIST], 'differences' => ['the value/result/agentCapabilities/auth/logout: {} -> []']],
+        'docs/InitializeResponse/4.json' => ['causes' => [self::EMPTY_OBJECT_AS_LIST], 'differences' => ['the value/result/agentCapabilities/sessionCapabilities/delete: {} -> []']],
+        'docs/InitializeResponse/5.json' => ['causes' => [self::EMPTY_OBJECT_AS_LIST], 'differences' => ['the value/result/agentCapabilities/sessionCapabilities/list: {} -> []']],
+        'docs/InitializeResponse/7.json' => ['causes' => [self::EMPTY_OBJECT_AS_LIST], 'differences' => ['the value/result/agentCapabilities/sessionCapabilities/resume: {} -> []']],
+        'docs/InitializeResponse/8.json' => ['causes' => [self::EMPTY_OBJECT_AS_LIST], 'differences' => ['the value/result/agentCapabilities/sessionCapabilities/close: {} -> []']],
+        'docs/InitializeResponse/9.json' => [
+            'causes' => [self::EMPTY_OBJECT_AS_LIST],
+            'differences' => [
+                'the value/result/agentCapabilities/sessionCapabilities/systemPrompt/mode/override: {} -> []',
+            ],
         ],
+        'docs/InitializeRequest/4.json' => ['causes' => [self::EMPTY_OBJECT_AS_LIST], 'differences' => ['the value/params/clientCapabilities/subagents: {} -> []']],
+        'docs/SessionNotification/23.json' => ['causes' => [self::EMPTY_OBJECT_AS_LIST], 'differences' => ['the value/params/update/capabilities/cancel: {} -> []']],
     ];
 
     /**
@@ -95,7 +150,7 @@ final class WireDifferences
      */
     public static function typed(string $key): array
     {
-        return self::causes(self::TYPED, $key);
+        return self::TYPED[$key]['causes'] ?? [];
     }
 
     /**
@@ -105,7 +160,29 @@ final class WireDifferences
      */
     public static function message(string $key): array
     {
-        return self::causes(self::MESSAGES, $key);
+        return self::MESSAGES[$key]['causes'] ?? [];
+    }
+
+    /**
+     * Every difference between what went in and what the SDK wrote back, for a fixture that is an instance of a
+     * definition and is listed with its causes; none for one that is not, which must come back as it went in.
+     *
+     * @return list<string>
+     */
+    public static function typedDifferences(string $key): array
+    {
+        return self::TYPED[$key]['differences'] ?? [];
+    }
+
+    /**
+     * Every difference for a whole message that is listed with its causes; none for one that is not. A fixture of the
+     * documentation is both an instance and a message, and is listed for each reading apart.
+     *
+     * @return list<string>
+     */
+    public static function messageDifferences(string $key): array
+    {
+        return self::MESSAGES[$key]['differences'] ?? [];
     }
 
     /**
@@ -115,7 +192,7 @@ final class WireDifferences
      */
     public static function typedKeys(): array
     {
-        return array_values(array_unique(array_merge(...array_values(self::TYPED))));
+        return array_keys(self::TYPED);
     }
 
     /**
@@ -125,7 +202,7 @@ final class WireDifferences
      */
     public static function messageKeys(): array
     {
-        return array_values(array_unique(array_merge(...array_values(self::MESSAGES))));
+        return array_keys(self::MESSAGES);
     }
 
     /**
@@ -152,40 +229,6 @@ final class WireDifferences
     }
 
     /**
-     * Whether a cause explains one line of what differs.
-     *
-     * @param Reading $reading
-     */
-    public static function accountsFor(string $cause, string $difference, array $reading): bool
-    {
-        return match ($cause) {
-            self::NULL_DROPPED => 1 === preg_match('/: null -> absent$/', $difference),
-            self::TOLERANT_MEMBER_ABSENT, self::UNKNOWN_MEMBER_DROPPED => 1 === preg_match('/: (?!null -> absent).+ -> absent$/', $difference),
-            self::INVALID_ITEMS_DROPPED => self::isInAShorterList($difference, $reading),
-            self::EMPTY_OBJECT_AS_LIST => 1 === preg_match('/: \{\} -> \[\]$/', $difference),
-            self::EMPTY_DEFAULT_WRITTEN => 1 === preg_match('/: absent -> (\{\}|\[\])$/', $difference),
-            default => false,
-        };
-    }
-
-    /**
-     * @param array<string, list<string>> $listed
-     *
-     * @return list<string>
-     */
-    private static function causes(array $listed, string $key): array
-    {
-        $causes = [];
-        foreach ($listed as $cause => $keys) {
-            if (\in_array($key, $keys, true)) {
-                $causes[] = (string) $cause;
-            }
-        }
-
-        return $causes;
-    }
-
-    /**
      * The lines of what differs that match a pattern.
      *
      * @param Reading $reading
@@ -195,26 +238,5 @@ final class WireDifferences
     private static function lines(array $reading, string $pattern): array
     {
         return array_values((array) preg_grep($pattern, $reading['differences']));
-    }
-
-    /**
-     * Whether a line is that a list lost items, or is about a member of such a list, whose items moved up.
-     * Not a member that was absent and is written as an empty list or map: that is the default's doing.
-     *
-     * @param Reading $reading
-     */
-    private static function isInAShorterList(string $difference, array $reading): bool
-    {
-        if (1 === preg_match('/: absent -> (\{\}|\[\])$/', $difference)) {
-            return false;
-        }
-        foreach (self::lines($reading, '/^(.+): \d+ items -> \d+ items$/') as $count) {
-            $list = substr($count, 0, (int) strrpos($count, ':'));
-            if ($difference === $count || str_starts_with($difference, $list.'/')) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
