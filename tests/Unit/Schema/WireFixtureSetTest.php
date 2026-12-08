@@ -15,23 +15,28 @@ use Ineersa\AcpSdk\Tools\Generator\Support\Locations;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The set of wire fixtures: the files agree with the manifest, and the manifest with the commit the schema is
- * pinned to.
+ * The set of wire fixtures: the files agree with the manifests, and each manifest with the commit the schema is
+ * pinned to. One manifest is written by the fetch tool; the other is kept by hand.
  */
 final class WireFixtureSetTest extends TestCase
 {
     private const string NAMESPACE = 'Ineersa\\AcpSdk\\Schema\\';
 
     /** The files of the directory that are not fixtures. */
-    private const array KEPT_BESIDE = ['LICENSE', 'NOTICE', 'manifest.json'];
+    private const array KEPT_BESIDE = ['LICENSE', 'NOTICE', 'manifest.json', 'frozen.json'];
 
     /**
-     * Each group's fixtures, and among them the asserted ones, as the fetch read them at this pin. A re-pin that
-     * changes a number fails here, to be looked at and written anew.
+     * Each group the fetch refreshes, its fixtures and among them the asserted ones, as the fetch read them at this
+     * pin. A re-pin that changes a number fails here, to be looked at and written anew. The groups kept by hand are
+     * not counted: their files are checked by their hashes, and none may be kept that their manifest does not list.
      */
-    private const array COUNTS = ['docs' => [119, 113], 'rust' => [71, 54], 'dispatch' => [47, 47], 'scope' => [27, 12]];
+    private const array COUNTS = ['docs' => [119, 113], 'scope' => [27, 12]];
 
-    /** What the fetch left out, by cause. */
+    /** The groups whose fixtures the fetch writes, and those it leaves alone, each in the order its manifest lists them. */
+    private const array REFRESHED = ['docs', 'scope'];
+    private const array KEPT_BY_HAND = ['rust', 'dispatch'];
+
+    /** What the fetch left out when it took the fixtures kept by hand, by cause, as frozen.json records it. */
     private const array NOT_KEPT = ['a type the vendored schema does not name' => 24];
 
     /**
@@ -81,16 +86,16 @@ final class WireFixtureSetTest extends TestCase
         $this->assertSame([], array_values(array_diff($listed, $kept)), 'the manifest lists a file that is not kept.');
     }
 
-    public function testTheManifestNamesTheCommitTheSchemaIsPinnedTo(): void
+    public function testEachManifestNamesTheCommitTheSchemaIsPinnedTo(): void
     {
-        $manifest = WireFixtures::manifest();
-
-        foreach (Loader::readJson(Locations::SOURCE_PATH) as $field => $value) {
-            if ('files' !== $field) {
-                $this->assertSame($value, $manifest[$field], "The manifest's {$field} is not the one resources/schema/v1/source.json records.");
+        foreach (WireFixtures::manifests() as $name => $manifest) {
+            foreach (Loader::readJson(Locations::SOURCE_PATH) as $field => $value) {
+                if ('files' !== $field) {
+                    $this->assertSame($value, $manifest[$field], "The {$name} manifest's {$field} is not the one resources/schema/v1/source.json records.");
+                }
             }
+            $this->assertMatchesRegularExpression('/^[0-9a-f]{40}$/', $manifest['commit']);
         }
-        $this->assertMatchesRegularExpression('/^[0-9a-f]{40}$/', $manifest['commit']);
     }
 
     public function testTheUpstreamLicenceAndTheNoticeAreThere(): void
@@ -105,14 +110,16 @@ final class WireFixtureSetTest extends TestCase
 
     public function testTheCountsAreTheOnesReadAtThisPin(): void
     {
-        $manifest = WireFixtures::manifest();
+        ['generated' => $generated, 'frozen' => $frozen] = WireFixtures::manifests();
+        $groups = static fn (array $manifest): array => array_values(array_unique(array_column($manifest['fixtures'], 'group')));
 
-        $this->assertSame([], array_values(array_diff(array_unique(array_column($manifest['fixtures'], 'group')), array_keys(self::COUNTS))), 'a group the counts do not name.');
+        $this->assertSame(self::REFRESHED, $groups($generated), 'the manifest the fetch writes holds a group it does not refresh, or lacks one it does.');
+        $this->assertSame(self::KEPT_BY_HAND, $groups($frozen), 'the manifest kept by hand holds a group the fetch refreshes, or lacks one kept by hand.');
         foreach (self::COUNTS as $group => [$kept, $asserted]) {
             $this->assertCount($kept, WireFixtures::fixtures([$group]), "{$group} fixtures kept.");
             $this->assertCount($asserted, WireFixtures::asserted([$group]), "{$group} fixtures asserted.");
         }
-        $this->assertSame(self::NOT_KEPT, $manifest['notKept']);
+        $this->assertSame(self::NOT_KEPT, $frozen['notKept']);
     }
 
     public function testAFixtureIsAssertedOnlyWhereNothingKeepsItFromBeing(): void

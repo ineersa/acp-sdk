@@ -13,16 +13,23 @@ use Ineersa\AcpSdk\Tools\Generator\Loader;
 use Ineersa\AcpSdk\Tools\Generator\Support\Locations;
 
 /**
- * The wire fixtures of tests/Fixtures/wire and their manifest: messages and values written upstream, in the Agent
- * Client Protocol repository at the commit resources/schema/v1/source.json names, with what upstream states of each
- * and what the vendored schema says of it. The NOTICE in that directory says how they were taken.
+ * The wire fixtures of tests/Fixtures/wire and their two manifests: messages and values written upstream, in the
+ * Agent Client Protocol repository at the commit resources/schema/v1/source.json names, with what upstream states of
+ * each and what the vendored schema says of it. The NOTICE in that directory says how they were taken.
+ *
+ * manifest.json is written by the fetch tool: the fixtures of the documentation pages and of the Node scope table.
+ * frozen.json is kept by hand: those taken once from upstream's Rust tests, and what was left out then. They are
+ * read as one list here.
  *
  * A fixture is asserted only when the manifest says so: a definition names it and the SDK has a class of that name;
  * an instance of the Node scope table, which is written for v2, only where the v1 schema gives the table's verdict.
  * Any other is kept for the record, with the reason it is not asserted.
  *
  * @phpstan-type Fixture array{path: string, sha256: string, group: 'docs'|'rust'|'dispatch'|'scope', definition: string|null, pointer: string|null, role: string, upstream: 'accepts'|'refuses'|'valid'|'invalid'|null, schema: 'valid'|'invalid'|null, asserted: bool, reason: string|null, source: array{file: string, line: int, test: string|null}}
+ * @phpstan-type Generated array{repository: string, tag: string, commit: string, license: string, fixtures: list<Fixture>}
+ * @phpstan-type Frozen array{repository: string, tag: string, commit: string, license: string, notKept: array<string, int>, fixtures: list<Fixture>}
  * @phpstan-type Manifest array{repository: string, tag: string, commit: string, license: string, notKept: array<string, int>, fixtures: list<Fixture>}
+ * @phpstan-type Manifests array{generated: Generated, frozen: Frozen}
  */
 final class WireFixtures
 {
@@ -31,18 +38,42 @@ final class WireFixtures
     /** @var Manifest|null */
     private static ?array $manifest = null;
 
+    /** @var Manifests|null */
+    private static ?array $manifests = null;
+
     /**
+     * The two manifests as one list: the fixtures the fetch tool writes, then those kept by hand, each in the order
+     * its manifest lists them.
+     *
      * @return Manifest
      */
     public static function manifest(): array
     {
         if (null === self::$manifest) {
-            /** @var Manifest $manifest */
-            $manifest = Loader::readJson(Locations::PROJECT_DIR.'/'.self::DIRECTORY.'/manifest.json');
-            self::$manifest = $manifest;
+            ['generated' => $generated, 'frozen' => $frozen] = self::manifests();
+            $fixtures = [...$generated['fixtures'], ...$frozen['fixtures']];
+            self::$manifest = ['repository' => $frozen['repository'], 'tag' => $frozen['tag'], 'commit' => $frozen['commit'], 'license' => $frozen['license'], 'notKept' => $frozen['notKept'], 'fixtures' => $fixtures];
         }
 
         return self::$manifest;
+    }
+
+    /**
+     * The manifest the fetch tool writes, and the one kept by hand.
+     *
+     * @return Manifests
+     */
+    public static function manifests(): array
+    {
+        if (null === self::$manifests) {
+            /** @var Generated $generated */
+            $generated = Loader::readJson(Locations::PROJECT_DIR.'/'.self::DIRECTORY.'/manifest.json');
+            /** @var Frozen $frozen */
+            $frozen = Loader::readJson(Locations::PROJECT_DIR.'/'.self::DIRECTORY.'/frozen.json');
+            self::$manifests = ['generated' => $generated, 'frozen' => $frozen];
+        }
+
+        return self::$manifests;
     }
 
     /**

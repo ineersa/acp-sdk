@@ -16,10 +16,15 @@ namespace Ineersa\AcpSdk\Tools\Generator;
  */
 final class Writer
 {
+    /**
+     * @param list<string> $leftAlone what is not this writer's, by path relative to the project root: a file, or a
+     *                                directory with everything under it, which is neither written nor removed
+     */
     public function __construct(
         private readonly string $projectDir,
         private readonly string $outputDir,
         private readonly string $extension = 'php',
+        private readonly array $leftAlone = [],
     ) {
     }
 
@@ -30,6 +35,11 @@ final class Writer
      */
     public function write(array $files): void
     {
+        foreach (array_keys($files) as $path) {
+            if ($this->isLeftAlone($path)) {
+                throw new \RuntimeException("{$path} is kept by hand: this writer neither writes nor removes it.");
+            }
+        }
         foreach ($files as $path => $content) {
             $absolute = $this->projectDir.'/'.$path;
             $directory = \dirname($absolute);
@@ -107,12 +117,25 @@ final class Writer
         $paths = [];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
         foreach ($iterator as $file) {
-            if ($file->isFile() && $this->extension === $file->getExtension()) {
-                $paths[] = substr($file->getPathname(), \strlen($this->projectDir) + 1);
+            $path = substr($file->getPathname(), \strlen($this->projectDir) + 1);
+            if ($file->isFile() && $this->extension === $file->getExtension() && !$this->isLeftAlone($path)) {
+                $paths[] = $path;
             }
         }
         sort($paths);
 
         return $paths;
+    }
+
+    /** Whether a path is one this writer leaves alone: the file itself, or anything under the directory. */
+    private function isLeftAlone(string $path): bool
+    {
+        foreach ($this->leftAlone as $alone) {
+            if ($path === $alone || str_starts_with($path, $alone.'/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

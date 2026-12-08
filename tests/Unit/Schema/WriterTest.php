@@ -98,6 +98,45 @@ final class WriterTest extends TestCase
         $this->assertStringEqualsFile($this->project.'/fixtures/Kept.txt', "kept\n");
     }
 
+    public function testWhatIsLeftAloneIsNeitherRemovedNorListed(): void
+    {
+        mkdir($this->project.'/wire/rust/Sub', 0777, true);
+        mkdir($this->project.'/wire/dispatch');
+        foreach (['wire/rust/Sub/A.json', 'wire/dispatch/B.json', 'wire/frozen.json', 'wire/Stale.json'] as $path) {
+            file_put_contents($this->project.'/'.$path, "{}\n");
+        }
+        $writer = new Writer($this->project, 'wire', 'json', ['wire/rust', 'wire/dispatch', 'wire/frozen.json']);
+
+        $this->assertSame(['wire/Stale.json'], $writer->listGenerated());
+
+        [$output] = self::printed(static fn () => $writer->write(['wire/docs/New.json' => "{}\n"]));
+
+        $this->assertSame("removed wire/Stale.json\n1 files generated in wire\n", $output);
+        foreach (['wire/rust/Sub/A.json', 'wire/dispatch/B.json', 'wire/frozen.json'] as $path) {
+            $this->assertStringEqualsFile($this->project.'/'.$path, "{}\n");
+        }
+        $this->assertFileDoesNotExist($this->project.'/wire/Stale.json');
+    }
+
+    public function testAFileToWriteUnderWhatIsLeftAloneIsRefusedBeforeAnythingIsWritten(): void
+    {
+        mkdir($this->project.'/wire/rust', 0777, true);
+        file_put_contents($this->project.'/wire/rust/A.json', "kept\n");
+        $writer = new Writer($this->project, 'wire', 'json', ['wire/rust']);
+
+        try {
+            $writer->write(['wire/docs/New.json' => "{}\n", 'wire/rust/A.json' => "{}\n"]);
+        } catch (\RuntimeException $e) {
+            $this->assertSame('wire/rust/A.json is kept by hand: this writer neither writes nor removes it.', $e->getMessage());
+            $this->assertStringEqualsFile($this->project.'/wire/rust/A.json', "kept\n");
+            $this->assertFileDoesNotExist($this->project.'/wire/docs/New.json');
+
+            return;
+        }
+
+        $this->fail('The writer was given a file kept by hand and did not refuse it.');
+    }
+
     public function testADirectoryThatCannotBeCreatedIsReportedByItsPath(): void
     {
         mkdir($this->project.'/src', 0777, true);

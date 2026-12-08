@@ -14,8 +14,12 @@ use Ineersa\AcpSdk\Tools\Generator\Writer;
 use Opis\JsonSchema\Validator;
 
 /**
- * The run: reads the three sources at the pinned commit, screens what they found against the vendored schema, and
- * writes the fixtures, their manifest, the upstream licence and a notice into tests/Fixtures/wire.
+ * The run: reads the documentation pages and the Node scope table at the pinned commit, screens what they found
+ * against the vendored schema, and writes their fixtures, the generated manifest, the upstream licence and a notice
+ * into tests/Fixtures/wire.
+ *
+ * The fixtures of upstream's Rust tests (rust/ and dispatch/) and frozen.json were taken once and are kept by hand.
+ * The run leaves them alone: it neither writes nor removes them.
  *
  * The examples come from the upstream repository at the commit the vendored schema is pinned to, downloaded as a
  * tarball over plain HTTPS with no credentials; the URL names the upstream repository and the commit and nothing of
@@ -38,12 +42,21 @@ final class WireFixtures
     private const array NOTICE = [
         'The wire fixtures in this directory come from the Agent Client Protocol repository,',
         'https://github.com/agentclientprotocol/agent-client-protocol, and are licensed under the Apache License,',
-        'Version 2.0. The LICENSE file next to this notice is the upstream one. The manifest.json file names the tag',
-        'and the commit the fixtures were taken from, and says where each of them comes from.',
+        'Version 2.0. The LICENSE file next to this notice is the upstream one. manifest.json, which a tool writes,',
+        'and frozen.json, which is kept by hand, each name the tag and the commit the fixtures were taken from, and',
+        'say where each of them comes from.',
         '',
         'Nothing in an example was edited. JSON blocks were copied out of the documentation pages, literals were read',
         'out of the Rust crate\'s tests, and one table of the Node schema tests was expanded into its instances.',
+        '',
+        'The fixtures under rust/ and dispatch/ were taken once from the schema crate\'s tests, at upstream commit',
+        '065b579, and are kept by hand: a later schema update adds or corrects them by hand, against upstream, never',
+        'by a tool, which writes nothing there. The instances under scope/ are constants restated by hand from one',
+        'table of the Node schema tests; the fetch refuses to write when upstream\'s lines of that table have changed.',
     ];
+
+    /** What is kept by hand under the directory, by path relative to it: the fixtures taken once from upstream's Rust tests, and their manifest. */
+    private const array KEPT_BY_HAND = ['rust', 'dispatch', 'frozen.json'];
 
     /**
      * @param list<string> $argv
@@ -65,9 +78,8 @@ final class WireFixtures
     {
         // Before anything is read: a tree that lacks a source would be read as holding no examples of it, and
         // the fixtures of that group would be removed as stale.
-        $crate = $tree.'/'.RustTests::CRATE;
-        if (!is_dir($tree.'/'.Docs::DIRECTORY) || !is_dir($crate.'/src/v1') || !is_file($crate.'/src/rpc.rs') || !is_file($tree.'/LICENSE')) {
-            throw new \RuntimeException("{$tree} is not a tree of the upstream repository: it has no documentation pages, no schema crate or no LICENSE.");
+        if (!is_dir($tree.'/'.Docs::DIRECTORY) || !is_file($tree.'/LICENSE')) {
+            throw new \RuntimeException("{$tree} is not a tree of the upstream repository: it has no documentation pages or no LICENSE.");
         }
 
         $source = json_decode((string) file_get_contents(Locations::SOURCE_PATH), true, 512, \JSON_THROW_ON_ERROR);
@@ -103,14 +115,9 @@ final class WireFixtures
             return $validator->validate(json_decode(json_encode($value, \JSON_THROW_ON_ERROR), false), $schema)->isValid();
         };
 
-        $sources = [Docs::entries($tree, $defs, $byMethod, $valid), RustTests::entries($tree, $byMethod), Scope::entries($tree)];
-        $files = $fixtures = $numbers = $notKept = [];
-        foreach ([...$sources[0], ...$sources[1], ...$sources[2]] as $entry) {
+        $files = $fixtures = $numbers = [];
+        foreach ([...Docs::entries($tree, $defs, $byMethod, $valid), ...Scope::entries($tree)] as $entry) {
             $definition = $entry['definition'];
-            if ('docs' !== $entry['group'] && (!\is_string($definition) || !isset($defs[$definition]))) {
-                $notKept['a type the vendored schema does not name'] = ($notKept['a type the vendored schema does not name'] ?? 0) + 1;
-                continue;
-            }
             $value = json_decode($entry['json'], false, 512, \JSON_THROW_ON_ERROR);
             $payload = null === $entry['pointer'] ? $value : ($value->{$entry['pointer']} ?? null);
             $entry['schema'] = \is_string($definition) ? ($valid($definition, $payload) ? 'valid' : 'invalid') : null;
@@ -133,9 +140,15 @@ final class WireFixtures
         $files[self::DIRECTORY.'/LICENSE'] = (string) file_get_contents($tree.'/LICENSE');
         $files[self::DIRECTORY.'/NOTICE'] = implode("\n", self::NOTICE)."\n";
         $flags = \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE;
-        $files[self::DIRECTORY.'/manifest.json'] = json_encode(['repository' => $source['repository'], 'tag' => $source['tag'], 'commit' => $source['commit'], 'license' => $source['license'], 'notKept' => $notKept, 'fixtures' => $fixtures], $flags)."\n";
-        (new Writer(Locations::PROJECT_DIR, self::DIRECTORY, 'json'))->write($files);
+        $files[self::DIRECTORY.'/manifest.json'] = json_encode(['repository' => $source['repository'], 'tag' => $source['tag'], 'commit' => $source['commit'], 'license' => $source['license'], 'fixtures' => $fixtures], $flags)."\n";
+        $this->writer()->write($files);
         echo 'of them asserted: ', \count(array_filter($fixtures, static fn (array $fixture): bool => $fixture['asserted'])), ".\n";
+    }
+
+    /** The writer of the run. It leaves alone what is kept by hand. */
+    private function writer(): Writer
+    {
+        return new Writer(Locations::PROJECT_DIR, self::DIRECTORY, 'json', array_map(static fn (string $path): string => self::DIRECTORY.'/'.$path, self::KEPT_BY_HAND));
     }
 
     /**

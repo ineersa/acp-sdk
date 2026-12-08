@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * What the tool that fetches the wire fixtures refuses before it writes anything: a tree that is not the one of the
  * pinned commit. The sources themselves are not in the repository, so the trees here are made of empty directories
- * and three files. The run is given a tree without a source, and trees with the three files the pin records by their
+ * and two files. The run is given a tree without a source, and trees with the three files the pin records by their
  * hash, copied from the vendored schema, which holds the same bytes: a file with a byte more must be refused, and the
  * three as they are must pass. None of these trees holds the Node scope table as it was read, so a run that read one
  * would still stop at that table, before it could write over the fixtures. The scope table is asked of its reader
@@ -26,9 +26,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class WireFixturesToolTest extends TestCase
 {
-    private const array DIRECTORIES = ['schema/v1', 'docs/protocol/v1', 'agent-client-protocol-schema/src/v1', 'scripts/schema-tests'];
+    private const array DIRECTORIES = ['schema/v1', 'docs/protocol/v1', 'scripts/schema-tests'];
 
-    private const array FILES = ['LICENSE', 'agent-client-protocol-schema/src/rpc.rs', 'scripts/schema-tests/elicitation.test.mjs'];
+    private const array FILES = ['LICENSE', 'scripts/schema-tests/elicitation.test.mjs'];
 
     private string $tree;
 
@@ -51,8 +51,6 @@ final class WireFixturesToolTest extends TestCase
     {
         yield 'the documentation pages' => ['docs'];
 
-        yield 'the schema crate' => ['agent-client-protocol-schema'];
-
         yield 'the licence' => ['LICENSE'];
     }
 
@@ -66,7 +64,7 @@ final class WireFixturesToolTest extends TestCase
         try {
             (new WireFixtures())->fetch($this->tree);
         } catch (\RuntimeException $e) {
-            $this->assertSame("{$this->tree} is not a tree of the upstream repository: it has no documentation pages, no schema crate or no LICENSE.", $e->getMessage());
+            $this->assertSame("{$this->tree} is not a tree of the upstream repository: it has no documentation pages or no LICENSE.", $e->getMessage());
             $this->assertSame($before, file_get_contents($manifest), 'the manifest was written.');
 
             return;
