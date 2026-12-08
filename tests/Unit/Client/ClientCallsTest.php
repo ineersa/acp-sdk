@@ -17,6 +17,7 @@ use Ineersa\AcpSdk\JsonRpc\ConnectionClosedException;
 use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
 use Ineersa\AcpSdk\Schema\AuthenticateRequest;
 use Ineersa\AcpSdk\Schema\AuthenticateResponse;
+use Ineersa\AcpSdk\Schema\AuthMethod;
 use Ineersa\AcpSdk\Schema\CancelNotification;
 use Ineersa\AcpSdk\Schema\ClientCapabilities;
 use Ineersa\AcpSdk\Schema\CloseSessionRequest;
@@ -28,6 +29,7 @@ use Ineersa\AcpSdk\Schema\ErrorCode;
 use Ineersa\AcpSdk\Schema\FileSystemCapabilities;
 use Ineersa\AcpSdk\Schema\Implementation;
 use Ineersa\AcpSdk\Schema\InitializeRequest;
+use Ineersa\AcpSdk\Schema\InitializeResponse;
 use Ineersa\AcpSdk\Schema\ListSessionsRequest;
 use Ineersa\AcpSdk\Schema\LoadSessionRequest;
 use Ineersa\AcpSdk\Schema\LoadSessionResponse;
@@ -98,7 +100,7 @@ final class ClientCallsTest extends TestCase
             )),
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":true}},"clientInfo":{"name":"acp-sdk","version":"1.0"}}}',
             '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true},"agentInfo":{"name":"fixture","version":"1.0"}}}',
-            static fn (mixed $value): array => $value instanceof \Ineersa\AcpSdk\Schema\InitializeResponse ? [$value->protocolVersion, $value->agentCapabilities?->loadSession, $value->agentInfo?->name] : [null],
+            static fn (mixed $value): array => $value instanceof InitializeResponse ? [$value->protocolVersion, $value->agentCapabilities?->loadSession, $value->agentInfo?->name] : [null],
             [1, true, 'fixture'],
         ];
         yield 'authenticate' => [
@@ -187,6 +189,44 @@ final class ClientCallsTest extends TestCase
             $nothing,
             [null],
         ];
+    }
+
+    /**
+     * The authentication methods of an initialize response reach the client as the variants their tags select: the one
+     * its tag names, the variant without a tag for a kind no tagged variant knows, and, when that variant cannot read
+     * the value, the value as it came.
+     */
+    public function testTheAuthMethodsOfAnInitializeResponseReachTheClientAsTheirVariants(): void
+    {
+        $answer = '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"authMethods":['
+            .'{"type":"terminal","id":"t","name":"Terminal"},'
+            .'{"type":"oauth","id":"a","name":"Log in"},'
+            .'{"type":"oauth","id":42}]}}';
+        $response = Loop::run(static function () use ($answer): InitializeResponse {
+            [$peer, $connection] = self::connection();
+            $run = $peer->start();
+            $call = $connection->initialize(new InitializeRequest(1, new ClientCapabilities(), new Implementation('acp-sdk', '1.0')));
+            $peer->nextLine();
+            $peer->sendLine($answer);
+            $response = $call->await();
+            $peer->closeInput();
+            $run->await();
+
+            return $response;
+        });
+
+        $methods = $response->authMethods;
+        $this->assertNotNull($methods);
+        $this->assertCount(3, $methods);
+
+        // the one its tag names
+        $this->assertInstanceOf(AuthMethod\Terminal::class, $methods[0]);
+        // a kind no tagged variant knows: the variant without a tag reads it
+        $this->assertInstanceOf(AuthMethod\Agent::class, $methods[1]);
+        // that variant cannot read it: the value as it came
+        $this->assertInstanceOf(AuthMethod\UnknownAuthMethod::class, $methods[2]);
+        $this->assertInstanceOf(\JsonSerializable::class, $methods[2]);
+        $this->assertSame(['type' => 'oauth', 'id' => 42], $methods[2]->jsonSerialize());
     }
 
     public function testAnAnswerThatIsAnErrorFailsTheCallWithIt(): void
