@@ -4,4 +4,5 @@ parameters:
         - src/
         - tests/
         - tools/
+        - docs/examples/
     treatPhpDocTypesAsCertain: false
