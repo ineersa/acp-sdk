@@ -87,7 +87,7 @@ final class WireDifferences
         'rust/InitializeResponse/2.json' => [
             'causes' => [self::INVALID_ITEMS_DROPPED, self::EMPTY_DEFAULT_WRITTEN],
             'differences' => [
-                'the value/authMethods/0/args: ["auth","--port",8123] -> absent',
+                'the value/authMethods/0/args: 3 items -> 0 items',
                 'the value/authMethods/0/env: absent -> {}',
                 'the value/authMethods/0/id: "bad-args" -> "null-config"',
                 'the value/authMethods/1/env: {"AUTH_MODE":"device","DEBUG":1} -> absent',

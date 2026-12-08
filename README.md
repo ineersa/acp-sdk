@@ -71,8 +71,9 @@ follows these rules instead of failing on it:
   (`SessionUpdate\UnknownSessionUpdate` for a session update), whose `$data` holds
   the original array, and serialized back as received, an empty object in it aside
   (see the limitation below);
-- list items that fail to build are dropped; lists and maps that the schema marks
-  as defaulting on `null` become an empty array;
+- list items that fail to build are dropped; a list or a map that the schema marks
+  as defaulting on `null` becomes an empty array when the peer writes `null`, and, when it
+  is required, also when the peer leaves it out;
 - unknown properties are dropped.
 
 ### Omitted and null

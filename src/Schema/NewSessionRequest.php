@@ -72,13 +72,16 @@ final class NewSessionRequest implements \JsonSerializable
             }
         }
         $additionalDirectories = null;
-        if (null !== ($v = $data['additionalDirectories'] ?? null)) {
-            if (!\is_array($v) || !array_is_list($v)) {
-                throw new \InvalidArgumentException('NewSessionRequest.additionalDirectories must be an array.');
-            }
+        if (\array_key_exists('additionalDirectories', $data)) {
             $additionalDirectories = [];
-            foreach ($v as $item) {
-                $additionalDirectories[] = \is_string($item) ? $item : throw new \InvalidArgumentException('NewSessionRequest.additionalDirectories items must be a string.');
+            if (null !== ($v = $data['additionalDirectories'] ?? null)) {
+                if (!\is_array($v) || !array_is_list($v)) {
+                    throw new \InvalidArgumentException('NewSessionRequest.additionalDirectories must be an array.');
+                }
+                $additionalDirectories = [];
+                foreach ($v as $item) {
+                    $additionalDirectories[] = \is_string($item) ? $item : throw new \InvalidArgumentException('NewSessionRequest.additionalDirectories items must be a string.');
+                }
             }
         }
         $systemPrompt = \array_key_exists('systemPrompt', $data) && null === $data['systemPrompt'] ? JsonNull::VALUE : (null === ($v = $data['systemPrompt'] ?? null) ? null : (\is_array($v) ? SystemPrompt::fromArray($v) : throw new \InvalidArgumentException('NewSessionRequest.systemPrompt must be an object.')));

@@ -125,7 +125,7 @@ final class JsonNullTest extends TestCase
         );
 
         $this->assertStringContainsString("throw new \\InvalidArgumentException('Example.items is required.')", $render(false));
-        $this->assertStringNotContainsString("array_key_exists('items', \$data)", $render(true));
+        $this->assertStringNotContainsString('Example.items is required.', $render(true));
     }
 
     public function testWasNullRefusesAPropertyThatIsNotNullable(): void
