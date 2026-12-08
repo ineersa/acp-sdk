@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Response from resuming an existing session.
  *
@@ -21,15 +23,30 @@ final class ResumeSessionResponse implements \JsonSerializable
     public const string SIDE = 'agent';
 
     /**
-     * @param                                $modes         Initial mode state if supported by the Agent See protocol docs: [Session Modes](https://agentclientprotocol.com/protocol/v1/session-modes). Invalid values are treated as absent.
-     * @param list<SessionConfigOption>|null $configOptions Initial session configuration options if supported by the Agent. Invalid items are dropped; an invalid array is treated as absent.
-     * @param array<string, mixed>|null      $meta          The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                         $modes         Initial mode state if supported by the Agent See protocol docs: [Session Modes](https://agentclientprotocol.com/protocol/v1/session-modes). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param list<SessionConfigOption>|JsonNull|null $configOptions Initial session configuration options if supported by the Agent. Invalid items are dropped; an invalid array is treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null      $meta          The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
-        public readonly ?SessionModeState $modes = null,
-        public readonly ?array $configOptions = null,
-        public readonly ?array $meta = null,
+        public readonly SessionModeState|JsonNull|null $modes = null,
+        public readonly array|JsonNull|null $configOptions = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'modes', 'configOptions', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -37,23 +54,31 @@ final class ResumeSessionResponse implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
-        try {
-            $modes = null === ($v = $data['modes'] ?? null) ? null : (\is_array($v) ? SessionModeState::fromArray($v) : throw new \InvalidArgumentException('ResumeSessionResponse.modes must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $modes = null;
+        if (\array_key_exists('modes', $data) && null === $data['modes']) {
+            $modes = JsonNull::VALUE;
+        } else {
+            try {
+                $modes = null === ($v = $data['modes'] ?? null) ? null : (\is_array($v) ? SessionModeState::fromArray($v) : throw new \InvalidArgumentException('ResumeSessionResponse.modes must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $modes = null;
+            }
         }
-        $configOptions = null;
-        if (\is_array($v = $data['configOptions'] ?? null) && array_is_list($v)) {
-            $configOptions = [];
-            foreach ($v as $item) {
-                try {
-                    $configOptions[] = \is_array($item) ? SessionConfigOption::fromArray($item) : throw new \InvalidArgumentException('ResumeSessionResponse.configOptions items must be objects.');
-                } catch (\InvalidArgumentException) {
-                    continue;
+        if (\array_key_exists('configOptions', $data) && null === $data['configOptions']) {
+            $configOptions = JsonNull::VALUE;
+        } else {
+            $configOptions = null;
+            if (\is_array($v = $data['configOptions'] ?? null) && array_is_list($v)) {
+                $configOptions = [];
+                foreach ($v as $item) {
+                    try {
+                        $configOptions[] = \is_array($item) ? SessionConfigOption::fromArray($item) : throw new \InvalidArgumentException('ResumeSessionResponse.configOptions items must be objects.');
+                    } catch (\InvalidArgumentException) {
+                        continue;
+                    }
                 }
             }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($modes, $configOptions, $meta);
     }
@@ -63,9 +88,9 @@ final class ResumeSessionResponse implements \JsonSerializable
      */
     public function jsonSerialize(): array|\stdClass
     {
-        $data = (null !== $this->modes ? ['modes' => $this->modes->jsonSerialize()] : [])
-            + (null !== $this->configOptions ? ['configOptions' => array_map(static fn (SessionConfigOption $item): array|\stdClass => $item->jsonSerialize(), $this->configOptions)] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+        $data = (null !== $this->modes ? ['modes' => ($this->modes instanceof JsonNull ? null : $this->modes->jsonSerialize())] : [])
+            + (null !== $this->configOptions ? ['configOptions' => ($this->configOptions instanceof JsonNull ? null : array_map(static fn (SessionConfigOption $item): array|\stdClass => $item->jsonSerialize(), $this->configOptions))] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
 
         return [] === $data ? new \stdClass() : $data;
     }

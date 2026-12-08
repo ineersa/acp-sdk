@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Response from listing sessions.
  *
@@ -21,15 +23,30 @@ final class ListSessionsResponse implements \JsonSerializable
     public const string SIDE = 'agent';
 
     /**
-     * @param list<SessionInfo>         $sessions   Array of session information objects. Invalid items are dropped; an invalid array becomes an empty list.
-     * @param                           $nextCursor Opaque cursor token. If present, pass this in the next request's cursor parameter to fetch the next page. If absent, there are no more results. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta       The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param list<SessionInfo>                  $sessions   Array of session information objects. Invalid items are dropped; an invalid array becomes an empty list.
+     * @param                                    $nextCursor Opaque cursor token. If present, pass this in the next request's cursor parameter to fetch the next page. If absent, there are no more results. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta       The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly array $sessions,
-        public readonly ?string $nextCursor = null,
-        public readonly ?array $meta = null,
+        public readonly string|JsonNull|null $nextCursor = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'nextCursor', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -50,8 +67,8 @@ final class ListSessionsResponse implements \JsonSerializable
                 }
             }
         }
-        $nextCursor = \is_string($v = $data['nextCursor'] ?? null) ? $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $nextCursor = \array_key_exists('nextCursor', $data) && null === $data['nextCursor'] ? JsonNull::VALUE : (\is_string($v = $data['nextCursor'] ?? null) ? $v : null);
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($sessions, $nextCursor, $meta);
     }
@@ -62,7 +79,7 @@ final class ListSessionsResponse implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['sessions' => array_map(static fn (SessionInfo $item): array => $item->jsonSerialize(), $this->sessions)]
-            + (null !== $this->nextCursor ? ['nextCursor' => $this->nextCursor] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->nextCursor ? ['nextCursor' => ($this->nextCursor instanceof JsonNull ? null : $this->nextCursor)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

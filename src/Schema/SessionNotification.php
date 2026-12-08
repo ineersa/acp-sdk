@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Notification containing a session update from the agent. Used to stream real-time progress and results during prompt processing. See protocol docs: [Agent Reports Output](https://agentclientprotocol.com/protocol/v1/prompt-turn#3-agent-reports-output).
  *
@@ -21,15 +23,30 @@ final class SessionNotification implements \JsonSerializable
     public const string SIDE = 'client';
 
     /**
-     * @param                           $sessionId the ID of the session this update pertains to
-     * @param                           $update    the actual update content
-     * @param array<string, mixed>|null $meta      The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $sessionId the ID of the session this update pertains to
+     * @param                                    $update    the actual update content
+     * @param array<string, mixed>|JsonNull|null $meta      The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $sessionId,
         public readonly SessionUpdate $update,
-        public readonly ?array $meta = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -45,7 +62,7 @@ final class SessionNotification implements \JsonSerializable
             throw new \InvalidArgumentException('SessionNotification.update is required.');
         }
         $update = \is_array($v = $data['update'] ?? null) ? SessionUpdate::fromArray($v) : throw new \InvalidArgumentException('SessionNotification.update must be an object.');
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($sessionId, $update, $meta);
     }
@@ -56,6 +73,6 @@ final class SessionNotification implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['sessionId' => $this->sessionId, 'update' => $this->update->jsonSerialize()]
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

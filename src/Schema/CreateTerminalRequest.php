@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Request to create a new terminal and execute a command.
  *
@@ -21,23 +23,38 @@ final class CreateTerminalRequest implements \JsonSerializable
     public const string SIDE = 'client';
 
     /**
-     * @param                           $sessionId       the session ID for this request
-     * @param                           $command         the command to execute
-     * @param list<string>|null         $args            Array of command arguments. `null` is treated as an empty list.
-     * @param list<EnvVariable>|null    $env             Environment variables for the command. `null` is treated as an empty list.
-     * @param                           $cwd             Working directory for the command. Must be an absolute path.
-     * @param                           $outputByteLimit Maximum number of output bytes to retain. When the limit is exceeded, the Client truncates from the beginning of the output to stay within the limit. The Client MUST ensure truncation happens at a character boundary to maintain valid string output, even if this means the retained output is slightly less than the specified limit.
-     * @param array<string, mixed>|null $meta            The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $sessionId       the session ID for this request
+     * @param                                    $command         the command to execute
+     * @param list<string>|null                  $args            Array of command arguments. `null` is treated as an empty list.
+     * @param list<EnvVariable>|null             $env             Environment variables for the command. `null` is treated as an empty list.
+     * @param                                    $cwd             Working directory for the command. Must be an absolute path. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $outputByteLimit Maximum number of output bytes to retain. When the limit is exceeded, the Client truncates from the beginning of the output to stay within the limit. The Client MUST ensure truncation happens at a character boundary to maintain valid string output, even if this means the retained output is slightly less than the specified limit. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta            The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $sessionId,
         public readonly string $command,
         public readonly ?array $args = null,
         public readonly ?array $env = null,
-        public readonly ?string $cwd = null,
-        public readonly ?int $outputByteLimit = null,
-        public readonly ?array $meta = null,
+        public readonly string|JsonNull|null $cwd = null,
+        public readonly int|JsonNull|null $outputByteLimit = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'cwd', 'outputByteLimit', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -79,9 +96,9 @@ final class CreateTerminalRequest implements \JsonSerializable
                 }
             }
         }
-        $cwd = null === ($v = $data['cwd'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('CreateTerminalRequest.cwd must be a string.'));
-        $outputByteLimit = null === ($v = $data['outputByteLimit'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('CreateTerminalRequest.outputByteLimit must be an integer.'));
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $cwd = \array_key_exists('cwd', $data) && null === $data['cwd'] ? JsonNull::VALUE : (null === ($v = $data['cwd'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('CreateTerminalRequest.cwd must be a string.')));
+        $outputByteLimit = \array_key_exists('outputByteLimit', $data) && null === $data['outputByteLimit'] ? JsonNull::VALUE : (null === ($v = $data['outputByteLimit'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('CreateTerminalRequest.outputByteLimit must be an integer.')));
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($sessionId, $command, $args, $env, $cwd, $outputByteLimit, $meta);
     }
@@ -94,8 +111,8 @@ final class CreateTerminalRequest implements \JsonSerializable
         return ['sessionId' => $this->sessionId, 'command' => $this->command]
             + (null !== $this->args ? ['args' => $this->args] : [])
             + (null !== $this->env ? ['env' => array_map(static fn (EnvVariable $item): array => $item->jsonSerialize(), $this->env)] : [])
-            + (null !== $this->cwd ? ['cwd' => $this->cwd] : [])
-            + (null !== $this->outputByteLimit ? ['outputByteLimit' => $this->outputByteLimit] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->cwd ? ['cwd' => ($this->cwd instanceof JsonNull ? null : $this->cwd)] : [])
+            + (null !== $this->outputByteLimit ? ['outputByteLimit' => ($this->outputByteLimit instanceof JsonNull ? null : $this->outputByteLimit)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

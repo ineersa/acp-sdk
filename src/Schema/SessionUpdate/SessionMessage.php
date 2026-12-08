@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\SessionUpdate;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\ContentBlock;
 use Ineersa\AcpSdk\Schema\SessionUpdate;
 
@@ -22,23 +23,38 @@ use Ineersa\AcpSdk\Schema\SessionUpdate;
 final class SessionMessage extends SessionUpdate
 {
     /**
-     * @param                           $messageId          identifier of this message within the enclosing session's transcript
-     * @param                           $senderSessionId    The sending session. Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. Invalid values are treated as absent.
-     * @param                           $recipientSessionId The receiving session. Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. Invalid values are treated as absent.
-     * @param                           $senderMessageId    On an incoming view, the `messageId` of the same message's outgoing view in the sender's transcript. Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. It can arrive after the message starts streaming. Invalid values are treated as absent.
-     * @param                           $recipientMessageId On an outgoing view, the `messageId` of the same message's incoming view in the recipient's transcript. Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. It can arrive after the message starts streaming. Invalid values are treated as absent.
-     * @param list<ContentBlock>|null   $content            Omitted leaves content unchanged. `null` or `[]` clears it. A non-empty array replaces all content. Invalid items are dropped; an invalid array is treated as absent.
-     * @param array<string, mixed>|null $meta               Omitted leaves metadata unchanged. `null` removes it. Implementations MUST NOT make assumptions about values in `_meta`. Invalid values are treated as absent.
+     * @param                                    $messageId          identifier of this message within the enclosing session's transcript
+     * @param                                    $senderSessionId    The sending session. Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $recipientSessionId The receiving session. Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $senderMessageId    On an incoming view, the `messageId` of the same message's outgoing view in the sender's transcript. Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. It can arrive after the message starts streaming. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $recipientMessageId On an outgoing view, the `messageId` of the same message's incoming view in the recipient's transcript. Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. It can arrive after the message starts streaming. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param list<ContentBlock>|JsonNull|null   $content            Omitted leaves content unchanged. `null` or `[]` clears it. A non-empty array replaces all content. Invalid items are dropped; an invalid array is treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta               Omitted leaves metadata unchanged. `null` removes it. Implementations MUST NOT make assumptions about values in `_meta`. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $messageId,
-        public readonly ?string $senderSessionId = null,
-        public readonly ?string $recipientSessionId = null,
-        public readonly ?string $senderMessageId = null,
-        public readonly ?string $recipientMessageId = null,
-        public readonly ?array $content = null,
-        public readonly ?array $meta = null,
+        public readonly string|JsonNull|null $senderSessionId = null,
+        public readonly string|JsonNull|null $recipientSessionId = null,
+        public readonly string|JsonNull|null $senderMessageId = null,
+        public readonly string|JsonNull|null $recipientMessageId = null,
+        public readonly array|JsonNull|null $content = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'senderSessionId', 'recipientSessionId', 'senderMessageId', 'recipientMessageId', 'content', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -50,22 +66,26 @@ final class SessionMessage extends SessionUpdate
             throw new \InvalidArgumentException('SessionMessage.messageId is required.');
         }
         $messageId = \is_string($v = $data['messageId'] ?? null) ? $v : throw new \InvalidArgumentException('SessionMessage.messageId must be a string.');
-        $senderSessionId = \is_string($v = $data['senderSessionId'] ?? null) ? $v : null;
-        $recipientSessionId = \is_string($v = $data['recipientSessionId'] ?? null) ? $v : null;
-        $senderMessageId = \is_string($v = $data['senderMessageId'] ?? null) ? $v : null;
-        $recipientMessageId = \is_string($v = $data['recipientMessageId'] ?? null) ? $v : null;
-        $content = null;
-        if (\is_array($v = $data['content'] ?? null) && array_is_list($v)) {
-            $content = [];
-            foreach ($v as $item) {
-                try {
-                    $content[] = \is_array($item) ? ContentBlock::fromArray($item) : throw new \InvalidArgumentException('SessionMessage.content items must be objects.');
-                } catch (\InvalidArgumentException) {
-                    continue;
+        $senderSessionId = \array_key_exists('senderSessionId', $data) && null === $data['senderSessionId'] ? JsonNull::VALUE : (\is_string($v = $data['senderSessionId'] ?? null) ? $v : null);
+        $recipientSessionId = \array_key_exists('recipientSessionId', $data) && null === $data['recipientSessionId'] ? JsonNull::VALUE : (\is_string($v = $data['recipientSessionId'] ?? null) ? $v : null);
+        $senderMessageId = \array_key_exists('senderMessageId', $data) && null === $data['senderMessageId'] ? JsonNull::VALUE : (\is_string($v = $data['senderMessageId'] ?? null) ? $v : null);
+        $recipientMessageId = \array_key_exists('recipientMessageId', $data) && null === $data['recipientMessageId'] ? JsonNull::VALUE : (\is_string($v = $data['recipientMessageId'] ?? null) ? $v : null);
+        if (\array_key_exists('content', $data) && null === $data['content']) {
+            $content = JsonNull::VALUE;
+        } else {
+            $content = null;
+            if (\is_array($v = $data['content'] ?? null) && array_is_list($v)) {
+                $content = [];
+                foreach ($v as $item) {
+                    try {
+                        $content[] = \is_array($item) ? ContentBlock::fromArray($item) : throw new \InvalidArgumentException('SessionMessage.content items must be objects.');
+                    } catch (\InvalidArgumentException) {
+                        continue;
+                    }
                 }
             }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($messageId, $senderSessionId, $recipientSessionId, $senderMessageId, $recipientMessageId, $content, $meta);
     }
@@ -76,11 +96,11 @@ final class SessionMessage extends SessionUpdate
     public function jsonSerialize(): array
     {
         return ['sessionUpdate' => 'session_message', 'messageId' => $this->messageId]
-            + (null !== $this->senderSessionId ? ['senderSessionId' => $this->senderSessionId] : [])
-            + (null !== $this->recipientSessionId ? ['recipientSessionId' => $this->recipientSessionId] : [])
-            + (null !== $this->senderMessageId ? ['senderMessageId' => $this->senderMessageId] : [])
-            + (null !== $this->recipientMessageId ? ['recipientMessageId' => $this->recipientMessageId] : [])
-            + (null !== $this->content ? ['content' => array_map(static fn (ContentBlock $item): array|\stdClass => $item->jsonSerialize(), $this->content)] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->senderSessionId ? ['senderSessionId' => ($this->senderSessionId instanceof JsonNull ? null : $this->senderSessionId)] : [])
+            + (null !== $this->recipientSessionId ? ['recipientSessionId' => ($this->recipientSessionId instanceof JsonNull ? null : $this->recipientSessionId)] : [])
+            + (null !== $this->senderMessageId ? ['senderMessageId' => ($this->senderMessageId instanceof JsonNull ? null : $this->senderMessageId)] : [])
+            + (null !== $this->recipientMessageId ? ['recipientMessageId' => ($this->recipientMessageId instanceof JsonNull ? null : $this->recipientMessageId)] : [])
+            + (null !== $this->content ? ['content' => ($this->content instanceof JsonNull ? null : array_map(static fn (ContentBlock $item): array|\stdClass => $item->jsonSerialize(), $this->content))] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

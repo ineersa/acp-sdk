@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\ElicitationPropertySchema;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\ElicitationPropertySchema;
 
 /**
@@ -21,21 +22,36 @@ use Ineersa\AcpSdk\Schema\ElicitationPropertySchema;
 final class Integer extends ElicitationPropertySchema
 {
     /**
-     * @param                           $title       Optional title for the property. Optional. Omitted and `null` are equivalent and mean no title is provided. Invalid values are treated as absent.
-     * @param                           $description Human-readable description. Optional. Omitted and `null` are equivalent and mean no description is provided. Invalid values are treated as absent.
-     * @param                           $minimum     Minimum value (inclusive). Optional. Omitted and `null` are equivalent and mean there is no inclusive lower bound.
-     * @param                           $maximum     Maximum value (inclusive). Optional. Omitted and `null` are equivalent and mean there is no inclusive upper bound.
-     * @param                           $default     Default value. Optional. Omitted and `null` are equivalent and mean no default value is provided. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $title       Optional title for the property. Optional. Omitted and `null` are equivalent and mean no title is provided. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $description Human-readable description. Optional. Omitted and `null` are equivalent and mean no description is provided. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $minimum     Minimum value (inclusive). Optional. Omitted and `null` are equivalent and mean there is no inclusive lower bound. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $maximum     Maximum value (inclusive). Optional. Omitted and `null` are equivalent and mean there is no inclusive upper bound. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $default     Default value. Optional. Omitted and `null` are equivalent and mean no default value is provided. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
-        public readonly ?string $title = null,
-        public readonly ?string $description = null,
-        public readonly ?int $minimum = null,
-        public readonly ?int $maximum = null,
-        public readonly ?int $default = null,
-        public readonly ?array $meta = null,
+        public readonly string|JsonNull|null $title = null,
+        public readonly string|JsonNull|null $description = null,
+        public readonly int|JsonNull|null $minimum = null,
+        public readonly int|JsonNull|null $maximum = null,
+        public readonly int|JsonNull|null $default = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'title', 'description', 'minimum', 'maximum', 'default', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -43,12 +59,12 @@ final class Integer extends ElicitationPropertySchema
      */
     public static function fromArray(array $data): self
     {
-        $title = \is_string($v = $data['title'] ?? null) ? $v : null;
-        $description = \is_string($v = $data['description'] ?? null) ? $v : null;
-        $minimum = null === ($v = $data['minimum'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('Integer.minimum must be an integer.'));
-        $maximum = null === ($v = $data['maximum'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('Integer.maximum must be an integer.'));
-        $default = (\is_int($v = $data['default'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $title = \array_key_exists('title', $data) && null === $data['title'] ? JsonNull::VALUE : (\is_string($v = $data['title'] ?? null) ? $v : null);
+        $description = \array_key_exists('description', $data) && null === $data['description'] ? JsonNull::VALUE : (\is_string($v = $data['description'] ?? null) ? $v : null);
+        $minimum = \array_key_exists('minimum', $data) && null === $data['minimum'] ? JsonNull::VALUE : (null === ($v = $data['minimum'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('Integer.minimum must be an integer.')));
+        $maximum = \array_key_exists('maximum', $data) && null === $data['maximum'] ? JsonNull::VALUE : (null === ($v = $data['maximum'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('Integer.maximum must be an integer.')));
+        $default = \array_key_exists('default', $data) && null === $data['default'] ? JsonNull::VALUE : ((\is_int($v = $data['default'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : null);
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($title, $description, $minimum, $maximum, $default, $meta);
     }
@@ -59,11 +75,11 @@ final class Integer extends ElicitationPropertySchema
     public function jsonSerialize(): array
     {
         return ['type' => 'integer']
-            + (null !== $this->title ? ['title' => $this->title] : [])
-            + (null !== $this->description ? ['description' => $this->description] : [])
-            + (null !== $this->minimum ? ['minimum' => $this->minimum] : [])
-            + (null !== $this->maximum ? ['maximum' => $this->maximum] : [])
-            + (null !== $this->default ? ['default' => $this->default] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->title ? ['title' => ($this->title instanceof JsonNull ? null : $this->title)] : [])
+            + (null !== $this->description ? ['description' => ($this->description instanceof JsonNull ? null : $this->description)] : [])
+            + (null !== $this->minimum ? ['minimum' => ($this->minimum instanceof JsonNull ? null : $this->minimum)] : [])
+            + (null !== $this->maximum ? ['maximum' => ($this->maximum instanceof JsonNull ? null : $this->maximum)] : [])
+            + (null !== $this->default ? ['default' => ($this->default instanceof JsonNull ? null : $this->default)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

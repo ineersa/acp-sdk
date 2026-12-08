@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\SessionUpdate;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\CompactionStatus;
 use Ineersa\AcpSdk\Schema\ContentBlock;
 use Ineersa\AcpSdk\Schema\SessionUpdate;
@@ -23,19 +24,34 @@ use Ineersa\AcpSdk\Schema\SessionUpdate;
 final class CompactionUpdate extends SessionUpdate
 {
     /**
-     * @param                           $compactionId the Agent-owned ID of this compaction, unique within the session
-     * @param                           $status       current lifecycle status
-     * @param list<ContentBlock>|null   $summary      Complete replacement user-displayable summary content for the compaction. Invalid items are dropped; an invalid array is treated as absent.
-     * @param                           $error        Human-readable error details for the compaction. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta         Extensible metadata patch for this compaction. Invalid values are treated as absent.
+     * @param                                    $compactionId the Agent-owned ID of this compaction, unique within the session
+     * @param                                    $status       current lifecycle status
+     * @param list<ContentBlock>|JsonNull|null   $summary      Complete replacement user-displayable summary content for the compaction. Invalid items are dropped; an invalid array is treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $error        Human-readable error details for the compaction. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta         Extensible metadata patch for this compaction. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $compactionId,
         public readonly CompactionStatus|string $status,
-        public readonly ?array $summary = null,
-        public readonly ?string $error = null,
-        public readonly ?array $meta = null,
+        public readonly array|JsonNull|null $summary = null,
+        public readonly string|JsonNull|null $error = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'summary', 'error', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -51,19 +67,23 @@ final class CompactionUpdate extends SessionUpdate
             throw new \InvalidArgumentException('CompactionUpdate.status is required.');
         }
         $status = \is_string($v = $data['status'] ?? null) ? (CompactionStatus::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('CompactionUpdate.status must be a string.');
-        $summary = null;
-        if (\is_array($v = $data['summary'] ?? null) && array_is_list($v)) {
-            $summary = [];
-            foreach ($v as $item) {
-                try {
-                    $summary[] = \is_array($item) ? ContentBlock::fromArray($item) : throw new \InvalidArgumentException('CompactionUpdate.summary items must be objects.');
-                } catch (\InvalidArgumentException) {
-                    continue;
+        if (\array_key_exists('summary', $data) && null === $data['summary']) {
+            $summary = JsonNull::VALUE;
+        } else {
+            $summary = null;
+            if (\is_array($v = $data['summary'] ?? null) && array_is_list($v)) {
+                $summary = [];
+                foreach ($v as $item) {
+                    try {
+                        $summary[] = \is_array($item) ? ContentBlock::fromArray($item) : throw new \InvalidArgumentException('CompactionUpdate.summary items must be objects.');
+                    } catch (\InvalidArgumentException) {
+                        continue;
+                    }
                 }
             }
         }
-        $error = \is_string($v = $data['error'] ?? null) ? $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $error = \array_key_exists('error', $data) && null === $data['error'] ? JsonNull::VALUE : (\is_string($v = $data['error'] ?? null) ? $v : null);
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($compactionId, $status, $summary, $error, $meta);
     }
@@ -74,8 +94,8 @@ final class CompactionUpdate extends SessionUpdate
     public function jsonSerialize(): array
     {
         return ['sessionUpdate' => 'compaction_update', 'compactionId' => $this->compactionId, 'status' => ($this->status instanceof CompactionStatus ? $this->status->value : $this->status)]
-            + (null !== $this->summary ? ['summary' => array_map(static fn (ContentBlock $item): array|\stdClass => $item->jsonSerialize(), $this->summary)] : [])
-            + (null !== $this->error ? ['error' => $this->error] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->summary ? ['summary' => ($this->summary instanceof JsonNull ? null : array_map(static fn (ContentBlock $item): array|\stdClass => $item->jsonSerialize(), $this->summary))] : [])
+            + (null !== $this->error ? ['error' => ($this->error instanceof JsonNull ? null : $this->error)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

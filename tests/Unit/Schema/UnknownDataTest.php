@@ -132,7 +132,7 @@ final class UnknownDataTest extends TestCase
 
         $update = ToolCallUpdate::fromArray(['toolCallId' => 'call_1', 'content' => [$data]]);
 
-        $this->assertNotNull($update->content);
+        $this->assertIsList($update->content);
         $this->assertInstanceOf(UnknownToolCallContent::class, $update->content[0]);
         $this->assertSame($data, $update->jsonSerialize()['content'][0]);
     }

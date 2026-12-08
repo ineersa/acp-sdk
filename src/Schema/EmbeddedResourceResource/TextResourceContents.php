@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\EmbeddedResourceResource;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\EmbeddedResourceResource;
 
 /**
@@ -19,17 +20,32 @@ use Ineersa\AcpSdk\Schema\EmbeddedResourceResource;
 final class TextResourceContents extends EmbeddedResourceResource
 {
     /**
-     * @param                           $text     text payload carried by this content block
-     * @param                           $uri      URI associated with this resource or media payload
-     * @param                           $mimeType MIME type describing the encoded media payload. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta     The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $text     text payload carried by this content block
+     * @param                                    $uri      URI associated with this resource or media payload
+     * @param                                    $mimeType MIME type describing the encoded media payload. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta     The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $text,
         public readonly string $uri,
-        public readonly ?string $mimeType = null,
-        public readonly ?array $meta = null,
+        public readonly string|JsonNull|null $mimeType = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'mimeType', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -45,8 +61,8 @@ final class TextResourceContents extends EmbeddedResourceResource
             throw new \InvalidArgumentException('EmbeddedResourceResource.uri is required.');
         }
         $uri = \is_string($v = $data['uri'] ?? null) ? $v : throw new \InvalidArgumentException('EmbeddedResourceResource.uri must be a string.');
-        $mimeType = \is_string($v = $data['mimeType'] ?? null) ? $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $mimeType = \array_key_exists('mimeType', $data) && null === $data['mimeType'] ? JsonNull::VALUE : (\is_string($v = $data['mimeType'] ?? null) ? $v : null);
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($text, $uri, $mimeType, $meta);
     }
@@ -57,7 +73,7 @@ final class TextResourceContents extends EmbeddedResourceResource
     public function jsonSerialize(): array
     {
         return ['text' => $this->text, 'uri' => $this->uri]
-            + (null !== $this->mimeType ? ['mimeType' => $this->mimeType] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->mimeType ? ['mimeType' => ($this->mimeType instanceof JsonNull ? null : $this->mimeType)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

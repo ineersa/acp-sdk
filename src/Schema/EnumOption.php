@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * A titled enum option with a const value, human-readable title, and optional description.
  *
@@ -17,17 +19,32 @@ namespace Ineersa\AcpSdk\Schema;
 final class EnumOption implements \JsonSerializable
 {
     /**
-     * @param                           $const       the constant value for this option
-     * @param                           $title       human-readable title for this option
-     * @param                           $description Human-readable description. Optional. Omitted and `null` are equivalent and mean no description is provided. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $const       the constant value for this option
+     * @param                                    $title       human-readable title for this option
+     * @param                                    $description Human-readable description. Optional. Omitted and `null` are equivalent and mean no description is provided. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $const,
         public readonly string $title,
-        public readonly ?string $description = null,
-        public readonly ?array $meta = null,
+        public readonly string|JsonNull|null $description = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'description', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -43,8 +60,8 @@ final class EnumOption implements \JsonSerializable
             throw new \InvalidArgumentException('EnumOption.title is required.');
         }
         $title = \is_string($v = $data['title'] ?? null) ? $v : throw new \InvalidArgumentException('EnumOption.title must be a string.');
-        $description = \is_string($v = $data['description'] ?? null) ? $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $description = \array_key_exists('description', $data) && null === $data['description'] ? JsonNull::VALUE : (\is_string($v = $data['description'] ?? null) ? $v : null);
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($const, $title, $description, $meta);
     }
@@ -55,7 +72,7 @@ final class EnumOption implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['const' => $this->const, 'title' => $this->title]
-            + (null !== $this->description ? ['description' => $this->description] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->description ? ['description' => ($this->description instanceof JsonNull ? null : $this->description)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

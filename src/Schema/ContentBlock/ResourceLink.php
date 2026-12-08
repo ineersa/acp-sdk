@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\ContentBlock;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\Annotations;
 use Ineersa\AcpSdk\Schema\ContentBlock;
 
@@ -22,25 +23,40 @@ use Ineersa\AcpSdk\Schema\ContentBlock;
 final class ResourceLink extends ContentBlock
 {
     /**
-     * @param                           $name        human-readable name shown for this protocol object
-     * @param                           $uri         URI associated with this resource or media payload
-     * @param                           $annotations Optional annotations that help clients decide how to display or route this content. Invalid values are treated as absent.
-     * @param                           $description Optional human-readable details shown with this protocol object. Invalid values are treated as absent.
-     * @param                           $mimeType    MIME type describing the encoded media payload. Invalid values are treated as absent.
-     * @param                           $size        Optional size of the linked resource in bytes, if known. Invalid values are treated as absent.
-     * @param                           $title       Optional display title for end-user UI. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $name        human-readable name shown for this protocol object
+     * @param                                    $uri         URI associated with this resource or media payload
+     * @param                                    $annotations Optional annotations that help clients decide how to display or route this content. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $description Optional human-readable details shown with this protocol object. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $mimeType    MIME type describing the encoded media payload. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $size        Optional size of the linked resource in bytes, if known. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $title       Optional display title for end-user UI. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $name,
         public readonly string $uri,
-        public readonly ?Annotations $annotations = null,
-        public readonly ?string $description = null,
-        public readonly ?string $mimeType = null,
-        public readonly ?int $size = null,
-        public readonly ?string $title = null,
-        public readonly ?array $meta = null,
+        public readonly Annotations|JsonNull|null $annotations = null,
+        public readonly string|JsonNull|null $description = null,
+        public readonly string|JsonNull|null $mimeType = null,
+        public readonly int|JsonNull|null $size = null,
+        public readonly string|JsonNull|null $title = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'annotations', 'description', 'mimeType', 'size', 'title', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -56,16 +72,20 @@ final class ResourceLink extends ContentBlock
             throw new \InvalidArgumentException('ResourceLink.uri is required.');
         }
         $uri = \is_string($v = $data['uri'] ?? null) ? $v : throw new \InvalidArgumentException('ResourceLink.uri must be a string.');
-        try {
-            $annotations = null === ($v = $data['annotations'] ?? null) ? null : (\is_array($v) ? Annotations::fromArray($v) : throw new \InvalidArgumentException('ResourceLink.annotations must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $annotations = null;
+        if (\array_key_exists('annotations', $data) && null === $data['annotations']) {
+            $annotations = JsonNull::VALUE;
+        } else {
+            try {
+                $annotations = null === ($v = $data['annotations'] ?? null) ? null : (\is_array($v) ? Annotations::fromArray($v) : throw new \InvalidArgumentException('ResourceLink.annotations must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $annotations = null;
+            }
         }
-        $description = \is_string($v = $data['description'] ?? null) ? $v : null;
-        $mimeType = \is_string($v = $data['mimeType'] ?? null) ? $v : null;
-        $size = (\is_int($v = $data['size'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : null;
-        $title = \is_string($v = $data['title'] ?? null) ? $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $description = \array_key_exists('description', $data) && null === $data['description'] ? JsonNull::VALUE : (\is_string($v = $data['description'] ?? null) ? $v : null);
+        $mimeType = \array_key_exists('mimeType', $data) && null === $data['mimeType'] ? JsonNull::VALUE : (\is_string($v = $data['mimeType'] ?? null) ? $v : null);
+        $size = \array_key_exists('size', $data) && null === $data['size'] ? JsonNull::VALUE : ((\is_int($v = $data['size'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : null);
+        $title = \array_key_exists('title', $data) && null === $data['title'] ? JsonNull::VALUE : (\is_string($v = $data['title'] ?? null) ? $v : null);
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($name, $uri, $annotations, $description, $mimeType, $size, $title, $meta);
     }
@@ -76,11 +96,11 @@ final class ResourceLink extends ContentBlock
     public function jsonSerialize(): array
     {
         return ['type' => 'resource_link', 'name' => $this->name, 'uri' => $this->uri]
-            + (null !== $this->annotations ? ['annotations' => $this->annotations->jsonSerialize()] : [])
-            + (null !== $this->description ? ['description' => $this->description] : [])
-            + (null !== $this->mimeType ? ['mimeType' => $this->mimeType] : [])
-            + (null !== $this->size ? ['size' => $this->size] : [])
-            + (null !== $this->title ? ['title' => $this->title] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->annotations ? ['annotations' => ($this->annotations instanceof JsonNull ? null : $this->annotations->jsonSerialize())] : [])
+            + (null !== $this->description ? ['description' => ($this->description instanceof JsonNull ? null : $this->description)] : [])
+            + (null !== $this->mimeType ? ['mimeType' => ($this->mimeType instanceof JsonNull ? null : $this->mimeType)] : [])
+            + (null !== $this->size ? ['size' => ($this->size instanceof JsonNull ? null : $this->size)] : [])
+            + (null !== $this->title ? ['title' => ($this->title instanceof JsonNull ? null : $this->title)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

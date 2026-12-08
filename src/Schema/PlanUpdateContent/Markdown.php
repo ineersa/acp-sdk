@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\PlanUpdateContent;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\PlanUpdateContent;
 
 /**
@@ -21,17 +22,32 @@ use Ineersa\AcpSdk\Schema\PlanUpdateContent;
 final class Markdown extends PlanUpdateContent
 {
     /**
-     * @param                           $planId  the plan ID to update
-     * @param                           $content the complete plan as Markdown, not just the text that changed
-     * @param                           $path    The absolute path of the file that holds this plan. Omitted and `null` both mean the plan has no file. A supplied path MUST be absolute. `content` is the plan to display whether or not `path` is set. Clients can use `path` to open the file. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $planId  the plan ID to update
+     * @param                                    $content the complete plan as Markdown, not just the text that changed
+     * @param                                    $path    The absolute path of the file that holds this plan. Omitted and `null` both mean the plan has no file. A supplied path MUST be absolute. `content` is the plan to display whether or not `path` is set. Clients can use `path` to open the file. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $planId,
         public readonly string $content,
-        public readonly ?string $path = null,
-        public readonly ?array $meta = null,
+        public readonly string|JsonNull|null $path = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'path', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -47,8 +63,8 @@ final class Markdown extends PlanUpdateContent
             throw new \InvalidArgumentException('Markdown.content is required.');
         }
         $content = \is_string($v = $data['content'] ?? null) ? $v : throw new \InvalidArgumentException('Markdown.content must be a string.');
-        $path = \is_string($v = $data['path'] ?? null) ? $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $path = \array_key_exists('path', $data) && null === $data['path'] ? JsonNull::VALUE : (\is_string($v = $data['path'] ?? null) ? $v : null);
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($planId, $content, $path, $meta);
     }
@@ -59,7 +75,7 @@ final class Markdown extends PlanUpdateContent
     public function jsonSerialize(): array
     {
         return ['type' => 'markdown', 'planId' => $this->planId, 'content' => $this->content]
-            + (null !== $this->path ? ['path' => $this->path] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->path ? ['path' => ($this->path instanceof JsonNull ? null : $this->path)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

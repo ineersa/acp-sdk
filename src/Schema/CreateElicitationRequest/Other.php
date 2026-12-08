@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\CreateElicitationRequest;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\CreateElicitationRequest;
 
 /**
@@ -19,22 +20,37 @@ use Ineersa\AcpSdk\Schema\CreateElicitationRequest;
 final class Other extends CreateElicitationRequest
 {
     /**
-     * @param                           $message    a human-readable message describing what input is needed
-     * @param array<string, mixed>|null $meta       The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
-     * @param                           $sessionId  the session this elicitation is tied to
-     * @param                           $toolCallId Optional tool call within the session. Optional. Omitted and `null` are equivalent and mean the elicitation is scoped to the session without a specific tool call. Invalid values are treated as absent.
-     * @param                           $requestId  the request this elicitation is tied to
-     * @param array<string, mixed>      $additional Properties outside this variant's schema, kept verbatim
+     * @param                                    $message    a human-readable message describing what input is needed
+     * @param array<string, mixed>|JsonNull|null $meta       The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $sessionId  the session this elicitation is tied to
+     * @param                                    $toolCallId Optional tool call within the session. Optional. Omitted and `null` are equivalent and mean the elicitation is scoped to the session without a specific tool call. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $requestId  The request this elicitation is tied to. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>               $additional Properties outside this variant's schema, kept verbatim
      */
     public function __construct(
         public readonly string $message,
         public readonly string $mode,
-        public readonly ?array $meta = null,
+        public readonly array|JsonNull|null $meta = null,
         public readonly ?string $sessionId = null,
-        public readonly ?string $toolCallId = null,
-        public readonly string|int|null $requestId = null,
+        public readonly string|JsonNull|null $toolCallId = null,
+        public readonly string|int|JsonNull|null $requestId = null,
         public readonly array $additional = [],
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'meta', 'toolCallId', 'requestId' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -50,10 +66,10 @@ final class Other extends CreateElicitationRequest
             throw new \InvalidArgumentException('CreateElicitationRequest.mode is required.');
         }
         $mode = \is_string($v = $data['mode'] ?? null) ? $v : throw new \InvalidArgumentException('CreateElicitationRequest.mode must be a string.');
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
         $sessionId = null === ($v = $data['sessionId'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('CreateElicitationRequest.sessionId must be a string.'));
-        $toolCallId = \is_string($v = $data['toolCallId'] ?? null) ? $v : null;
-        $requestId = null === ($v = $data['requestId'] ?? null) ? null : ((\is_string($v) || (\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX))) ? (\is_float($v) ? (int) $v : $v) : throw new \InvalidArgumentException('CreateElicitationRequest.requestId must be one of: a string, a number.'));
+        $toolCallId = \array_key_exists('toolCallId', $data) && null === $data['toolCallId'] ? JsonNull::VALUE : (\is_string($v = $data['toolCallId'] ?? null) ? $v : null);
+        $requestId = \array_key_exists('requestId', $data) && null === $data['requestId'] ? JsonNull::VALUE : (null === ($v = $data['requestId'] ?? null) ? null : ((\is_string($v) || (\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX))) ? (\is_float($v) ? (int) $v : $v) : throw new \InvalidArgumentException('CreateElicitationRequest.requestId must be one of: a string, a number.')));
         $additional = array_diff_key($data, array_flip(['message', 'mode', '_meta', 'sessionId', 'toolCallId', 'requestId']));
 
         return new self($message, $mode, $meta, $sessionId, $toolCallId, $requestId, $additional);
@@ -65,10 +81,10 @@ final class Other extends CreateElicitationRequest
     public function jsonSerialize(): array
     {
         return ['message' => $this->message, 'mode' => $this->mode]
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : [])
             + (null !== $this->sessionId ? ['sessionId' => $this->sessionId] : [])
-            + (null !== $this->toolCallId ? ['toolCallId' => $this->toolCallId] : [])
-            + (null !== $this->requestId ? ['requestId' => $this->requestId] : [])
+            + (null !== $this->toolCallId ? ['toolCallId' => ($this->toolCallId instanceof JsonNull ? null : $this->toolCallId)] : [])
+            + (null !== $this->requestId ? ['requestId' => ($this->requestId instanceof JsonNull ? null : $this->requestId)] : [])
             + $this->additional;
     }
 }

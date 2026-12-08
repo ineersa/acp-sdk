@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\ElicitationPropertySchema;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\ElicitationPropertySchema;
 use Ineersa\AcpSdk\Schema\MultiSelectItems;
 
@@ -22,23 +23,38 @@ use Ineersa\AcpSdk\Schema\MultiSelectItems;
 final class ArrayType extends ElicitationPropertySchema
 {
     /**
-     * @param                           $items       the items definition describing allowed values
-     * @param                           $title       Optional title for the property. Optional. Omitted and `null` are equivalent and mean no title is provided. Invalid values are treated as absent.
-     * @param                           $description Human-readable description. Optional. Omitted and `null` are equivalent and mean no description is provided. Invalid values are treated as absent.
-     * @param                           $minItems    Minimum number of items to select. Optional. Omitted and `null` are equivalent and mean there is no minimum selection count.
-     * @param                           $maxItems    Maximum number of items to select. Optional. Omitted and `null` are equivalent and mean there is no maximum selection count.
-     * @param list<string>|null         $default     Default selected values. Optional. Omitted and `null` are equivalent and mean no default selections are provided. Invalid items are dropped; an invalid array is treated as absent.
-     * @param array<string, mixed>|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $items       the items definition describing allowed values
+     * @param                                    $title       Optional title for the property. Optional. Omitted and `null` are equivalent and mean no title is provided. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $description Human-readable description. Optional. Omitted and `null` are equivalent and mean no description is provided. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $minItems    Minimum number of items to select. Optional. Omitted and `null` are equivalent and mean there is no minimum selection count. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $maxItems    Maximum number of items to select. Optional. Omitted and `null` are equivalent and mean there is no maximum selection count. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param list<string>|JsonNull|null         $default     Default selected values. Optional. Omitted and `null` are equivalent and mean no default selections are provided. Invalid items are dropped; an invalid array is treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly MultiSelectItems $items,
-        public readonly ?string $title = null,
-        public readonly ?string $description = null,
-        public readonly ?int $minItems = null,
-        public readonly ?int $maxItems = null,
-        public readonly ?array $default = null,
-        public readonly ?array $meta = null,
+        public readonly string|JsonNull|null $title = null,
+        public readonly string|JsonNull|null $description = null,
+        public readonly int|JsonNull|null $minItems = null,
+        public readonly int|JsonNull|null $maxItems = null,
+        public readonly array|JsonNull|null $default = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'title', 'description', 'minItems', 'maxItems', 'default', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -50,22 +66,26 @@ final class ArrayType extends ElicitationPropertySchema
             throw new \InvalidArgumentException('ArrayType.items is required.');
         }
         $items = \is_array($v = $data['items'] ?? null) ? MultiSelectItems::fromArray($v) : throw new \InvalidArgumentException('ArrayType.items must be an object.');
-        $title = \is_string($v = $data['title'] ?? null) ? $v : null;
-        $description = \is_string($v = $data['description'] ?? null) ? $v : null;
-        $minItems = null === ($v = $data['minItems'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('ArrayType.minItems must be an integer.'));
-        $maxItems = null === ($v = $data['maxItems'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('ArrayType.maxItems must be an integer.'));
-        $default = null;
-        if (\is_array($v = $data['default'] ?? null) && array_is_list($v)) {
-            $default = [];
-            foreach ($v as $item) {
-                try {
-                    $default[] = \is_string($item) ? $item : throw new \InvalidArgumentException('ArrayType.default items must be a string.');
-                } catch (\InvalidArgumentException) {
-                    continue;
+        $title = \array_key_exists('title', $data) && null === $data['title'] ? JsonNull::VALUE : (\is_string($v = $data['title'] ?? null) ? $v : null);
+        $description = \array_key_exists('description', $data) && null === $data['description'] ? JsonNull::VALUE : (\is_string($v = $data['description'] ?? null) ? $v : null);
+        $minItems = \array_key_exists('minItems', $data) && null === $data['minItems'] ? JsonNull::VALUE : (null === ($v = $data['minItems'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('ArrayType.minItems must be an integer.')));
+        $maxItems = \array_key_exists('maxItems', $data) && null === $data['maxItems'] ? JsonNull::VALUE : (null === ($v = $data['maxItems'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('ArrayType.maxItems must be an integer.')));
+        if (\array_key_exists('default', $data) && null === $data['default']) {
+            $default = JsonNull::VALUE;
+        } else {
+            $default = null;
+            if (\is_array($v = $data['default'] ?? null) && array_is_list($v)) {
+                $default = [];
+                foreach ($v as $item) {
+                    try {
+                        $default[] = \is_string($item) ? $item : throw new \InvalidArgumentException('ArrayType.default items must be a string.');
+                    } catch (\InvalidArgumentException) {
+                        continue;
+                    }
                 }
             }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($items, $title, $description, $minItems, $maxItems, $default, $meta);
     }
@@ -76,11 +96,11 @@ final class ArrayType extends ElicitationPropertySchema
     public function jsonSerialize(): array
     {
         return ['type' => 'array', 'items' => $this->items->jsonSerialize()]
-            + (null !== $this->title ? ['title' => $this->title] : [])
-            + (null !== $this->description ? ['description' => $this->description] : [])
-            + (null !== $this->minItems ? ['minItems' => $this->minItems] : [])
-            + (null !== $this->maxItems ? ['maxItems' => $this->maxItems] : [])
-            + (null !== $this->default ? ['default' => $this->default] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->title ? ['title' => ($this->title instanceof JsonNull ? null : $this->title)] : [])
+            + (null !== $this->description ? ['description' => ($this->description instanceof JsonNull ? null : $this->description)] : [])
+            + (null !== $this->minItems ? ['minItems' => ($this->minItems instanceof JsonNull ? null : $this->minItems)] : [])
+            + (null !== $this->maxItems ? ['maxItems' => ($this->maxItems instanceof JsonNull ? null : $this->maxItems)] : [])
+            + (null !== $this->default ? ['default' => ($this->default instanceof JsonNull ? null : $this->default)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

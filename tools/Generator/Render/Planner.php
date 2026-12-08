@@ -62,6 +62,18 @@ final class Planner
         return array_map(static fn (string $class): string => 'Ineersa\\AcpSdk\\Schema\\'.$class, $classes);
     }
 
+    /**
+     * What a file needs to keep a null the peer wrote: the marker's class, when one of its properties holds it.
+     *
+     * @param list<Property> $props
+     *
+     * @return list<string>
+     */
+    public static function marker(array $props): array
+    {
+        return [] === array_filter($props, static fn (Property $p): bool => $p->keepsNull()) ? [] : ['Ineersa\\AcpSdk\\JsonNull'];
+    }
+
     private function __construct()
     {
     }

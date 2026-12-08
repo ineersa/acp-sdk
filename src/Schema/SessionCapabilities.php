@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Session capabilities supported by the agent. As a baseline, all Agents **MUST** support `session/new`, `session/prompt`, `session/cancel`, and `session/update`. Optionally, they **MAY** support other session methods and notifications by specifying additional capabilities. Note: `session/load` is still handled by the top-level `loadSession` capability. This will be unified in future versions of the protocol. See protocol docs: [Session Capabilities](https://agentclientprotocol.com/protocol/v1/initialization#session-capabilities).
  *
@@ -17,23 +19,38 @@ namespace Ineersa\AcpSdk\Schema;
 final class SessionCapabilities implements \JsonSerializable
 {
     /**
-     * @param                           $list                  Whether the agent supports `session/list`. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports listing sessions. Invalid values are treated as absent.
-     * @param                           $delete                Whether the agent supports `session/delete`. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports deleting sessions from `session/list`. Invalid values are treated as absent.
-     * @param                           $additionalDirectories Whether the agent supports `additionalDirectories` on supported session lifecycle requests. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports `additionalDirectories` on supported session lifecycle requests. Agents that also support `session/list` may return `SessionInfo.additionalDirectories` to report the complete ordered additional-root list associated with a listed session. Invalid values are treated as absent.
-     * @param                           $systemPrompt          Whether the agent supports `systemPrompt` on session lifecycle requests. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports `systemPrompt` in `append` mode. Invalid values are treated as absent.
-     * @param                           $resume                Whether the agent supports `session/resume`. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports resuming sessions. Invalid values are treated as absent.
-     * @param                           $close                 Whether the agent supports `session/close`. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports closing sessions. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta                  The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $list                  Whether the agent supports `session/list`. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports listing sessions. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $delete                Whether the agent supports `session/delete`. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports deleting sessions from `session/list`. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $additionalDirectories Whether the agent supports `additionalDirectories` on supported session lifecycle requests. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports `additionalDirectories` on supported session lifecycle requests. Agents that also support `session/list` may return `SessionInfo.additionalDirectories` to report the complete ordered additional-root list associated with a listed session. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $systemPrompt          Whether the agent supports `systemPrompt` on session lifecycle requests. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports `systemPrompt` in `append` mode. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $resume                Whether the agent supports `session/resume`. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports resuming sessions. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $close                 Whether the agent supports `session/close`. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports closing sessions. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta                  The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
-        public readonly ?SessionListCapabilities $list = null,
-        public readonly ?SessionDeleteCapabilities $delete = null,
-        public readonly ?SessionAdditionalDirectoriesCapabilities $additionalDirectories = null,
-        public readonly ?SessionSystemPromptCapabilities $systemPrompt = null,
-        public readonly ?SessionResumeCapabilities $resume = null,
-        public readonly ?SessionCloseCapabilities $close = null,
-        public readonly ?array $meta = null,
+        public readonly SessionListCapabilities|JsonNull|null $list = null,
+        public readonly SessionDeleteCapabilities|JsonNull|null $delete = null,
+        public readonly SessionAdditionalDirectoriesCapabilities|JsonNull|null $additionalDirectories = null,
+        public readonly SessionSystemPromptCapabilities|JsonNull|null $systemPrompt = null,
+        public readonly SessionResumeCapabilities|JsonNull|null $resume = null,
+        public readonly SessionCloseCapabilities|JsonNull|null $close = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'list', 'delete', 'additionalDirectories', 'systemPrompt', 'resume', 'close', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -41,37 +58,61 @@ final class SessionCapabilities implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
-        try {
-            $list = null === ($v = $data['list'] ?? null) ? null : (\is_array($v) ? SessionListCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionCapabilities.list must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $list = null;
+        if (\array_key_exists('list', $data) && null === $data['list']) {
+            $list = JsonNull::VALUE;
+        } else {
+            try {
+                $list = null === ($v = $data['list'] ?? null) ? null : (\is_array($v) ? SessionListCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionCapabilities.list must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $list = null;
+            }
         }
-        try {
-            $delete = null === ($v = $data['delete'] ?? null) ? null : (\is_array($v) ? SessionDeleteCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionCapabilities.delete must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $delete = null;
+        if (\array_key_exists('delete', $data) && null === $data['delete']) {
+            $delete = JsonNull::VALUE;
+        } else {
+            try {
+                $delete = null === ($v = $data['delete'] ?? null) ? null : (\is_array($v) ? SessionDeleteCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionCapabilities.delete must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $delete = null;
+            }
         }
-        try {
-            $additionalDirectories = null === ($v = $data['additionalDirectories'] ?? null) ? null : (\is_array($v) ? SessionAdditionalDirectoriesCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionCapabilities.additionalDirectories must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $additionalDirectories = null;
+        if (\array_key_exists('additionalDirectories', $data) && null === $data['additionalDirectories']) {
+            $additionalDirectories = JsonNull::VALUE;
+        } else {
+            try {
+                $additionalDirectories = null === ($v = $data['additionalDirectories'] ?? null) ? null : (\is_array($v) ? SessionAdditionalDirectoriesCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionCapabilities.additionalDirectories must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $additionalDirectories = null;
+            }
         }
-        try {
-            $systemPrompt = null === ($v = $data['systemPrompt'] ?? null) ? null : (\is_array($v) ? SessionSystemPromptCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionCapabilities.systemPrompt must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $systemPrompt = null;
+        if (\array_key_exists('systemPrompt', $data) && null === $data['systemPrompt']) {
+            $systemPrompt = JsonNull::VALUE;
+        } else {
+            try {
+                $systemPrompt = null === ($v = $data['systemPrompt'] ?? null) ? null : (\is_array($v) ? SessionSystemPromptCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionCapabilities.systemPrompt must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $systemPrompt = null;
+            }
         }
-        try {
-            $resume = null === ($v = $data['resume'] ?? null) ? null : (\is_array($v) ? SessionResumeCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionCapabilities.resume must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $resume = null;
+        if (\array_key_exists('resume', $data) && null === $data['resume']) {
+            $resume = JsonNull::VALUE;
+        } else {
+            try {
+                $resume = null === ($v = $data['resume'] ?? null) ? null : (\is_array($v) ? SessionResumeCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionCapabilities.resume must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $resume = null;
+            }
         }
-        try {
-            $close = null === ($v = $data['close'] ?? null) ? null : (\is_array($v) ? SessionCloseCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionCapabilities.close must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $close = null;
+        if (\array_key_exists('close', $data) && null === $data['close']) {
+            $close = JsonNull::VALUE;
+        } else {
+            try {
+                $close = null === ($v = $data['close'] ?? null) ? null : (\is_array($v) ? SessionCloseCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionCapabilities.close must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $close = null;
+            }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($list, $delete, $additionalDirectories, $systemPrompt, $resume, $close, $meta);
     }
@@ -81,13 +122,13 @@ final class SessionCapabilities implements \JsonSerializable
      */
     public function jsonSerialize(): array|\stdClass
     {
-        $data = (null !== $this->list ? ['list' => $this->list->jsonSerialize()] : [])
-            + (null !== $this->delete ? ['delete' => $this->delete->jsonSerialize()] : [])
-            + (null !== $this->additionalDirectories ? ['additionalDirectories' => $this->additionalDirectories->jsonSerialize()] : [])
-            + (null !== $this->systemPrompt ? ['systemPrompt' => $this->systemPrompt->jsonSerialize()] : [])
-            + (null !== $this->resume ? ['resume' => $this->resume->jsonSerialize()] : [])
-            + (null !== $this->close ? ['close' => $this->close->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+        $data = (null !== $this->list ? ['list' => ($this->list instanceof JsonNull ? null : $this->list->jsonSerialize())] : [])
+            + (null !== $this->delete ? ['delete' => ($this->delete instanceof JsonNull ? null : $this->delete->jsonSerialize())] : [])
+            + (null !== $this->additionalDirectories ? ['additionalDirectories' => ($this->additionalDirectories instanceof JsonNull ? null : $this->additionalDirectories->jsonSerialize())] : [])
+            + (null !== $this->systemPrompt ? ['systemPrompt' => ($this->systemPrompt instanceof JsonNull ? null : $this->systemPrompt->jsonSerialize())] : [])
+            + (null !== $this->resume ? ['resume' => ($this->resume instanceof JsonNull ? null : $this->resume->jsonSerialize())] : [])
+            + (null !== $this->close ? ['close' => ($this->close instanceof JsonNull ? null : $this->close->jsonSerialize())] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
 
         return [] === $data ? new \stdClass() : $data;
     }

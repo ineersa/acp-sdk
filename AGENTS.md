@@ -30,9 +30,10 @@ The rules of this repository: a change that breaks one of them is not done.
 
 ## Layers
 
-- Declared in `deptrac.yaml`, checked by `make deptrac`: `Schema`, `JsonRpc`, `Transport`, `Agent`,
-  `Client`, and the external `Amp`, `PsrLog` and `OpisJsonSchema`. `Agent` and `Client` are independent: neither
-  depends on the other. What both need goes into `JsonRpc` or a layer below it.
+- Declared in `deptrac.yaml`, checked by `make deptrac`: `JsonNull`, `Schema`, `JsonRpc`, `Transport`, `Agent`,
+  `Client`, and the external `Amp`, `PsrLog` and `OpisJsonSchema`. `JsonNull` is the marker of an explicit null on
+  the wire, which only `Schema` uses. `Agent` and `Client` are independent: neither depends on the other. What both
+  need goes into `JsonRpc` or a layer below it.
 - The schema generator under `tools/Generator/` has `GeneratorSupport`, `GeneratorModel`,
   `GeneratorInterpret` and `GeneratorRender`, and `Generator` for the run and its input and output.
   `GeneratorRender` depends on the model, on nothing that interprets the schema.

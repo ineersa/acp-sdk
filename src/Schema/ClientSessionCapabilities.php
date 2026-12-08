@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Session-related capabilities supported by the client.
  *
@@ -17,17 +19,32 @@ namespace Ineersa\AcpSdk\Schema;
 final class ClientSessionCapabilities implements \JsonSerializable
 {
     /**
-     * @param                           $compaction    Support for ID-addressed context compaction updates. Omitted or `null` means unsupported. `{}` advertises the complete compaction contract. Invalid values are treated as absent.
-     * @param                           $configOptions Config option capabilities supported by the client. Omitted or `null` both mean the client does not advertise support for any config option extensions. Invalid values are treated as absent.
-     * @param                           $notices       Support for live user-facing `notice` session updates. Optional. Omitted or `null` both mean the client does not advertise support. Supplying `{}` means the client can present notices to the user. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta          The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $compaction    Support for ID-addressed context compaction updates. Omitted or `null` means unsupported. `{}` advertises the complete compaction contract. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $configOptions Config option capabilities supported by the client. Omitted or `null` both mean the client does not advertise support for any config option extensions. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $notices       Support for live user-facing `notice` session updates. Optional. Omitted or `null` both mean the client does not advertise support. Supplying `{}` means the client can present notices to the user. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta          The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
-        public readonly ?CompactionCapabilities $compaction = null,
-        public readonly ?SessionConfigOptionsCapabilities $configOptions = null,
-        public readonly ?NoticeCapabilities $notices = null,
-        public readonly ?array $meta = null,
+        public readonly CompactionCapabilities|JsonNull|null $compaction = null,
+        public readonly SessionConfigOptionsCapabilities|JsonNull|null $configOptions = null,
+        public readonly NoticeCapabilities|JsonNull|null $notices = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'compaction', 'configOptions', 'notices', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -35,22 +52,34 @@ final class ClientSessionCapabilities implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
-        try {
-            $compaction = null === ($v = $data['compaction'] ?? null) ? null : (\is_array($v) ? CompactionCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientSessionCapabilities.compaction must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $compaction = null;
+        if (\array_key_exists('compaction', $data) && null === $data['compaction']) {
+            $compaction = JsonNull::VALUE;
+        } else {
+            try {
+                $compaction = null === ($v = $data['compaction'] ?? null) ? null : (\is_array($v) ? CompactionCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientSessionCapabilities.compaction must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $compaction = null;
+            }
         }
-        try {
-            $configOptions = null === ($v = $data['configOptions'] ?? null) ? null : (\is_array($v) ? SessionConfigOptionsCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientSessionCapabilities.configOptions must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $configOptions = null;
+        if (\array_key_exists('configOptions', $data) && null === $data['configOptions']) {
+            $configOptions = JsonNull::VALUE;
+        } else {
+            try {
+                $configOptions = null === ($v = $data['configOptions'] ?? null) ? null : (\is_array($v) ? SessionConfigOptionsCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientSessionCapabilities.configOptions must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $configOptions = null;
+            }
         }
-        try {
-            $notices = null === ($v = $data['notices'] ?? null) ? null : (\is_array($v) ? NoticeCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientSessionCapabilities.notices must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $notices = null;
+        if (\array_key_exists('notices', $data) && null === $data['notices']) {
+            $notices = JsonNull::VALUE;
+        } else {
+            try {
+                $notices = null === ($v = $data['notices'] ?? null) ? null : (\is_array($v) ? NoticeCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientSessionCapabilities.notices must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $notices = null;
+            }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($compaction, $configOptions, $notices, $meta);
     }
@@ -60,10 +89,10 @@ final class ClientSessionCapabilities implements \JsonSerializable
      */
     public function jsonSerialize(): array|\stdClass
     {
-        $data = (null !== $this->compaction ? ['compaction' => $this->compaction->jsonSerialize()] : [])
-            + (null !== $this->configOptions ? ['configOptions' => $this->configOptions->jsonSerialize()] : [])
-            + (null !== $this->notices ? ['notices' => $this->notices->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+        $data = (null !== $this->compaction ? ['compaction' => ($this->compaction instanceof JsonNull ? null : $this->compaction->jsonSerialize())] : [])
+            + (null !== $this->configOptions ? ['configOptions' => ($this->configOptions instanceof JsonNull ? null : $this->configOptions->jsonSerialize())] : [])
+            + (null !== $this->notices ? ['notices' => ($this->notices instanceof JsonNull ? null : $this->notices->jsonSerialize())] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
 
         return [] === $data ? new \stdClass() : $data;
     }

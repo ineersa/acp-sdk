@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Capabilities supported by the client. Advertised during initialization to inform the agent about available features and methods. See protocol docs: [Client Capabilities](https://agentclientprotocol.com/protocol/v1/initialization#client-capabilities).
  *
@@ -17,25 +19,40 @@ namespace Ineersa\AcpSdk\Schema;
 final class ClientCapabilities implements \JsonSerializable
 {
     /**
-     * @param                           $fs          File system capabilities supported by the client. Determines which file operations the agent can request. Default: `{"readTextFile":false,"writeTextFile":false}`. Invalid values are treated as absent.
-     * @param                           $terminal    Whether the Client support all `terminal/*` methods. Default: `false`. Invalid values are treated as absent.
-     * @param                           $session     Session-related capabilities supported by the client. Optional. Omitted or `null` both mean the client does not advertise any session-related extensions. Invalid values are treated as absent.
-     * @param                           $subagents   Whether the client understands exposed subagent sessions. Optional and nullable. Omitted or `null` both mean the client does not advertise support. Supplying `{}` means the client understands child associations, work-state snapshots, session-directed messages, and restricted-session semantics. See protocol docs: [Subagents](https://agentclientprotocol.com/protocol/v1/subagents). Invalid values are treated as absent.
-     * @param                           $plan        Whether the Client supports `plan_update` and `plan_removed` session updates. Optional. Omitted or `null` both mean the Client does not advertise support. Supplying `{}` means the Client can receive both update types. Invalid values are treated as absent.
-     * @param                           $auth        Authentication capabilities supported by the client. Determines which authentication method types the agent may include in its `InitializeResponse`. Default: `{"terminal":false}`. Invalid values are treated as absent.
-     * @param                           $elicitation Elicitation capabilities supported by the client. Determines which elicitation modes the agent may use. Optional. Omitted or `null` both mean the client does not advertise elicitation support. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $fs          File system capabilities supported by the client. Determines which file operations the agent can request. Default: `{"readTextFile":false,"writeTextFile":false}`. Invalid values are treated as absent.
+     * @param                                    $terminal    Whether the Client support all `terminal/*` methods. Default: `false`. Invalid values are treated as absent.
+     * @param                                    $session     Session-related capabilities supported by the client. Optional. Omitted or `null` both mean the client does not advertise any session-related extensions. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $subagents   Whether the client understands exposed subagent sessions. Optional and nullable. Omitted or `null` both mean the client does not advertise support. Supplying `{}` means the client understands child associations, work-state snapshots, session-directed messages, and restricted-session semantics. See protocol docs: [Subagents](https://agentclientprotocol.com/protocol/v1/subagents). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $plan        Whether the Client supports `plan_update` and `plan_removed` session updates. Optional. Omitted or `null` both mean the Client does not advertise support. Supplying `{}` means the Client can receive both update types. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $auth        Authentication capabilities supported by the client. Determines which authentication method types the agent may include in its `InitializeResponse`. Default: `{"terminal":false}`. Invalid values are treated as absent.
+     * @param                                    $elicitation Elicitation capabilities supported by the client. Determines which elicitation modes the agent may use. Optional. Omitted or `null` both mean the client does not advertise elicitation support. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly ?FileSystemCapabilities $fs = null,
         public readonly ?bool $terminal = null,
-        public readonly ?ClientSessionCapabilities $session = null,
-        public readonly ?SubagentCapabilities $subagents = null,
-        public readonly ?PlanCapabilities $plan = null,
+        public readonly ClientSessionCapabilities|JsonNull|null $session = null,
+        public readonly SubagentCapabilities|JsonNull|null $subagents = null,
+        public readonly PlanCapabilities|JsonNull|null $plan = null,
         public readonly ?AuthCapabilities $auth = null,
-        public readonly ?ElicitationCapabilities $elicitation = null,
-        public readonly ?array $meta = null,
+        public readonly ElicitationCapabilities|JsonNull|null $elicitation = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'session', 'subagents', 'plan', 'elicitation', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -49,32 +66,48 @@ final class ClientCapabilities implements \JsonSerializable
             $fs = null;
         }
         $terminal = \is_bool($v = $data['terminal'] ?? null) ? $v : null;
-        try {
-            $session = null === ($v = $data['session'] ?? null) ? null : (\is_array($v) ? ClientSessionCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientCapabilities.session must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $session = null;
+        if (\array_key_exists('session', $data) && null === $data['session']) {
+            $session = JsonNull::VALUE;
+        } else {
+            try {
+                $session = null === ($v = $data['session'] ?? null) ? null : (\is_array($v) ? ClientSessionCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientCapabilities.session must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $session = null;
+            }
         }
-        try {
-            $subagents = null === ($v = $data['subagents'] ?? null) ? null : (\is_array($v) ? SubagentCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientCapabilities.subagents must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $subagents = null;
+        if (\array_key_exists('subagents', $data) && null === $data['subagents']) {
+            $subagents = JsonNull::VALUE;
+        } else {
+            try {
+                $subagents = null === ($v = $data['subagents'] ?? null) ? null : (\is_array($v) ? SubagentCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientCapabilities.subagents must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $subagents = null;
+            }
         }
-        try {
-            $plan = null === ($v = $data['plan'] ?? null) ? null : (\is_array($v) ? PlanCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientCapabilities.plan must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $plan = null;
+        if (\array_key_exists('plan', $data) && null === $data['plan']) {
+            $plan = JsonNull::VALUE;
+        } else {
+            try {
+                $plan = null === ($v = $data['plan'] ?? null) ? null : (\is_array($v) ? PlanCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientCapabilities.plan must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $plan = null;
+            }
         }
         try {
             $auth = null === ($v = $data['auth'] ?? null) ? null : (\is_array($v) ? AuthCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientCapabilities.auth must be an object.'));
         } catch (\InvalidArgumentException) {
             $auth = null;
         }
-        try {
-            $elicitation = null === ($v = $data['elicitation'] ?? null) ? null : (\is_array($v) ? ElicitationCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientCapabilities.elicitation must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $elicitation = null;
+        if (\array_key_exists('elicitation', $data) && null === $data['elicitation']) {
+            $elicitation = JsonNull::VALUE;
+        } else {
+            try {
+                $elicitation = null === ($v = $data['elicitation'] ?? null) ? null : (\is_array($v) ? ElicitationCapabilities::fromArray($v) : throw new \InvalidArgumentException('ClientCapabilities.elicitation must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $elicitation = null;
+            }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($fs, $terminal, $session, $subagents, $plan, $auth, $elicitation, $meta);
     }
@@ -86,12 +119,12 @@ final class ClientCapabilities implements \JsonSerializable
     {
         $data = (null !== $this->fs ? ['fs' => $this->fs->jsonSerialize()] : [])
             + (null !== $this->terminal ? ['terminal' => $this->terminal] : [])
-            + (null !== $this->session ? ['session' => $this->session->jsonSerialize()] : [])
-            + (null !== $this->subagents ? ['subagents' => $this->subagents->jsonSerialize()] : [])
-            + (null !== $this->plan ? ['plan' => $this->plan->jsonSerialize()] : [])
+            + (null !== $this->session ? ['session' => ($this->session instanceof JsonNull ? null : $this->session->jsonSerialize())] : [])
+            + (null !== $this->subagents ? ['subagents' => ($this->subagents instanceof JsonNull ? null : $this->subagents->jsonSerialize())] : [])
+            + (null !== $this->plan ? ['plan' => ($this->plan instanceof JsonNull ? null : $this->plan->jsonSerialize())] : [])
             + (null !== $this->auth ? ['auth' => $this->auth->jsonSerialize()] : [])
-            + (null !== $this->elicitation ? ['elicitation' => $this->elicitation->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->elicitation ? ['elicitation' => ($this->elicitation instanceof JsonNull ? null : $this->elicitation->jsonSerialize())] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
 
         return [] === $data ? new \stdClass() : $data;
     }

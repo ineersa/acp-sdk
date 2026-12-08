@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Metadata about the implementation of the client or agent. Describes the name and version of an ACP implementation, with an optional title for UI representation.
  *
@@ -17,17 +19,32 @@ namespace Ineersa\AcpSdk\Schema;
 final class Implementation implements \JsonSerializable
 {
     /**
-     * @param                           $name    intended for programmatic or logical use, but can be used as a display name fallback if title isn't present
-     * @param                           $version Version of the implementation. Can be displayed to the user or used for debugging or metrics purposes. (e.g. "1.0.0").
-     * @param                           $title   Intended for UI and end-user contexts and optimized to be human-readable and easily understood. If not provided, the name SHOULD be used for display. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $name    intended for programmatic or logical use, but can be used as a display name fallback if title isn't present
+     * @param                                    $version Version of the implementation. Can be displayed to the user or used for debugging or metrics purposes. (e.g. "1.0.0").
+     * @param                                    $title   Intended for UI and end-user contexts and optimized to be human-readable and easily understood. If not provided, the name SHOULD be used for display. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $name,
         public readonly string $version,
-        public readonly ?string $title = null,
-        public readonly ?array $meta = null,
+        public readonly string|JsonNull|null $title = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'title', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -43,8 +60,8 @@ final class Implementation implements \JsonSerializable
             throw new \InvalidArgumentException('Implementation.version is required.');
         }
         $version = \is_string($v = $data['version'] ?? null) ? $v : throw new \InvalidArgumentException('Implementation.version must be a string.');
-        $title = \is_string($v = $data['title'] ?? null) ? $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $title = \array_key_exists('title', $data) && null === $data['title'] ? JsonNull::VALUE : (\is_string($v = $data['title'] ?? null) ? $v : null);
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($name, $version, $title, $meta);
     }
@@ -55,7 +72,7 @@ final class Implementation implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['name' => $this->name, 'version' => $this->version]
-            + (null !== $this->title ? ['title' => $this->title] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->title ? ['title' => ($this->title instanceof JsonNull ? null : $this->title)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

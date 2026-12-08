@@ -23,10 +23,6 @@ namespace Ineersa\AcpSdk\Tests\Support;
  */
 final class WireDifferences
 {
-    public const string NULL_DROPPED = 'to be fixed, finding 1 (the JsonNull PR): an explicit null is written as an absent member';
-
-    public const string REQUIRED_NULLABLE = 'to be fixed, finding 1 (the JsonNull PR): a required member that accepts null is treated as optional, so a value without it reads';
-
     public const string SCOPE_UNVALIDATED = 'to be fixed, finding 7 (the union dispatch PR): a value that is an instance of none of the union\'s alternatives is accepted';
 
     public const string UNKNOWN_OVER_UNTAGGED = 'to be fixed, finding 8 (the union dispatch PR): a tag no tagged member claims goes to the Unknown class although an untagged member fits';
@@ -50,20 +46,6 @@ final class WireDifferences
      * @var array<string, array{causes: list<string>, differences: list<string>}>
      */
     private const array TYPED = [
-        'docs/TerminalOutputResponse/1.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/exitStatus/signal: null -> absent']],
-        'docs/WaitForTerminalExitResponse/1.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/signal: null -> absent']],
-        'rust/ClientCapabilities/2.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/subagents: null -> absent']],
-        'rust/ClientCapabilities/4.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/elicitation: null -> absent']],
-        'rust/ClientCapabilities/14.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/session: null -> absent']],
-        'rust/ClientCapabilities/15.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/session/configOptions: null -> absent']],
-        'rust/ClientCapabilities/16.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/session/configOptions/boolean: null -> absent']],
-        'rust/ClientCapabilities/17.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/plan: null -> absent']],
-        'rust/ClientSessionCapabilities/2.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/compaction: null -> absent']],
-        'rust/StateUpdate/3.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/stopReason: null -> absent']],
-        'scope/CreateElicitationRequest/1.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/toolCallId: null -> absent']],
-        'scope/CreateElicitationRequest/10.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/toolCallId: null -> absent']],
-        'scope/CreateElicitationRequest/19.json' => ['causes' => [self::NULL_DROPPED], 'differences' => ['the value/toolCallId: null -> absent']],
-        'dispatch/CancelRequestNotification/1.json' => ['causes' => [self::REQUIRED_NULLABLE], 'differences' => []],
         'scope/CreateElicitationRequest/4.json' => ['causes' => [self::SCOPE_UNVALIDATED], 'differences' => []],
         'scope/CreateElicitationRequest/13.json' => ['causes' => [self::SCOPE_UNVALIDATED], 'differences' => []],
         'scope/CreateElicitationRequest/22.json' => ['causes' => [self::SCOPE_UNVALIDATED], 'differences' => []],
@@ -213,13 +195,11 @@ final class WireDifferences
     public static function holds(string $cause, array $reading): bool
     {
         return match ($cause) {
-            self::NULL_DROPPED => $reading['accepted'] && [] !== self::lines($reading, '/: null -> absent$/'),
-            self::REQUIRED_NULLABLE => $reading['accepted'] && 'invalid' === $reading['schema'] && 'refuses' === $reading['upstream'] && [] === $reading['differences'],
             self::SCOPE_UNVALIDATED => $reading['accepted'] && 'invalid' === $reading['schema'],
             self::UNKNOWN_OVER_UNTAGGED => $reading['accepted'] && true === $reading['untaggedFits']
                 && str_ends_with((string) $reading['class'], '\\Unknown'.(string) $reading['definition']),
-            self::TOLERANT_MEMBER_ABSENT => 'invalid' === $reading['schema'] && true === $reading['validAgain'] && [] !== self::lines($reading, '/: (?!null -> absent).+ -> absent$/'),
-            self::UNKNOWN_MEMBER_DROPPED => 'valid' === $reading['schema'] && [] !== self::lines($reading, '/: (?!null -> absent).+ -> absent$/'),
+            self::TOLERANT_MEMBER_ABSENT => 'invalid' === $reading['schema'] && true === $reading['validAgain'] && [] !== self::lines($reading, '/: .+ -> absent$/'),
+            self::UNKNOWN_MEMBER_DROPPED => 'valid' === $reading['schema'] && [] !== self::lines($reading, '/: .+ -> absent$/'),
             self::INVALID_ITEMS_DROPPED => [] !== self::lines($reading, '/: \d+ items -> \d+ items$/'),
             self::UNKNOWN_VALUE_KEPT => $reading['accepted'] && 'invalid' === $reading['schema'] && [] === $reading['differences'],
             self::EMPTY_DEFAULT_WRITTEN => [] !== self::lines($reading, '/: absent -> (\{\}|\[\])$/'),
