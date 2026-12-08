@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Prompt capabilities supported by the agent in `session/prompt` requests. Baseline agent functionality requires support for `text` and `resource_link` content blocks in prompt requests. Other variants must be explicitly opted in to. Capabilities for different types of content in prompt requests. Indicates which content types beyond the baseline (text and resource links) the agent can process. See protocol docs: [Prompt Capabilities](https://agentclientprotocol.com/protocol/v1/initialization#prompt-capabilities).
  *
@@ -17,17 +19,32 @@ namespace Ineersa\AcpSdk\Schema;
 final class PromptCapabilities implements \JsonSerializable
 {
     /**
-     * @param                           $image           Agent supports `image` content blocks. Default: `false`. Invalid values are treated as absent.
-     * @param                           $audio           Agent supports `audio` content blocks. Default: `false`. Invalid values are treated as absent.
-     * @param                           $embeddedContext Agent supports embedded context in `session/prompt` requests. When enabled, the Client is allowed to include `resource` content blocks in prompt requests for pieces of context that are referenced in the message. Default: `false`. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta            The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $image           Agent supports `image` content blocks. Default: `false`. Invalid values are treated as absent.
+     * @param                                    $audio           Agent supports `audio` content blocks. Default: `false`. Invalid values are treated as absent.
+     * @param                                    $embeddedContext Agent supports embedded context in `session/prompt` requests. When enabled, the Client is allowed to include `resource` content blocks in prompt requests for pieces of context that are referenced in the message. Default: `false`. Invalid values are treated as absent.
+     * @param array<string, mixed>|JsonNull|null $meta            The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly ?bool $image = null,
         public readonly ?bool $audio = null,
         public readonly ?bool $embeddedContext = null,
-        public readonly ?array $meta = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -38,7 +55,7 @@ final class PromptCapabilities implements \JsonSerializable
         $image = \is_bool($v = $data['image'] ?? null) ? $v : null;
         $audio = \is_bool($v = $data['audio'] ?? null) ? $v : null;
         $embeddedContext = \is_bool($v = $data['embeddedContext'] ?? null) ? $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($image, $audio, $embeddedContext, $meta);
     }
@@ -51,7 +68,7 @@ final class PromptCapabilities implements \JsonSerializable
         $data = (null !== $this->image ? ['image' => $this->image] : [])
             + (null !== $this->audio ? ['audio' => $this->audio] : [])
             + (null !== $this->embeddedContext ? ['embeddedContext' => $this->embeddedContext] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
 
         return [] === $data ? new \stdClass() : $data;
     }

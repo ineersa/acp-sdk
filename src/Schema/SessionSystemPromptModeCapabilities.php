@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * System prompt delivery modes the agent supports in addition to `append`. `append` has no entry because every agent advertising `sessionCapabilities.systemPrompt` supports it.
  *
@@ -17,13 +19,28 @@ namespace Ineersa\AcpSdk\Schema;
 final class SessionSystemPromptModeCapabilities implements \JsonSerializable
 {
     /**
-     * @param                           $override Whether the agent supports `override` mode. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports replacing its built-in default instructions with the client-provided system prompt. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta     The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $override Whether the agent supports `override` mode. Optional. Omitted or `null` both mean the agent does not advertise support. Supplying `{}` means the agent supports replacing its built-in default instructions with the client-provided system prompt. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta     The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
-        public readonly ?SessionSystemPromptOverrideCapabilities $override = null,
-        public readonly ?array $meta = null,
+        public readonly SessionSystemPromptOverrideCapabilities|JsonNull|null $override = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'override', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -31,12 +48,16 @@ final class SessionSystemPromptModeCapabilities implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
-        try {
-            $override = null === ($v = $data['override'] ?? null) ? null : (\is_array($v) ? SessionSystemPromptOverrideCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionSystemPromptModeCapabilities.override must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $override = null;
+        if (\array_key_exists('override', $data) && null === $data['override']) {
+            $override = JsonNull::VALUE;
+        } else {
+            try {
+                $override = null === ($v = $data['override'] ?? null) ? null : (\is_array($v) ? SessionSystemPromptOverrideCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionSystemPromptModeCapabilities.override must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $override = null;
+            }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($override, $meta);
     }
@@ -46,8 +67,8 @@ final class SessionSystemPromptModeCapabilities implements \JsonSerializable
      */
     public function jsonSerialize(): array|\stdClass
     {
-        $data = (null !== $this->override ? ['override' => $this->override->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+        $data = (null !== $this->override ? ['override' => ($this->override instanceof JsonNull ? null : $this->override->jsonSerialize())] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
 
         return [] === $data ? new \stdClass() : $data;
     }

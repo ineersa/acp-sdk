@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\ElicitationPropertySchema;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\ElicitationPropertySchema;
 use Ineersa\AcpSdk\Schema\EnumOption;
 use Ineersa\AcpSdk\Schema\StringFormat;
@@ -23,29 +24,44 @@ use Ineersa\AcpSdk\Schema\StringFormat;
 final class StringType extends ElicitationPropertySchema
 {
     /**
-     * @param                           $title       Optional title for the property. Optional. Omitted and `null` are equivalent and mean no title is provided. Invalid values are treated as absent.
-     * @param                           $description Human-readable description. Optional. Omitted and `null` are equivalent and mean no description is provided. Invalid values are treated as absent.
-     * @param                           $minLength   Minimum string length. Optional. Omitted and `null` are equivalent and mean there is no minimum length constraint.
-     * @param                           $maxLength   Maximum string length. Optional. Omitted and `null` are equivalent and mean there is no maximum length constraint.
-     * @param                           $pattern     Pattern the string must match. Optional. Omitted and `null` are equivalent and mean there is no pattern constraint.
-     * @param                           $format      String format. Optional. Omitted and `null` are equivalent and mean there is no format constraint.
-     * @param                           $default     Default value. Optional. Omitted and `null` are equivalent and mean no default value is provided. Invalid values are treated as absent.
-     * @param list<string>|null         $enum        Enum values for untitled single-select enums. Optional. Omitted and `null` are equivalent and mean no untitled single-select choices are declared by `enum`.
-     * @param list<EnumOption>|null     $oneOf       Titled enum options for titled single-select enums. Optional. Omitted and `null` are equivalent and mean no titled single-select choices are declared by `oneOf`.
-     * @param array<string, mixed>|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $title       Optional title for the property. Optional. Omitted and `null` are equivalent and mean no title is provided. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $description Human-readable description. Optional. Omitted and `null` are equivalent and mean no description is provided. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $minLength   Minimum string length. Optional. Omitted and `null` are equivalent and mean there is no minimum length constraint. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $maxLength   Maximum string length. Optional. Omitted and `null` are equivalent and mean there is no maximum length constraint. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $pattern     Pattern the string must match. Optional. Omitted and `null` are equivalent and mean there is no pattern constraint. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $format      String format. Optional. Omitted and `null` are equivalent and mean there is no format constraint. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $default     Default value. Optional. Omitted and `null` are equivalent and mean no default value is provided. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param list<string>|JsonNull|null         $enum        Enum values for untitled single-select enums. Optional. Omitted and `null` are equivalent and mean no untitled single-select choices are declared by `enum`. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param list<EnumOption>|JsonNull|null     $oneOf       Titled enum options for titled single-select enums. Optional. Omitted and `null` are equivalent and mean no titled single-select choices are declared by `oneOf`. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
-        public readonly ?string $title = null,
-        public readonly ?string $description = null,
-        public readonly ?int $minLength = null,
-        public readonly ?int $maxLength = null,
-        public readonly ?string $pattern = null,
-        public readonly StringFormat|string|null $format = null,
-        public readonly ?string $default = null,
-        public readonly ?array $enum = null,
-        public readonly ?array $oneOf = null,
-        public readonly ?array $meta = null,
+        public readonly string|JsonNull|null $title = null,
+        public readonly string|JsonNull|null $description = null,
+        public readonly int|JsonNull|null $minLength = null,
+        public readonly int|JsonNull|null $maxLength = null,
+        public readonly string|JsonNull|null $pattern = null,
+        public readonly StringFormat|string|JsonNull|null $format = null,
+        public readonly string|JsonNull|null $default = null,
+        public readonly array|JsonNull|null $enum = null,
+        public readonly array|JsonNull|null $oneOf = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'title', 'description', 'minLength', 'maxLength', 'pattern', 'format', 'default', 'enum', 'oneOf', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -53,34 +69,42 @@ final class StringType extends ElicitationPropertySchema
      */
     public static function fromArray(array $data): self
     {
-        $title = \is_string($v = $data['title'] ?? null) ? $v : null;
-        $description = \is_string($v = $data['description'] ?? null) ? $v : null;
-        $minLength = null === ($v = $data['minLength'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('StringType.minLength must be an integer.'));
-        $maxLength = null === ($v = $data['maxLength'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('StringType.maxLength must be an integer.'));
-        $pattern = null === ($v = $data['pattern'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('StringType.pattern must be a string.'));
-        $format = null === ($v = $data['format'] ?? null) ? null : (\is_string($v) ? (StringFormat::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('StringType.format must be a string.'));
-        $default = \is_string($v = $data['default'] ?? null) ? $v : null;
-        $enum = null;
-        if (null !== ($v = $data['enum'] ?? null)) {
-            if (!\is_array($v) || !array_is_list($v)) {
-                throw new \InvalidArgumentException('StringType.enum must be an array.');
-            }
-            $enum = [];
-            foreach ($v as $item) {
-                $enum[] = \is_string($item) ? $item : throw new \InvalidArgumentException('StringType.enum items must be a string.');
-            }
-        }
-        $oneOf = null;
-        if (null !== ($v = $data['oneOf'] ?? null)) {
-            if (!\is_array($v) || !array_is_list($v)) {
-                throw new \InvalidArgumentException('StringType.oneOf must be an array.');
-            }
-            $oneOf = [];
-            foreach ($v as $item) {
-                $oneOf[] = \is_array($item) ? EnumOption::fromArray($item) : throw new \InvalidArgumentException('StringType.oneOf items must be objects.');
+        $title = \array_key_exists('title', $data) && null === $data['title'] ? JsonNull::VALUE : (\is_string($v = $data['title'] ?? null) ? $v : null);
+        $description = \array_key_exists('description', $data) && null === $data['description'] ? JsonNull::VALUE : (\is_string($v = $data['description'] ?? null) ? $v : null);
+        $minLength = \array_key_exists('minLength', $data) && null === $data['minLength'] ? JsonNull::VALUE : (null === ($v = $data['minLength'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('StringType.minLength must be an integer.')));
+        $maxLength = \array_key_exists('maxLength', $data) && null === $data['maxLength'] ? JsonNull::VALUE : (null === ($v = $data['maxLength'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('StringType.maxLength must be an integer.')));
+        $pattern = \array_key_exists('pattern', $data) && null === $data['pattern'] ? JsonNull::VALUE : (null === ($v = $data['pattern'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('StringType.pattern must be a string.')));
+        $format = \array_key_exists('format', $data) && null === $data['format'] ? JsonNull::VALUE : (null === ($v = $data['format'] ?? null) ? null : (\is_string($v) ? (StringFormat::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('StringType.format must be a string.')));
+        $default = \array_key_exists('default', $data) && null === $data['default'] ? JsonNull::VALUE : (\is_string($v = $data['default'] ?? null) ? $v : null);
+        if (\array_key_exists('enum', $data) && null === $data['enum']) {
+            $enum = JsonNull::VALUE;
+        } else {
+            $enum = null;
+            if (null !== ($v = $data['enum'] ?? null)) {
+                if (!\is_array($v) || !array_is_list($v)) {
+                    throw new \InvalidArgumentException('StringType.enum must be an array.');
+                }
+                $enum = [];
+                foreach ($v as $item) {
+                    $enum[] = \is_string($item) ? $item : throw new \InvalidArgumentException('StringType.enum items must be a string.');
+                }
             }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        if (\array_key_exists('oneOf', $data) && null === $data['oneOf']) {
+            $oneOf = JsonNull::VALUE;
+        } else {
+            $oneOf = null;
+            if (null !== ($v = $data['oneOf'] ?? null)) {
+                if (!\is_array($v) || !array_is_list($v)) {
+                    throw new \InvalidArgumentException('StringType.oneOf must be an array.');
+                }
+                $oneOf = [];
+                foreach ($v as $item) {
+                    $oneOf[] = \is_array($item) ? EnumOption::fromArray($item) : throw new \InvalidArgumentException('StringType.oneOf items must be objects.');
+                }
+            }
+        }
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($title, $description, $minLength, $maxLength, $pattern, $format, $default, $enum, $oneOf, $meta);
     }
@@ -91,15 +115,15 @@ final class StringType extends ElicitationPropertySchema
     public function jsonSerialize(): array
     {
         return ['type' => 'string']
-            + (null !== $this->title ? ['title' => $this->title] : [])
-            + (null !== $this->description ? ['description' => $this->description] : [])
-            + (null !== $this->minLength ? ['minLength' => $this->minLength] : [])
-            + (null !== $this->maxLength ? ['maxLength' => $this->maxLength] : [])
-            + (null !== $this->pattern ? ['pattern' => $this->pattern] : [])
-            + (null !== $this->format ? ['format' => ($this->format instanceof StringFormat ? $this->format->value : $this->format)] : [])
-            + (null !== $this->default ? ['default' => $this->default] : [])
-            + (null !== $this->enum ? ['enum' => $this->enum] : [])
-            + (null !== $this->oneOf ? ['oneOf' => array_map(static fn (EnumOption $item): array => $item->jsonSerialize(), $this->oneOf)] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->title ? ['title' => ($this->title instanceof JsonNull ? null : $this->title)] : [])
+            + (null !== $this->description ? ['description' => ($this->description instanceof JsonNull ? null : $this->description)] : [])
+            + (null !== $this->minLength ? ['minLength' => ($this->minLength instanceof JsonNull ? null : $this->minLength)] : [])
+            + (null !== $this->maxLength ? ['maxLength' => ($this->maxLength instanceof JsonNull ? null : $this->maxLength)] : [])
+            + (null !== $this->pattern ? ['pattern' => ($this->pattern instanceof JsonNull ? null : $this->pattern)] : [])
+            + (null !== $this->format ? ['format' => ($this->format instanceof JsonNull ? null : ($this->format instanceof StringFormat ? $this->format->value : $this->format))] : [])
+            + (null !== $this->default ? ['default' => ($this->default instanceof JsonNull ? null : $this->default)] : [])
+            + (null !== $this->enum ? ['enum' => ($this->enum instanceof JsonNull ? null : $this->enum)] : [])
+            + (null !== $this->oneOf ? ['oneOf' => ($this->oneOf instanceof JsonNull ? null : array_map(static fn (EnumOption $item): array => $item->jsonSerialize(), $this->oneOf))] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

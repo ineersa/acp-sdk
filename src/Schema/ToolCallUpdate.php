@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * An update to an existing tool call. Used to report progress and results as tools execute. All fields except the tool call ID are optional - only changed fields need to be included. See protocol docs: [Updating](https://agentclientprotocol.com/protocol/v1/tool-calls#updating).
  *
@@ -17,29 +19,44 @@ namespace Ineersa\AcpSdk\Schema;
 final class ToolCallUpdate implements \JsonSerializable
 {
     /**
-     * @param                             $toolCallId the ID of the tool call being updated
-     * @param                             $kind       Update the tool kind. Invalid values are treated as absent.
-     * @param                             $status     Update the execution status. Invalid values are treated as absent.
-     * @param                             $title      Update the human-readable title. Invalid values are treated as absent.
-     * @param                             $name       Update the programmatic name of the tool being invoked. This field is optional. Omitting it or sending `null` both mean that the existing name is left unchanged. Invalid values are treated as absent.
-     * @param list<ToolCallContent>|null  $content    Replace the content collection. Invalid items are dropped; an invalid array is treated as absent.
-     * @param list<ToolCallLocation>|null $locations  Replace the locations collection. Invalid items are dropped; an invalid array is treated as absent.
-     * @param                             $rawInput   Update the raw input. Invalid values are treated as absent.
-     * @param                             $rawOutput  Update the raw output. Invalid values are treated as absent.
-     * @param array<string, mixed>|null   $meta       The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                      $toolCallId the ID of the tool call being updated
+     * @param                                      $kind       Update the tool kind. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                      $status     Update the execution status. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                      $title      Update the human-readable title. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                      $name       Update the programmatic name of the tool being invoked. This field is optional. Omitting it or sending `null` both mean that the existing name is left unchanged. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param list<ToolCallContent>|JsonNull|null  $content    Replace the content collection. Invalid items are dropped; an invalid array is treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param list<ToolCallLocation>|JsonNull|null $locations  Replace the locations collection. Invalid items are dropped; an invalid array is treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                      $rawInput   Update the raw input. Invalid values are treated as absent.
+     * @param                                      $rawOutput  Update the raw output. Invalid values are treated as absent.
+     * @param array<string, mixed>|JsonNull|null   $meta       The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $toolCallId,
-        public readonly ToolKind|string|null $kind = null,
-        public readonly ToolCallStatus|string|null $status = null,
-        public readonly ?string $title = null,
-        public readonly ?string $name = null,
-        public readonly ?array $content = null,
-        public readonly ?array $locations = null,
+        public readonly ToolKind|string|JsonNull|null $kind = null,
+        public readonly ToolCallStatus|string|JsonNull|null $status = null,
+        public readonly string|JsonNull|null $title = null,
+        public readonly string|JsonNull|null $name = null,
+        public readonly array|JsonNull|null $content = null,
+        public readonly array|JsonNull|null $locations = null,
         public readonly mixed $rawInput = null,
         public readonly mixed $rawOutput = null,
-        public readonly ?array $meta = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'kind', 'status', 'title', 'name', 'content', 'locations', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -51,35 +68,43 @@ final class ToolCallUpdate implements \JsonSerializable
             throw new \InvalidArgumentException('ToolCallUpdate.toolCallId is required.');
         }
         $toolCallId = \is_string($v = $data['toolCallId'] ?? null) ? $v : throw new \InvalidArgumentException('ToolCallUpdate.toolCallId must be a string.');
-        $kind = \is_string($v = $data['kind'] ?? null) ? (ToolKind::tryFrom($v) ?? $v) : null;
-        $status = \is_string($v = $data['status'] ?? null) ? (ToolCallStatus::tryFrom($v) ?? $v) : null;
-        $title = \is_string($v = $data['title'] ?? null) ? $v : null;
-        $name = \is_string($v = $data['name'] ?? null) ? $v : null;
-        $content = null;
-        if (\is_array($v = $data['content'] ?? null) && array_is_list($v)) {
-            $content = [];
-            foreach ($v as $item) {
-                try {
-                    $content[] = \is_array($item) ? ToolCallContent::fromArray($item) : throw new \InvalidArgumentException('ToolCallUpdate.content items must be objects.');
-                } catch (\InvalidArgumentException) {
-                    continue;
+        $kind = \array_key_exists('kind', $data) && null === $data['kind'] ? JsonNull::VALUE : (\is_string($v = $data['kind'] ?? null) ? (ToolKind::tryFrom($v) ?? $v) : null);
+        $status = \array_key_exists('status', $data) && null === $data['status'] ? JsonNull::VALUE : (\is_string($v = $data['status'] ?? null) ? (ToolCallStatus::tryFrom($v) ?? $v) : null);
+        $title = \array_key_exists('title', $data) && null === $data['title'] ? JsonNull::VALUE : (\is_string($v = $data['title'] ?? null) ? $v : null);
+        $name = \array_key_exists('name', $data) && null === $data['name'] ? JsonNull::VALUE : (\is_string($v = $data['name'] ?? null) ? $v : null);
+        if (\array_key_exists('content', $data) && null === $data['content']) {
+            $content = JsonNull::VALUE;
+        } else {
+            $content = null;
+            if (\is_array($v = $data['content'] ?? null) && array_is_list($v)) {
+                $content = [];
+                foreach ($v as $item) {
+                    try {
+                        $content[] = \is_array($item) ? ToolCallContent::fromArray($item) : throw new \InvalidArgumentException('ToolCallUpdate.content items must be objects.');
+                    } catch (\InvalidArgumentException) {
+                        continue;
+                    }
                 }
             }
         }
-        $locations = null;
-        if (\is_array($v = $data['locations'] ?? null) && array_is_list($v)) {
-            $locations = [];
-            foreach ($v as $item) {
-                try {
-                    $locations[] = \is_array($item) ? ToolCallLocation::fromArray($item) : throw new \InvalidArgumentException('ToolCallUpdate.locations items must be objects.');
-                } catch (\InvalidArgumentException) {
-                    continue;
+        if (\array_key_exists('locations', $data) && null === $data['locations']) {
+            $locations = JsonNull::VALUE;
+        } else {
+            $locations = null;
+            if (\is_array($v = $data['locations'] ?? null) && array_is_list($v)) {
+                $locations = [];
+                foreach ($v as $item) {
+                    try {
+                        $locations[] = \is_array($item) ? ToolCallLocation::fromArray($item) : throw new \InvalidArgumentException('ToolCallUpdate.locations items must be objects.');
+                    } catch (\InvalidArgumentException) {
+                        continue;
+                    }
                 }
             }
         }
         $rawInput = $data['rawInput'] ?? null;
         $rawOutput = $data['rawOutput'] ?? null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($toolCallId, $kind, $status, $title, $name, $content, $locations, $rawInput, $rawOutput, $meta);
     }
@@ -90,14 +115,14 @@ final class ToolCallUpdate implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['toolCallId' => $this->toolCallId]
-            + (null !== $this->kind ? ['kind' => ($this->kind instanceof ToolKind ? $this->kind->value : $this->kind)] : [])
-            + (null !== $this->status ? ['status' => ($this->status instanceof ToolCallStatus ? $this->status->value : $this->status)] : [])
-            + (null !== $this->title ? ['title' => $this->title] : [])
-            + (null !== $this->name ? ['name' => $this->name] : [])
-            + (null !== $this->content ? ['content' => array_map(static fn (ToolCallContent $item): array|\stdClass => $item->jsonSerialize(), $this->content)] : [])
-            + (null !== $this->locations ? ['locations' => array_map(static fn (ToolCallLocation $item): array => $item->jsonSerialize(), $this->locations)] : [])
+            + (null !== $this->kind ? ['kind' => ($this->kind instanceof JsonNull ? null : ($this->kind instanceof ToolKind ? $this->kind->value : $this->kind))] : [])
+            + (null !== $this->status ? ['status' => ($this->status instanceof JsonNull ? null : ($this->status instanceof ToolCallStatus ? $this->status->value : $this->status))] : [])
+            + (null !== $this->title ? ['title' => ($this->title instanceof JsonNull ? null : $this->title)] : [])
+            + (null !== $this->name ? ['name' => ($this->name instanceof JsonNull ? null : $this->name)] : [])
+            + (null !== $this->content ? ['content' => ($this->content instanceof JsonNull ? null : array_map(static fn (ToolCallContent $item): array|\stdClass => $item->jsonSerialize(), $this->content))] : [])
+            + (null !== $this->locations ? ['locations' => ($this->locations instanceof JsonNull ? null : array_map(static fn (ToolCallLocation $item): array => $item->jsonSerialize(), $this->locations))] : [])
             + (null !== $this->rawInput ? ['rawInput' => $this->rawInput] : [])
             + (null !== $this->rawOutput ? ['rawOutput' => $this->rawOutput] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * A single entry in the execution plan. Represents a task or goal that the assistant intends to accomplish as part of fulfilling the user's request. See protocol docs: [Plan Entries](https://agentclientprotocol.com/protocol/v1/agent-plan#plan-entries).
  *
@@ -17,17 +19,32 @@ namespace Ineersa\AcpSdk\Schema;
 final class PlanEntry implements \JsonSerializable
 {
     /**
-     * @param                           $content  human-readable description of what this task aims to accomplish
-     * @param                           $priority The relative importance of this task. Used to indicate which tasks are most critical to the overall goal.
-     * @param                           $status   current execution status of this task
-     * @param array<string, mixed>|null $meta     The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $content  human-readable description of what this task aims to accomplish
+     * @param                                    $priority The relative importance of this task. Used to indicate which tasks are most critical to the overall goal.
+     * @param                                    $status   current execution status of this task
+     * @param array<string, mixed>|JsonNull|null $meta     The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $content,
         public readonly PlanEntryPriority|string $priority,
         public readonly PlanEntryStatus|string $status,
-        public readonly ?array $meta = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -47,7 +64,7 @@ final class PlanEntry implements \JsonSerializable
             throw new \InvalidArgumentException('PlanEntry.status is required.');
         }
         $status = \is_string($v = $data['status'] ?? null) ? (PlanEntryStatus::tryFrom($v) ?? $v) : throw new \InvalidArgumentException('PlanEntry.status must be a string.');
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($content, $priority, $status, $meta);
     }
@@ -58,6 +75,6 @@ final class PlanEntry implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['content' => $this->content, 'priority' => ($this->priority instanceof PlanEntryPriority ? $this->priority->value : $this->priority), 'status' => ($this->status instanceof PlanEntryStatus ? $this->status->value : $this->status)]
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

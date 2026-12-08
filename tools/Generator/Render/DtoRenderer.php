@@ -60,7 +60,7 @@ final class DtoRenderer
             $params = [];
             $tags = [];
             foreach ($order as $p) {
-                $params[] = '    public readonly '.Types::nativeType($p).' $'.$p->name.($p->optional() ? ' = null' : '');
+                $params[] = '    public readonly '.Types::nativeType($p).' $'.$p->name.($p->omittable() ? ' = null' : '');
                 $paramTag = Types::paramTag($p);
                 if (null !== $paramTag) {
                     $tags[] = $paramTag;
@@ -72,6 +72,9 @@ final class DtoRenderer
                 $tags[] = ['hint' => 'array<string, mixed>', 'var' => '$additional', 'desc' => 'Properties outside this variant\'s schema, kept verbatim'];
             }
             $members[] = ([] !== $tags ? Text::docblock(Text::alignParams($tags))."\n" : '')."public function __construct(\n".implode(",\n", $params).",\n) {\n}";
+        }
+        if (null !== $wasNull = self::wasNull($order)) {
+            $members[] = $wasNull;
         }
 
         $parse = [];
@@ -93,8 +96,13 @@ final class DtoRenderer
             $required[] = var_export($tag[0], true).' => '.var_export($tag[1], true);
         }
         foreach ($order as $p) {
-            $entry = var_export($p->json, true).' => '.Types::serializeExpr($p->type, '$this->'.$p->name, $model);
-            if (!$p->optional()) {
+            $value = Types::serializeExpr($p->type, '$this->'.$p->name, $model);
+            if ($p->keepsNull()) {
+                // the marker goes out as the null the peer wrote
+                $value = "(\$this->{$p->name} instanceof JsonNull ? null : {$value})";
+            }
+            $entry = var_export($p->json, true).' => '.$value;
+            if (!$p->omittable()) {
                 $required[] = $entry;
 
                 continue;
@@ -114,7 +122,7 @@ final class DtoRenderer
         if (1 === \count($terms) && [] === $required && !$additional && str_starts_with($expression, '(')) {
             $expression = substr($expression, 1, -1);
         }
-        if (null === $tag && [] === array_filter($order, static fn (Property $p): bool => !$p->optional())) {
+        if (null === $tag && [] === array_filter($order, static fn (Property $p): bool => !$p->omittable())) {
             // without a required property the result may be empty, and an empty object must serialize as {} rather than []
             $members[] = "/**\n * @return array<string, mixed>|\\stdClass\n */\npublic function jsonSerialize(): array|\\stdClass\n{\n    \$data = {$expression};\n\n    return [] === \$data ? new \\stdClass() : \$data;\n}";
         } else {
@@ -122,6 +130,36 @@ final class DtoRenderer
         }
 
         return Text::docblock($doc)."\nfinal class {$name}".(null !== $extends ? " extends {$extends}" : ' implements \\JsonSerializable')."\n{\n".Text::indent(implode("\n\n", $members))."\n}\n";
+    }
+
+    /**
+     * The method that tells a null the peer wrote from an omitted member, for a class with a property that may be
+     * null; null for the others.
+     *
+     * @param list<Property> $props
+     */
+    private static function wasNull(array $props): ?string
+    {
+        // by the kind of the property, in the order of the first property of each kind: a member that may be omitted
+        // holds the marker when the peer wrote null; a member that is always written holds the null itself
+        $kinds = [];
+        foreach ($props as $p) {
+            if ($p->keepsNull()) {
+                $kinds['$this->{$property} instanceof JsonNull'][] = var_export($p->name, true);
+            } elseif ($p->required && $p->nullable) {
+                $kinds['null === $this->{$property}'][] = var_export($p->name, true);
+            }
+        }
+        if ([] === $kinds) {
+            return null;
+        }
+        $arms = [];
+        foreach ($kinds as $expression => $names) {
+            $arms[] = '        '.implode(', ', $names)." => {$expression},";
+        }
+        $arms[] = "        default => throw new \\InvalidArgumentException(\$property.' is not a nullable property of '.self::class.'.'),";
+
+        return "/**\n * Whether the property came as an explicit null, which jsonSerialize() writes as null again.\n *\n * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.\n *\n * @throws \\InvalidArgumentException when the property is not one of this class's nullable ones\n */\npublic function wasNull(string \$property): bool\n{\n    return match (\$property) {\n".implode("\n", $arms)."\n    };\n}";
     }
 
     private function __construct()

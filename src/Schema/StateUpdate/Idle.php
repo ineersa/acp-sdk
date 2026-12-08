@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\StateUpdate;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\Error;
 use Ineersa\AcpSdk\Schema\StateUpdate;
 
@@ -22,15 +23,30 @@ use Ineersa\AcpSdk\Schema\StateUpdate;
 final class Idle extends StateUpdate
 {
     /**
-     * @param array<string, mixed>|null $meta       The _meta property is reserved by ACP for additional metadata. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` mean no metadata for this state snapshot. Invalid values are treated as absent.
-     * @param                           $stopReason Why foreground work stopped. The value selects one of this type's variants, which may add fields of their own. Optional. Omitted or `null` both mean the agent is not reporting a stop reason. See protocol docs: [Work state](https://agentclientprotocol.com/protocol/v1/subagents#work-state). Invalid values are treated as absent.
-     * @param                           $error      The failure, as a JSON-RPC error object. Optional. Omitted or `null` both mean the agent is not reporting failure details. Agents SHOULD include it. Invalid values are treated as absent.
+     * @param array<string, mixed>|JsonNull|null $meta       The _meta property is reserved by ACP for additional metadata. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` mean no metadata for this state snapshot. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $stopReason Why foreground work stopped. The value selects one of this type's variants, which may add fields of their own. Optional. Omitted or `null` both mean the agent is not reporting a stop reason. See protocol docs: [Work state](https://agentclientprotocol.com/protocol/v1/subagents#work-state). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $error      The failure, as a JSON-RPC error object. Optional. Omitted or `null` both mean the agent is not reporting failure details. Agents SHOULD include it. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
-        public readonly ?array $meta = null,
-        public readonly ?string $stopReason = null,
-        public readonly ?Error $error = null,
+        public readonly array|JsonNull|null $meta = null,
+        public readonly string|JsonNull|null $stopReason = null,
+        public readonly Error|JsonNull|null $error = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'meta', 'stopReason', 'error' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -38,12 +54,16 @@ final class Idle extends StateUpdate
      */
     public static function fromArray(array $data): self
     {
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
-        $stopReason = \is_string($v = $data['stopReason'] ?? null) ? $v : null;
-        try {
-            $error = null === ($v = $data['error'] ?? null) ? null : (\is_array($v) ? Error::fromArray($v) : throw new \InvalidArgumentException('Idle.error must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $error = null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
+        $stopReason = \array_key_exists('stopReason', $data) && null === $data['stopReason'] ? JsonNull::VALUE : (\is_string($v = $data['stopReason'] ?? null) ? $v : null);
+        if (\array_key_exists('error', $data) && null === $data['error']) {
+            $error = JsonNull::VALUE;
+        } else {
+            try {
+                $error = null === ($v = $data['error'] ?? null) ? null : (\is_array($v) ? Error::fromArray($v) : throw new \InvalidArgumentException('Idle.error must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $error = null;
+            }
         }
 
         return new self($meta, $stopReason, $error);
@@ -55,8 +75,8 @@ final class Idle extends StateUpdate
     public function jsonSerialize(): array
     {
         return ['state' => 'idle']
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : [])
-            + (null !== $this->stopReason ? ['stopReason' => $this->stopReason] : [])
-            + (null !== $this->error ? ['error' => $this->error->jsonSerialize()] : []);
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : [])
+            + (null !== $this->stopReason ? ['stopReason' => ($this->stopReason instanceof JsonNull ? null : $this->stopReason)] : [])
+            + (null !== $this->error ? ['error' => ($this->error instanceof JsonNull ? null : $this->error->jsonSerialize())] : []);
     }
 }

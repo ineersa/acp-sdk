@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * File system capabilities that a client may support. See protocol docs: [FileSystem](https://agentclientprotocol.com/protocol/v1/initialization#filesystem).
  *
@@ -17,15 +19,30 @@ namespace Ineersa\AcpSdk\Schema;
 final class FileSystemCapabilities implements \JsonSerializable
 {
     /**
-     * @param                           $readTextFile  Whether the Client supports `fs/read_text_file` requests. Default: `false`. Invalid values are treated as absent.
-     * @param                           $writeTextFile Whether the Client supports `fs/write_text_file` requests. Default: `false`. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta          The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $readTextFile  Whether the Client supports `fs/read_text_file` requests. Default: `false`. Invalid values are treated as absent.
+     * @param                                    $writeTextFile Whether the Client supports `fs/write_text_file` requests. Default: `false`. Invalid values are treated as absent.
+     * @param array<string, mixed>|JsonNull|null $meta          The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly ?bool $readTextFile = null,
         public readonly ?bool $writeTextFile = null,
-        public readonly ?array $meta = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -35,7 +52,7 @@ final class FileSystemCapabilities implements \JsonSerializable
     {
         $readTextFile = \is_bool($v = $data['readTextFile'] ?? null) ? $v : null;
         $writeTextFile = \is_bool($v = $data['writeTextFile'] ?? null) ? $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($readTextFile, $writeTextFile, $meta);
     }
@@ -47,7 +64,7 @@ final class FileSystemCapabilities implements \JsonSerializable
     {
         $data = (null !== $this->readTextFile ? ['readTextFile' => $this->readTextFile] : [])
             + (null !== $this->writeTextFile ? ['writeTextFile' => $this->writeTextFile] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
 
         return [] === $data ? new \stdClass() : $data;
     }

@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\McpServer;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\HttpHeader;
 use Ineersa\AcpSdk\Schema\McpServer;
 
@@ -22,17 +23,32 @@ use Ineersa\AcpSdk\Schema\McpServer;
 final class Sse extends McpServer
 {
     /**
-     * @param                           $name    human-readable name identifying this MCP server
-     * @param                           $url     URL to the MCP server
-     * @param list<HttpHeader>          $headers HTTP headers to set when making requests to the MCP server. `null` or a missing value is treated as an empty list.
-     * @param array<string, mixed>|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $name    human-readable name identifying this MCP server
+     * @param                                    $url     URL to the MCP server
+     * @param list<HttpHeader>                   $headers HTTP headers to set when making requests to the MCP server. `null` or a missing value is treated as an empty list.
+     * @param array<string, mixed>|JsonNull|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $name,
         public readonly string $url,
         public readonly array $headers,
-        public readonly ?array $meta = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -57,7 +73,7 @@ final class Sse extends McpServer
                 $headers[] = \is_array($item) ? HttpHeader::fromArray($item) : throw new \InvalidArgumentException('Sse.headers items must be objects.');
             }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($name, $url, $headers, $meta);
     }
@@ -68,6 +84,6 @@ final class Sse extends McpServer
     public function jsonSerialize(): array
     {
         return ['type' => 'sse', 'name' => $this->name, 'url' => $this->url, 'headers' => array_map(static fn (HttpHeader $item): array => $item->jsonSerialize(), $this->headers)]
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

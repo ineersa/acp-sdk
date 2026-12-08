@@ -39,7 +39,7 @@ final class Types
     private const array NAMES = ['string' => 'a string', 'int' => 'an integer', 'number' => 'a number', 'bool' => 'a boolean', 'array' => 'an array'];
 
     /**
-     * Required properties first (so that constructor arguments stay positional), then optional ones.
+     * Properties whose member may be left out come last, so that constructor arguments stay positional.
      *
      * @param list<Property> $props
      *
@@ -47,8 +47,8 @@ final class Types
      */
     public static function orderedProps(array $props): array
     {
-        return array_values([...array_filter($props, static fn (Property $p): bool => !$p->optional()),
-            ...array_filter($props, static fn (Property $p): bool => $p->optional()),
+        return array_values([...array_filter($props, static fn (Property $p): bool => !$p->omittable()),
+            ...array_filter($props, static fn (Property $p): bool => $p->omittable()),
         ]);
     }
 
@@ -57,6 +57,11 @@ final class Types
         $type = self::php($p->type);
         if (!$p->optional() || 'mixed' === $type) {
             return $type;
+        }
+        if ($p->keepsNull()) {
+            // null is an omitted member and JsonNull::VALUE an explicit one: no `?` shorthand says both. Null comes
+            // last, as php-cs-fixer orders a union type.
+            return $type.'|JsonNull|null';
         }
 
         // `?` cannot prefix a union type
@@ -117,14 +122,25 @@ final class Types
         if ($p->defaultOnNull) {
             $notes[] = ($p->optional() ? '`null` is treated as ' : '`null` or a missing value is treated as ').($p->type instanceof MapType ? 'an empty map' : 'an empty list').'.';
         }
+        if ($p->keepsNull()) {
+            $notes[] = 'A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.';
+        }
+        if ($p->required && $p->nullable) {
+            $notes[] = 'A `null` is allowed and is written as `null`: the member itself is required.';
+        }
         $text = trim(Text::collapse($p->description));
         if ([] !== $notes) {
             $text = '' === $text ? implode(' ', $notes) : (preg_match('/[.!?]$/', $text) ? $text : $text.'.').' '.implode(' ', $notes);
         }
 
-        $type = self::doc($p->type).($p->optional() && !$p->type instanceof MixedType ? '|null' : '');
-        $native = self::php($p->type);
-        $sameType = $type === $native || $type === $native.'|null';
+        $suffix = match (true) {
+            !$p->optional() || $p->type instanceof MixedType => '',
+            $p->keepsNull() => '|JsonNull|null',
+            default => '|null',
+        };
+        $type = self::doc($p->type).$suffix;
+        // a list or a map is documented more precisely than the native `array`
+        $sameType = self::php($p->type).$suffix === $type;
         $tag = ['hint' => $sameType ? '' : $type, 'var' => '$'.$p->name, 'desc' => Text::annotationDesc($text)];
 
         return '' === $tag['desc'] && '' === $tag['hint'] ? null : $tag;
@@ -256,8 +272,8 @@ final class Types
         if (!$info instanceof ObjectDefinition) {
             Assert::fail($class, 'cannot be serialized');
         }
-        // without a required property the serialized object may be empty, and an empty object is a stdClass
-        $optional = array_filter($model->propertiesOf($class), static fn (Property $p): bool => !$p->optional());
+        // without a property that is always written the serialized object may be empty, and an empty one is a stdClass
+        $optional = array_filter($model->propertiesOf($class), static fn (Property $p): bool => !$p->omittable());
 
         return [] === $optional ? 'array|\\stdClass' : 'array';
     }

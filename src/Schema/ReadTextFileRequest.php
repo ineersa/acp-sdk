@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Request to read content from a text file. Only available if the client supports the `fs.readTextFile` capability.
  *
@@ -21,19 +23,34 @@ final class ReadTextFileRequest implements \JsonSerializable
     public const string SIDE = 'client';
 
     /**
-     * @param                           $sessionId the session ID for this request
-     * @param                           $path      absolute path to the file to read
-     * @param                           $line      line number to start reading from (1-based)
-     * @param                           $limit     maximum number of lines to read
-     * @param array<string, mixed>|null $meta      The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $sessionId the session ID for this request
+     * @param                                    $path      absolute path to the file to read
+     * @param                                    $line      Line number to start reading from (1-based). A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $limit     Maximum number of lines to read. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta      The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $sessionId,
         public readonly string $path,
-        public readonly ?int $line = null,
-        public readonly ?int $limit = null,
-        public readonly ?array $meta = null,
+        public readonly int|JsonNull|null $line = null,
+        public readonly int|JsonNull|null $limit = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'line', 'limit', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -49,9 +66,9 @@ final class ReadTextFileRequest implements \JsonSerializable
             throw new \InvalidArgumentException('ReadTextFileRequest.path is required.');
         }
         $path = \is_string($v = $data['path'] ?? null) ? $v : throw new \InvalidArgumentException('ReadTextFileRequest.path must be a string.');
-        $line = null === ($v = $data['line'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('ReadTextFileRequest.line must be an integer.'));
-        $limit = null === ($v = $data['limit'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('ReadTextFileRequest.limit must be an integer.'));
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $line = \array_key_exists('line', $data) && null === $data['line'] ? JsonNull::VALUE : (null === ($v = $data['line'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('ReadTextFileRequest.line must be an integer.')));
+        $limit = \array_key_exists('limit', $data) && null === $data['limit'] ? JsonNull::VALUE : (null === ($v = $data['limit'] ?? null) ? null : ((\is_int($v) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('ReadTextFileRequest.limit must be an integer.')));
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($sessionId, $path, $line, $limit, $meta);
     }
@@ -62,8 +79,8 @@ final class ReadTextFileRequest implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['sessionId' => $this->sessionId, 'path' => $this->path]
-            + (null !== $this->line ? ['line' => $this->line] : [])
-            + (null !== $this->limit ? ['limit' => $this->limit] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->line ? ['line' => ($this->line instanceof JsonNull ? null : $this->line)] : [])
+            + (null !== $this->limit ? ['limit' => ($this->limit instanceof JsonNull ? null : $this->limit)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

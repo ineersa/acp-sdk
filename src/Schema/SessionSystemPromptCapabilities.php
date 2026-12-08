@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Capabilities for client-provided system prompts. Supplying `{}` means the agent supports `systemPrompt` on session lifecycle requests in `append` mode.
  *
@@ -17,13 +19,28 @@ namespace Ineersa\AcpSdk\Schema;
 final class SessionSystemPromptCapabilities implements \JsonSerializable
 {
     /**
-     * @param                           $mode Delivery modes the agent supports in addition to `append`. Optional. Omitted or `null` both mean the agent supports only `append`. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $mode Delivery modes the agent supports in addition to `append`. Optional. Omitted or `null` both mean the agent supports only `append`. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
-        public readonly ?SessionSystemPromptModeCapabilities $mode = null,
-        public readonly ?array $meta = null,
+        public readonly SessionSystemPromptModeCapabilities|JsonNull|null $mode = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'mode', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -31,12 +48,16 @@ final class SessionSystemPromptCapabilities implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
-        try {
-            $mode = null === ($v = $data['mode'] ?? null) ? null : (\is_array($v) ? SessionSystemPromptModeCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionSystemPromptCapabilities.mode must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $mode = null;
+        if (\array_key_exists('mode', $data) && null === $data['mode']) {
+            $mode = JsonNull::VALUE;
+        } else {
+            try {
+                $mode = null === ($v = $data['mode'] ?? null) ? null : (\is_array($v) ? SessionSystemPromptModeCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionSystemPromptCapabilities.mode must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $mode = null;
+            }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($mode, $meta);
     }
@@ -46,8 +67,8 @@ final class SessionSystemPromptCapabilities implements \JsonSerializable
      */
     public function jsonSerialize(): array|\stdClass
     {
-        $data = (null !== $this->mode ? ['mode' => $this->mode->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+        $data = (null !== $this->mode ? ['mode' => ($this->mode instanceof JsonNull ? null : $this->mode->jsonSerialize())] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
 
         return [] === $data ? new \stdClass() : $data;
     }

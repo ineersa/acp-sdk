@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * A file location being accessed or modified by a tool. Enables clients to implement "follow-along" features that track which files the agent is working with in real-time. See protocol docs: [Following the Agent](https://agentclientprotocol.com/protocol/v1/tool-calls#following-the-agent).
  *
@@ -17,15 +19,30 @@ namespace Ineersa\AcpSdk\Schema;
 final class ToolCallLocation implements \JsonSerializable
 {
     /**
-     * @param                           $path the absolute file path being accessed or modified
-     * @param                           $line Optional 1-based line number within the file. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $path the absolute file path being accessed or modified
+     * @param                                    $line Optional 1-based line number within the file. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $path,
-        public readonly ?int $line = null,
-        public readonly ?array $meta = null,
+        public readonly int|JsonNull|null $line = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'line', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -37,8 +54,8 @@ final class ToolCallLocation implements \JsonSerializable
             throw new \InvalidArgumentException('ToolCallLocation.path is required.');
         }
         $path = \is_string($v = $data['path'] ?? null) ? $v : throw new \InvalidArgumentException('ToolCallLocation.path must be a string.');
-        $line = (\is_int($v = $data['line'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $line = \array_key_exists('line', $data) && null === $data['line'] ? JsonNull::VALUE : ((\is_int($v = $data['line'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : null);
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($path, $line, $meta);
     }
@@ -49,7 +66,7 @@ final class ToolCallLocation implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['path' => $this->path]
-            + (null !== $this->line ? ['line' => $this->line] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->line ? ['line' => ($this->line instanceof JsonNull ? null : $this->line)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

@@ -9,8 +9,10 @@
 
 namespace Ineersa\AcpSdk\Tests\Unit\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\CompactionCapabilities;
 use Ineersa\AcpSdk\Schema\ContentBlock\Text;
+use Ineersa\AcpSdk\Schema\InitializeRequest;
 use Ineersa\AcpSdk\Schema\McpServer;
 use Ineersa\AcpSdk\Schema\McpServer\Http;
 use Ineersa\AcpSdk\Schema\NewSessionRequest;
@@ -39,7 +41,8 @@ final class ToleranceTest extends TestCase
         // a non-object and a known variant that fails its own validation
         $update = ToolCallUpdate::fromArray(['toolCallId' => 'call_1', 'content' => [['type' => 'content', 'content' => ['type' => 'text', 'text' => 'kept']], 'junk', ['type' => 'content']]]);
 
-        $this->assertNotNull($update->content);
+        // not `null !== $update->content`: a null the peer wrote is kept as a marker, which is not null either
+        $this->assertIsList($update->content);
         $this->assertCount(1, $update->content);
         $this->assertInstanceOf(Content::class, $update->content[0]);
         $this->assertInstanceOf(Text::class, $update->content[0]->content);
@@ -108,11 +111,15 @@ final class ToleranceTest extends TestCase
         $this->assertSame(['toolCallId' => 'call_1'], $update->jsonSerialize());
     }
 
-    public function testNullOptionalPropertiesAreOmitted(): void
+    public function testANullIsKeptWhereTheSchemaAllowsItAndReadAsOmittedWhereItDoesNot(): void
     {
-        $update = ToolCallUpdate::fromArray(['toolCallId' => 'call_1', 'title' => null, '_meta' => null]);
+        // clientCapabilities may not be null, clientInfo may: a null the peer wrote is an omitted member on the one,
+        // and is kept as the marker on the other, to be written as null again
+        $request = InitializeRequest::fromArray(['protocolVersion' => 1, 'clientCapabilities' => null, 'clientInfo' => null]);
 
-        $this->assertSame(['toolCallId' => 'call_1'], $update->jsonSerialize());
+        $this->assertNull($request->clientCapabilities);
+        $this->assertSame(JsonNull::VALUE, $request->clientInfo);
+        $this->assertSame(['protocolVersion' => 1, 'clientInfo' => null], $request->jsonSerialize());
     }
 
     public function testEmptyMetaSerializesAsEmptyObject(): void

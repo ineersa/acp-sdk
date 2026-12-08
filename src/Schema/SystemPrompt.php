@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Client-provided system-level instructions for a session. Clients MUST only send this when the Agent advertises `sessionCapabilities.systemPrompt`. Agents that cannot apply it, for example because of an unadvertised mode or an unsupported content block type, MUST return an error instead of creating, loading, or resuming the session.
  *
@@ -17,15 +19,30 @@ namespace Ineersa\AcpSdk\Schema;
 final class SystemPrompt implements \JsonSerializable
 {
     /**
-     * @param                           $mode    How the Agent combines `content` with its own instructions. Required. Agents MUST return an error for a mode they do not support rather than treating it as `append` or `override`.
-     * @param list<ContentBlock>        $content The system prompt content. Agents advertising the capability MUST accept `text` content blocks. Clients MUST NOT send other content block types until a future capability allows them, and Agents MUST return an error for content blocks they do not support. Clients MUST NOT send an empty array. Agents MAY reject one with `-32602` without creating, loading, or resuming the session.
-     * @param array<string, mixed>|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $mode    How the Agent combines `content` with its own instructions. Required. Agents MUST return an error for a mode they do not support rather than treating it as `append` or `override`.
+     * @param list<ContentBlock>                 $content The system prompt content. Agents advertising the capability MUST accept `text` content blocks. Clients MUST NOT send other content block types until a future capability allows them, and Agents MUST return an error for content blocks they do not support. Clients MUST NOT send an empty array. Agents MAY reject one with `-32602` without creating, loading, or resuming the session.
+     * @param array<string, mixed>|JsonNull|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly SystemPromptMode|string $mode,
         public readonly array $content,
-        public readonly ?array $meta = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -48,7 +65,7 @@ final class SystemPrompt implements \JsonSerializable
         foreach ($v as $item) {
             $content[] = \is_array($item) ? ContentBlock::fromArray($item) : throw new \InvalidArgumentException('SystemPrompt.content items must be objects.');
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($mode, $content, $meta);
     }
@@ -59,6 +76,6 @@ final class SystemPrompt implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['mode' => ($this->mode instanceof SystemPromptMode ? $this->mode->value : $this->mode), 'content' => array_map(static fn (ContentBlock $item): array|\stdClass => $item->jsonSerialize(), $this->content)]
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

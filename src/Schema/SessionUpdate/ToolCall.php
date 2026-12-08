@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\SessionUpdate;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\SessionUpdate;
 use Ineersa\AcpSdk\Schema\ToolCallContent;
 use Ineersa\AcpSdk\Schema\ToolCallLocation;
@@ -25,29 +26,44 @@ use Ineersa\AcpSdk\Schema\ToolKind;
 final class ToolCall extends SessionUpdate
 {
     /**
-     * @param                             $toolCallId unique identifier for this tool call within the session
-     * @param                             $title      human-readable title describing what the tool is doing
-     * @param                             $name       Programmatic name of the tool being invoked. This field is optional. Omitting it or sending `null` both mean that no tool name is available. Invalid values are treated as absent.
-     * @param                             $kind       The category of tool being invoked. Helps clients choose appropriate icons and UI treatment. Invalid values are treated as absent.
-     * @param                             $status     Current execution status of the tool call. Invalid values are treated as absent.
-     * @param list<ToolCallContent>|null  $content    Content produced by the tool call. Invalid items are dropped; an invalid array is treated as absent.
-     * @param list<ToolCallLocation>|null $locations  File locations affected by this tool call. Enables "follow-along" features in clients. Invalid items are dropped; an invalid array is treated as absent.
-     * @param                             $rawInput   Raw input parameters sent to the tool. Invalid values are treated as absent.
-     * @param                             $rawOutput  Raw output returned by the tool. Invalid values are treated as absent.
-     * @param array<string, mixed>|null   $meta       The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $toolCallId unique identifier for this tool call within the session
+     * @param                                    $title      human-readable title describing what the tool is doing
+     * @param                                    $name       Programmatic name of the tool being invoked. This field is optional. Omitting it or sending `null` both mean that no tool name is available. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $kind       The category of tool being invoked. Helps clients choose appropriate icons and UI treatment. Invalid values are treated as absent.
+     * @param                                    $status     Current execution status of the tool call. Invalid values are treated as absent.
+     * @param list<ToolCallContent>|null         $content    Content produced by the tool call. Invalid items are dropped; an invalid array is treated as absent.
+     * @param list<ToolCallLocation>|null        $locations  File locations affected by this tool call. Enables "follow-along" features in clients. Invalid items are dropped; an invalid array is treated as absent.
+     * @param                                    $rawInput   Raw input parameters sent to the tool. Invalid values are treated as absent.
+     * @param                                    $rawOutput  Raw output returned by the tool. Invalid values are treated as absent.
+     * @param array<string, mixed>|JsonNull|null $meta       The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $toolCallId,
         public readonly string $title,
-        public readonly ?string $name = null,
+        public readonly string|JsonNull|null $name = null,
         public readonly ToolKind|string|null $kind = null,
         public readonly ToolCallStatus|string|null $status = null,
         public readonly ?array $content = null,
         public readonly ?array $locations = null,
         public readonly mixed $rawInput = null,
         public readonly mixed $rawOutput = null,
-        public readonly ?array $meta = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'name', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -63,7 +79,7 @@ final class ToolCall extends SessionUpdate
             throw new \InvalidArgumentException('ToolCall.title is required.');
         }
         $title = \is_string($v = $data['title'] ?? null) ? $v : throw new \InvalidArgumentException('ToolCall.title must be a string.');
-        $name = \is_string($v = $data['name'] ?? null) ? $v : null;
+        $name = \array_key_exists('name', $data) && null === $data['name'] ? JsonNull::VALUE : (\is_string($v = $data['name'] ?? null) ? $v : null);
         $kind = \is_string($v = $data['kind'] ?? null) ? (ToolKind::tryFrom($v) ?? $v) : null;
         $status = \is_string($v = $data['status'] ?? null) ? (ToolCallStatus::tryFrom($v) ?? $v) : null;
         $content = null;
@@ -90,7 +106,7 @@ final class ToolCall extends SessionUpdate
         }
         $rawInput = $data['rawInput'] ?? null;
         $rawOutput = $data['rawOutput'] ?? null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($toolCallId, $title, $name, $kind, $status, $content, $locations, $rawInput, $rawOutput, $meta);
     }
@@ -101,13 +117,13 @@ final class ToolCall extends SessionUpdate
     public function jsonSerialize(): array
     {
         return ['sessionUpdate' => 'tool_call', 'toolCallId' => $this->toolCallId, 'title' => $this->title]
-            + (null !== $this->name ? ['name' => $this->name] : [])
+            + (null !== $this->name ? ['name' => ($this->name instanceof JsonNull ? null : $this->name)] : [])
             + (null !== $this->kind ? ['kind' => ($this->kind instanceof ToolKind ? $this->kind->value : $this->kind)] : [])
             + (null !== $this->status ? ['status' => ($this->status instanceof ToolCallStatus ? $this->status->value : $this->status)] : [])
             + (null !== $this->content ? ['content' => array_map(static fn (ToolCallContent $item): array|\stdClass => $item->jsonSerialize(), $this->content)] : [])
             + (null !== $this->locations ? ['locations' => array_map(static fn (ToolCallLocation $item): array => $item->jsonSerialize(), $this->locations)] : [])
             + (null !== $this->rawInput ? ['rawInput' => $this->rawInput] : [])
             + (null !== $this->rawOutput ? ['rawOutput' => $this->rawOutput] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

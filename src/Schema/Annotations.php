@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Optional annotations for the client. The client can use annotations to inform how objects are used or displayed.
  *
@@ -17,17 +19,32 @@ namespace Ineersa\AcpSdk\Schema;
 final class Annotations implements \JsonSerializable
 {
     /**
-     * @param list<Role|string>|null    $audience     Intended recipients for this content, such as the user or assistant. Invalid items are dropped; an invalid array is treated as absent.
-     * @param                           $lastModified Timestamp indicating when the underlying resource was last modified. Invalid values are treated as absent.
-     * @param                           $priority     Relative importance of this content when clients choose what to surface. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta         The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param list<Role|string>|JsonNull|null    $audience     Intended recipients for this content, such as the user or assistant. Invalid items are dropped; an invalid array is treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $lastModified Timestamp indicating when the underlying resource was last modified. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $priority     Relative importance of this content when clients choose what to surface. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta         The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
-        public readonly ?array $audience = null,
-        public readonly ?string $lastModified = null,
-        public readonly int|float|null $priority = null,
-        public readonly ?array $meta = null,
+        public readonly array|JsonNull|null $audience = null,
+        public readonly string|JsonNull|null $lastModified = null,
+        public readonly int|float|JsonNull|null $priority = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'audience', 'lastModified', 'priority', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -35,20 +52,24 @@ final class Annotations implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
-        $audience = null;
-        if (\is_array($v = $data['audience'] ?? null) && array_is_list($v)) {
-            $audience = [];
-            foreach ($v as $item) {
-                try {
-                    $audience[] = \is_string($item) ? (Role::tryFrom($item) ?? $item) : throw new \InvalidArgumentException('Annotations.audience items must be a string.');
-                } catch (\InvalidArgumentException) {
-                    continue;
+        if (\array_key_exists('audience', $data) && null === $data['audience']) {
+            $audience = JsonNull::VALUE;
+        } else {
+            $audience = null;
+            if (\is_array($v = $data['audience'] ?? null) && array_is_list($v)) {
+                $audience = [];
+                foreach ($v as $item) {
+                    try {
+                        $audience[] = \is_string($item) ? (Role::tryFrom($item) ?? $item) : throw new \InvalidArgumentException('Annotations.audience items must be a string.');
+                    } catch (\InvalidArgumentException) {
+                        continue;
+                    }
                 }
             }
         }
-        $lastModified = \is_string($v = $data['lastModified'] ?? null) ? $v : null;
-        $priority = (\is_int($v = $data['priority'] ?? null) || \is_float($v)) ? $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $lastModified = \array_key_exists('lastModified', $data) && null === $data['lastModified'] ? JsonNull::VALUE : (\is_string($v = $data['lastModified'] ?? null) ? $v : null);
+        $priority = \array_key_exists('priority', $data) && null === $data['priority'] ? JsonNull::VALUE : ((\is_int($v = $data['priority'] ?? null) || \is_float($v)) ? $v : null);
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($audience, $lastModified, $priority, $meta);
     }
@@ -58,10 +79,10 @@ final class Annotations implements \JsonSerializable
      */
     public function jsonSerialize(): array|\stdClass
     {
-        $data = (null !== $this->audience ? ['audience' => array_map(static fn (Role|string $item): string => $item instanceof Role ? $item->value : $item, $this->audience)] : [])
-            + (null !== $this->lastModified ? ['lastModified' => $this->lastModified] : [])
-            + (null !== $this->priority ? ['priority' => $this->priority] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+        $data = (null !== $this->audience ? ['audience' => ($this->audience instanceof JsonNull ? null : array_map(static fn (Role|string $item): string => $item instanceof Role ? $item->value : $item, $this->audience))] : [])
+            + (null !== $this->lastModified ? ['lastModified' => ($this->lastModified instanceof JsonNull ? null : $this->lastModified)] : [])
+            + (null !== $this->priority ? ['priority' => ($this->priority instanceof JsonNull ? null : $this->priority)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
 
         return [] === $data ? new \stdClass() : $data;
     }

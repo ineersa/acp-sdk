@@ -37,8 +37,28 @@ final class Statements
      * A missing optional property is null. A required property must be present, unless it has a default for null:
      * x-deserialize-default-on-null treats a missing value like null, which then yields that default. A present but
      * invalid value falls back to the property's default when the schema marks it tolerant.
+     *
+     * A null the peer wrote on a property that may be omitted and may be null is kept as JsonNull::VALUE, which is not
+     * an omitted member. A required property that may be null must be present like any other, unless it has a default
+     * for null: only its value may be null.
      */
     public static function parse(Property $p, string $ctx): string
+    {
+        $statements = self::read($p, $ctx);
+        if ($p->keepsNull()) {
+            $statements = self::kept($p, $statements);
+        }
+        if ($p->required && $p->nullable && !$p->defaultOnNull) {
+            $statements = self::required($p, $ctx).$statements;
+        }
+
+        return $statements;
+    }
+
+    /**
+     * The statements that read a property, of any kind, into a local variable. parse() wraps them afterwards.
+     */
+    private static function read(Property $p, string $ctx): string
     {
         $var = Names::localVariable($p);
         $t = $p->type;
@@ -156,6 +176,30 @@ final class Statements
         }
 
         return Assert::fail($ctx, 'unsupported property type');
+    }
+
+    /**
+     * The statements with a null the peer wrote read as the marker instead: a single assignment keeps one line, the
+     * others, which spread over several, get a block.
+     */
+    private static function kept(Property $p, string $statements): string
+    {
+        $key = var_export($p->json, true);
+        $marker = "\\array_key_exists({$key}, \$data) && null === \$data[{$key}]";
+        $var = Names::localVariable($p);
+        if (preg_match('/^\$[A-Za-z]+ = (.+);$/s', $statements, $m) && !str_contains($m[1], "\n")) {
+            return "{$var} = {$marker} ? JsonNull::VALUE : ({$m[1]});";
+        }
+
+        return "if ({$marker}) {\n    {$var} = JsonNull::VALUE;\n} else {\n".Text::indent($statements)."\n}";
+    }
+
+    /**
+     * The statement that refuses a missing member: a required property that may be null must still be there.
+     */
+    private static function required(Property $p, string $ctx): string
+    {
+        return 'if (!\\array_key_exists('.var_export($p->json, true).", \$data)) {\n    throw new \\InvalidArgumentException(".var_export("{$ctx} is required.", true).");\n}\n";
     }
 
     /**

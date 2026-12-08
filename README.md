@@ -24,6 +24,8 @@ the **agent side** (an abstract `Agent` bound to the connection by
 composer require ineersa/acp-sdk
 ```
 
+What changes from one version of the SDK to the next is written in [UPGRADE.md](UPGRADE.md).
+
 ## Schema values
 
 Every type of the protocol lives under the `Ineersa\AcpSdk\Schema` namespace:
@@ -32,7 +34,9 @@ Every type of the protocol lives under the `Ineersa\AcpSdk\Schema` namespace:
 - unions are an abstract base (`SessionUpdate`) with one final subclass per variant
   (`SessionUpdate\AgentMessageChunk`, ...) and an `Unknown…` subclass for data
   that matches no variant;
-- enums are native backed enums, e.g. `ToolKind`.
+- enums are native backed enums, e.g. `ToolKind`;
+- a property that may be omitted and may be `null` is typed `T|JsonNull|null`: `null` is an omitted member and
+  `JsonNull::VALUE` a `null` the peer wrote (see [Omitted and null](#omitted-and-null)).
 
 Build a value from decoded JSON with `fromArray()` and turn it back into
 JSON-serializable data with `jsonSerialize()`:
@@ -57,9 +61,9 @@ The `_meta` property is exposed as `$meta` and written back as `_meta`.
 A peer may send data that this version of the schema does not know. `fromArray()`
 follows these rules instead of failing on it:
 
-- a required property that is missing or has the wrong type throws `\InvalidArgumentException`, except the two
-  that also accept `null` (`CancelRequestNotification::$requestId`, `CreateElicitationRequest\Form::$requestId`),
-  which are for now treated like optional ones;
+- a required property that is missing or has the wrong type throws `\InvalidArgumentException`; the one that
+  also accepts `null` (`CancelRequestNotification::$requestId`) must be there, its value alone may be `null`
+  (see [Omitted and null](#omitted-and-null));
 - an optional property with the wrong type is treated as absent (`null`);
 - an unknown enum value is kept as the raw `string`/`int` next to the enum cases
   (`ToolKind::Read` or `'something_new'`) and serialized back as received;
@@ -70,6 +74,48 @@ follows these rules instead of failing on it:
 - list items that fail to build are dropped; lists and maps that the schema marks
   as defaulting on `null` become an empty array;
 - unknown properties are dropped.
+
+### Omitted and null
+
+Where the schema lets a property be omitted and be `null`, the two do not always mean the same: of
+`SessionUpdate\SubagentUpdate::$title` it says "Omitted means unchanged. `null` clears it." Such a property is
+typed `string|JsonNull|null`:
+
+- `null` is an omitted member, as before;
+- `JsonNull::VALUE` is a `null` the peer wrote: `fromArray()` keeps it, and `jsonSerialize()` writes it as `null`
+  again. It is read back with the class's `wasNull()`, which is the same as comparing the property with
+  `JsonNull::VALUE`.
+
+```php
+use Ineersa\AcpSdk\JsonNull;
+use Ineersa\AcpSdk\Schema\SessionUpdate;
+use Ineersa\AcpSdk\Schema\SessionUpdate\SubagentUpdate;
+
+// Sending:
+new SubagentUpdate(sessionId: 'sess_1');                          // no `title` member
+new SubagentUpdate(sessionId: 'sess_1', title: null);             // the same: `null` omits the member
+new SubagentUpdate(sessionId: 'sess_1', title: JsonNull::VALUE);  // "title": null, which clears it
+
+// Reading:
+$update = SessionUpdate::fromArray(['sessionUpdate' => 'subagent_update', 'sessionId' => 'sess_1', 'title' => null]);
+assert($update instanceof SubagentUpdate);
+$update->wasNull('title');  // true: the peer wrote `"title": null`
+\is_string($update->title); // false: there is no title
+```
+
+**What this means for a reader of decoded values.** A nullable property of a value built by `fromArray()` can
+hold `JsonNull::VALUE`, so `null !== $update->title` no longer means "there is a title": it holds for a `null`
+the peer wrote as well. Ask for what the property holds: `\is_string($update->title)` for the title, or
+`$update->capabilities instanceof SubagentSessionCapabilities` for the capabilities, and `$update->wasNull('title')`
+for a `null` the peer wrote. `wasNull()`, which a class has when it has a nullable property, takes the PHP name of
+the property (`meta` for `_meta`) and throws `\InvalidArgumentException` for a name the class does not have or a
+property that may not be null.
+
+`CancelRequestNotification::$requestId` is required and accepts `null`: it has no default and is always written.
+`new CancelRequestNotification(requestId: null)` is `{"requestId": null}`, and `fromArray([])` throws.
+
+A property that may be omitted but may not be `null` in the schema keeps the type it had (`?T`, or `mixed`), and
+a `null` the peer wrote on it is read as an omitted member.
 
 ### A known limitation: `{}` and `[]`
 

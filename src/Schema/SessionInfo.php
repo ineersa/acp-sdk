@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Information about a session returned by session/list.
  *
@@ -17,21 +19,36 @@ namespace Ineersa\AcpSdk\Schema;
 final class SessionInfo implements \JsonSerializable
 {
     /**
-     * @param                           $sessionId             Unique identifier for the session
-     * @param                           $cwd                   The working directory for this session. Must be an absolute path.
-     * @param list<string>|null         $additionalDirectories Additional workspace roots reported for this session. Each path MUST be absolute. When present, this is the complete ordered additional-root list reported by the Agent. Omitted and empty values are equivalent: the response reports no additional roots. Invalid items are dropped; an invalid array is treated as absent.
-     * @param                           $title                 Human-readable title for the session. Invalid values are treated as absent.
-     * @param                           $updatedAt             ISO 8601 timestamp of last activity. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta                  The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $sessionId             Unique identifier for the session
+     * @param                                    $cwd                   The working directory for this session. Must be an absolute path.
+     * @param list<string>|null                  $additionalDirectories Additional workspace roots reported for this session. Each path MUST be absolute. When present, this is the complete ordered additional-root list reported by the Agent. Omitted and empty values are equivalent: the response reports no additional roots. Invalid items are dropped; an invalid array is treated as absent.
+     * @param                                    $title                 Human-readable title for the session. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $updatedAt             ISO 8601 timestamp of last activity. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta                  The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $sessionId,
         public readonly string $cwd,
         public readonly ?array $additionalDirectories = null,
-        public readonly ?string $title = null,
-        public readonly ?string $updatedAt = null,
-        public readonly ?array $meta = null,
+        public readonly string|JsonNull|null $title = null,
+        public readonly string|JsonNull|null $updatedAt = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'title', 'updatedAt', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -58,9 +75,9 @@ final class SessionInfo implements \JsonSerializable
                 }
             }
         }
-        $title = \is_string($v = $data['title'] ?? null) ? $v : null;
-        $updatedAt = \is_string($v = $data['updatedAt'] ?? null) ? $v : null;
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $title = \array_key_exists('title', $data) && null === $data['title'] ? JsonNull::VALUE : (\is_string($v = $data['title'] ?? null) ? $v : null);
+        $updatedAt = \array_key_exists('updatedAt', $data) && null === $data['updatedAt'] ? JsonNull::VALUE : (\is_string($v = $data['updatedAt'] ?? null) ? $v : null);
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($sessionId, $cwd, $additionalDirectories, $title, $updatedAt, $meta);
     }
@@ -72,8 +89,8 @@ final class SessionInfo implements \JsonSerializable
     {
         return ['sessionId' => $this->sessionId, 'cwd' => $this->cwd]
             + (null !== $this->additionalDirectories ? ['additionalDirectories' => $this->additionalDirectories] : [])
-            + (null !== $this->title ? ['title' => $this->title] : [])
-            + (null !== $this->updatedAt ? ['updatedAt' => $this->updatedAt] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->title ? ['title' => ($this->title instanceof JsonNull ? null : $this->title)] : [])
+            + (null !== $this->updatedAt ? ['updatedAt' => ($this->updatedAt instanceof JsonNull ? null : $this->updatedAt)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

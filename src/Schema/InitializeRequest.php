@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Request parameters for the initialize method. Sent by the client to establish connection and negotiate capabilities. See protocol docs: [Initialization](https://agentclientprotocol.com/protocol/v1/initialization).
  *
@@ -21,17 +23,32 @@ final class InitializeRequest implements \JsonSerializable
     public const string SIDE = 'agent';
 
     /**
-     * @param                           $protocolVersion    the latest protocol version supported by the client
-     * @param                           $clientCapabilities Capabilities supported by the client. Default: `{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false,"auth":{"terminal":false}}`. Invalid values are treated as absent.
-     * @param                           $clientInfo         Information about the Client name and version sent to the Agent. Note: in future versions of the protocol, this will be required. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta               The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $protocolVersion    the latest protocol version supported by the client
+     * @param                                    $clientCapabilities Capabilities supported by the client. Default: `{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false,"auth":{"terminal":false}}`. Invalid values are treated as absent.
+     * @param                                    $clientInfo         Information about the Client name and version sent to the Agent. Note: in future versions of the protocol, this will be required. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta               The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly int $protocolVersion,
         public readonly ?ClientCapabilities $clientCapabilities = null,
-        public readonly ?Implementation $clientInfo = null,
-        public readonly ?array $meta = null,
+        public readonly Implementation|JsonNull|null $clientInfo = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'clientInfo', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -48,12 +65,16 @@ final class InitializeRequest implements \JsonSerializable
         } catch (\InvalidArgumentException) {
             $clientCapabilities = null;
         }
-        try {
-            $clientInfo = null === ($v = $data['clientInfo'] ?? null) ? null : (\is_array($v) ? Implementation::fromArray($v) : throw new \InvalidArgumentException('InitializeRequest.clientInfo must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $clientInfo = null;
+        if (\array_key_exists('clientInfo', $data) && null === $data['clientInfo']) {
+            $clientInfo = JsonNull::VALUE;
+        } else {
+            try {
+                $clientInfo = null === ($v = $data['clientInfo'] ?? null) ? null : (\is_array($v) ? Implementation::fromArray($v) : throw new \InvalidArgumentException('InitializeRequest.clientInfo must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $clientInfo = null;
+            }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($protocolVersion, $clientCapabilities, $clientInfo, $meta);
     }
@@ -65,7 +86,7 @@ final class InitializeRequest implements \JsonSerializable
     {
         return ['protocolVersion' => $this->protocolVersion]
             + (null !== $this->clientCapabilities ? ['clientCapabilities' => $this->clientCapabilities->jsonSerialize()] : [])
-            + (null !== $this->clientInfo ? ['clientInfo' => $this->clientInfo->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->clientInfo ? ['clientInfo' => ($this->clientInfo instanceof JsonNull ? null : $this->clientInfo->jsonSerialize())] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

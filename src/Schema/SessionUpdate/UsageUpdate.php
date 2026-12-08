@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\SessionUpdate;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\Cost;
 use Ineersa\AcpSdk\Schema\SessionUpdate;
 
@@ -22,17 +23,32 @@ use Ineersa\AcpSdk\Schema\SessionUpdate;
 final class UsageUpdate extends SessionUpdate
 {
     /**
-     * @param                           $used tokens currently in context
-     * @param                           $size total context window size in tokens
-     * @param                           $cost Cumulative session cost (optional). Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $used tokens currently in context
+     * @param                                    $size total context window size in tokens
+     * @param                                    $cost Cumulative session cost (optional). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly int $used,
         public readonly int $size,
-        public readonly ?Cost $cost = null,
-        public readonly ?array $meta = null,
+        public readonly Cost|JsonNull|null $cost = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'cost', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -48,12 +64,16 @@ final class UsageUpdate extends SessionUpdate
             throw new \InvalidArgumentException('UsageUpdate.size is required.');
         }
         $size = (\is_int($v = $data['size'] ?? null) || (\is_float($v) && floor($v) === $v && \PHP_INT_MIN <= $v && $v <= \PHP_INT_MAX)) ? (int) $v : throw new \InvalidArgumentException('UsageUpdate.size must be an integer.');
-        try {
-            $cost = null === ($v = $data['cost'] ?? null) ? null : (\is_array($v) ? Cost::fromArray($v) : throw new \InvalidArgumentException('UsageUpdate.cost must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $cost = null;
+        if (\array_key_exists('cost', $data) && null === $data['cost']) {
+            $cost = JsonNull::VALUE;
+        } else {
+            try {
+                $cost = null === ($v = $data['cost'] ?? null) ? null : (\is_array($v) ? Cost::fromArray($v) : throw new \InvalidArgumentException('UsageUpdate.cost must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $cost = null;
+            }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($used, $size, $cost, $meta);
     }
@@ -64,7 +84,7 @@ final class UsageUpdate extends SessionUpdate
     public function jsonSerialize(): array
     {
         return ['sessionUpdate' => 'usage_update', 'used' => $this->used, 'size' => $this->size]
-            + (null !== $this->cost ? ['cost' => $this->cost->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->cost ? ['cost' => ($this->cost instanceof JsonNull ? null : $this->cost->jsonSerialize())] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

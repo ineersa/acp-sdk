@@ -5,6 +5,11 @@ deptrac:
     - src
     - tools
   layers:
+    # The marker of an explicit null on the wire, which the generated classes hold in a nullable property.
+    - name: JsonNull
+      collectors:
+        - type: classNameRegex
+          value: '#^Ineersa\\AcpSdk\\JsonNull$#'
     - name: Schema
       collectors:
         - type: classNameRegex
@@ -67,7 +72,9 @@ deptrac:
         - type: classNameRegex
           value: '#^Ineersa\\AcpSdk\\Tools\\WireFixtures\\#'
   ruleset:
-    Schema: []
+    JsonNull: []
+    Schema:
+      - JsonNull
     Amp: []
     Transport:
       - Amp

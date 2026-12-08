@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\SessionUpdate;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\SessionUpdate;
 use Ineersa\AcpSdk\Schema\StateUpdate;
 use Ineersa\AcpSdk\Schema\SubagentSessionCapabilities;
@@ -23,25 +24,40 @@ use Ineersa\AcpSdk\Schema\SubagentSessionCapabilities;
 final class SubagentUpdate extends SessionUpdate
 {
     /**
-     * @param                           $sessionId             the opaque session ID identifying the child in all ACP messages
-     * @param                           $title                 The parent's human-readable display title for this child. It need not be unique. Omitted means unchanged. `null` clears it. If unset, the Client chooses a fallback presentation. Invalid values are treated as absent.
-     * @param                           $description           The parent's human-readable description of the child's role or purpose. Omitted means unchanged. `null` clears it. If unset, the Client chooses a fallback presentation. This is current display metadata, not the history of instructions sent to the child. Invalid values are treated as absent.
-     * @param                           $capabilities          Client-initiated session mutations permitted for this subagent session. Omitted means unchanged. `null` clears the capability set and disables child mutations. If never supplied, no session mutations are permitted. Read-only operations retain their normal protocol semantics and capability requirements. A concrete object replaces the whole capability set. Invalid values are treated as absent.
-     * @param                           $state                 Current state snapshot for the child session. Omitted means unchanged. `null` clears the current activity without asserting idle or sending an `unknown` snapshot. A concrete state replaces the previous state object wholesale. If never supplied, the current activity is unset/unconfirmed. Invalid values are treated as absent.
-     * @param                           $cwd                   The child's working directory. Must be an absolute path. Optional and nullable. Omitted means unchanged. `null` clears the reported value. While unset, the child inherits its immediate parent's effective working directory. Clients use this value for the child's root set and as the default terminal working directory.
-     * @param list<string>|null         $additionalDirectories Additional workspace roots for the child. Each path MUST be absolute. Optional and nullable. Omitted means unchanged. `null` clears the reported value. While unset, the child inherits its immediate parent's effective additional directories, independently of `cwd`. A concrete array replaces the whole list. `[]` reports no additional directories. Clients use these values for the child's root set.
-     * @param array<string, mixed>|null $meta                  The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility) Omitted means unchanged. `null` removes the metadata. Invalid values are treated as absent.
+     * @param                                    $sessionId             the opaque session ID identifying the child in all ACP messages
+     * @param                                    $title                 The parent's human-readable display title for this child. It need not be unique. Omitted means unchanged. `null` clears it. If unset, the Client chooses a fallback presentation. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $description           The parent's human-readable description of the child's role or purpose. Omitted means unchanged. `null` clears it. If unset, the Client chooses a fallback presentation. This is current display metadata, not the history of instructions sent to the child. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $capabilities          Client-initiated session mutations permitted for this subagent session. Omitted means unchanged. `null` clears the capability set and disables child mutations. If never supplied, no session mutations are permitted. Read-only operations retain their normal protocol semantics and capability requirements. A concrete object replaces the whole capability set. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $state                 Current state snapshot for the child session. Omitted means unchanged. `null` clears the current activity without asserting idle or sending an `unknown` snapshot. A concrete state replaces the previous state object wholesale. If never supplied, the current activity is unset/unconfirmed. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param                                    $cwd                   The child's working directory. Must be an absolute path. Optional and nullable. Omitted means unchanged. `null` clears the reported value. While unset, the child inherits its immediate parent's effective working directory. Clients use this value for the child's root set and as the default terminal working directory. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param list<string>|JsonNull|null         $additionalDirectories Additional workspace roots for the child. Each path MUST be absolute. Optional and nullable. Omitted means unchanged. `null` clears the reported value. While unset, the child inherits its immediate parent's effective additional directories, independently of `cwd`. A concrete array replaces the whole list. `[]` reports no additional directories. Clients use these values for the child's root set. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta                  The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility) Omitted means unchanged. `null` removes the metadata. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $sessionId,
-        public readonly ?string $title = null,
-        public readonly ?string $description = null,
-        public readonly ?SubagentSessionCapabilities $capabilities = null,
-        public readonly ?StateUpdate $state = null,
-        public readonly ?string $cwd = null,
-        public readonly ?array $additionalDirectories = null,
-        public readonly ?array $meta = null,
+        public readonly string|JsonNull|null $title = null,
+        public readonly string|JsonNull|null $description = null,
+        public readonly SubagentSessionCapabilities|JsonNull|null $capabilities = null,
+        public readonly StateUpdate|JsonNull|null $state = null,
+        public readonly string|JsonNull|null $cwd = null,
+        public readonly array|JsonNull|null $additionalDirectories = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'title', 'description', 'capabilities', 'state', 'cwd', 'additionalDirectories', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -53,30 +69,42 @@ final class SubagentUpdate extends SessionUpdate
             throw new \InvalidArgumentException('SubagentUpdate.sessionId is required.');
         }
         $sessionId = \is_string($v = $data['sessionId'] ?? null) ? $v : throw new \InvalidArgumentException('SubagentUpdate.sessionId must be a string.');
-        $title = \is_string($v = $data['title'] ?? null) ? $v : null;
-        $description = \is_string($v = $data['description'] ?? null) ? $v : null;
-        try {
-            $capabilities = null === ($v = $data['capabilities'] ?? null) ? null : (\is_array($v) ? SubagentSessionCapabilities::fromArray($v) : throw new \InvalidArgumentException('SubagentUpdate.capabilities must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $capabilities = null;
-        }
-        try {
-            $state = null === ($v = $data['state'] ?? null) ? null : (\is_array($v) ? StateUpdate::fromArray($v) : throw new \InvalidArgumentException('SubagentUpdate.state must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $state = null;
-        }
-        $cwd = null === ($v = $data['cwd'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('SubagentUpdate.cwd must be a string.'));
-        $additionalDirectories = null;
-        if (null !== ($v = $data['additionalDirectories'] ?? null)) {
-            if (!\is_array($v) || !array_is_list($v)) {
-                throw new \InvalidArgumentException('SubagentUpdate.additionalDirectories must be an array.');
-            }
-            $additionalDirectories = [];
-            foreach ($v as $item) {
-                $additionalDirectories[] = \is_string($item) ? $item : throw new \InvalidArgumentException('SubagentUpdate.additionalDirectories items must be a string.');
+        $title = \array_key_exists('title', $data) && null === $data['title'] ? JsonNull::VALUE : (\is_string($v = $data['title'] ?? null) ? $v : null);
+        $description = \array_key_exists('description', $data) && null === $data['description'] ? JsonNull::VALUE : (\is_string($v = $data['description'] ?? null) ? $v : null);
+        if (\array_key_exists('capabilities', $data) && null === $data['capabilities']) {
+            $capabilities = JsonNull::VALUE;
+        } else {
+            try {
+                $capabilities = null === ($v = $data['capabilities'] ?? null) ? null : (\is_array($v) ? SubagentSessionCapabilities::fromArray($v) : throw new \InvalidArgumentException('SubagentUpdate.capabilities must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $capabilities = null;
             }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        if (\array_key_exists('state', $data) && null === $data['state']) {
+            $state = JsonNull::VALUE;
+        } else {
+            try {
+                $state = null === ($v = $data['state'] ?? null) ? null : (\is_array($v) ? StateUpdate::fromArray($v) : throw new \InvalidArgumentException('SubagentUpdate.state must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $state = null;
+            }
+        }
+        $cwd = \array_key_exists('cwd', $data) && null === $data['cwd'] ? JsonNull::VALUE : (null === ($v = $data['cwd'] ?? null) ? null : (\is_string($v) ? $v : throw new \InvalidArgumentException('SubagentUpdate.cwd must be a string.')));
+        if (\array_key_exists('additionalDirectories', $data) && null === $data['additionalDirectories']) {
+            $additionalDirectories = JsonNull::VALUE;
+        } else {
+            $additionalDirectories = null;
+            if (null !== ($v = $data['additionalDirectories'] ?? null)) {
+                if (!\is_array($v) || !array_is_list($v)) {
+                    throw new \InvalidArgumentException('SubagentUpdate.additionalDirectories must be an array.');
+                }
+                $additionalDirectories = [];
+                foreach ($v as $item) {
+                    $additionalDirectories[] = \is_string($item) ? $item : throw new \InvalidArgumentException('SubagentUpdate.additionalDirectories items must be a string.');
+                }
+            }
+        }
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($sessionId, $title, $description, $capabilities, $state, $cwd, $additionalDirectories, $meta);
     }
@@ -87,12 +115,12 @@ final class SubagentUpdate extends SessionUpdate
     public function jsonSerialize(): array
     {
         return ['sessionUpdate' => 'subagent_update', 'sessionId' => $this->sessionId]
-            + (null !== $this->title ? ['title' => $this->title] : [])
-            + (null !== $this->description ? ['description' => $this->description] : [])
-            + (null !== $this->capabilities ? ['capabilities' => $this->capabilities->jsonSerialize()] : [])
-            + (null !== $this->state ? ['state' => $this->state->jsonSerialize()] : [])
-            + (null !== $this->cwd ? ['cwd' => $this->cwd] : [])
-            + (null !== $this->additionalDirectories ? ['additionalDirectories' => $this->additionalDirectories] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->title ? ['title' => ($this->title instanceof JsonNull ? null : $this->title)] : [])
+            + (null !== $this->description ? ['description' => ($this->description instanceof JsonNull ? null : $this->description)] : [])
+            + (null !== $this->capabilities ? ['capabilities' => ($this->capabilities instanceof JsonNull ? null : $this->capabilities->jsonSerialize())] : [])
+            + (null !== $this->state ? ['state' => ($this->state instanceof JsonNull ? null : $this->state->jsonSerialize())] : [])
+            + (null !== $this->cwd ? ['cwd' => ($this->cwd instanceof JsonNull ? null : $this->cwd)] : [])
+            + (null !== $this->additionalDirectories ? ['additionalDirectories' => ($this->additionalDirectories instanceof JsonNull ? null : $this->additionalDirectories)] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

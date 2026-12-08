@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Information about a command.
  *
@@ -17,17 +19,32 @@ namespace Ineersa\AcpSdk\Schema;
 final class AvailableCommand implements \JsonSerializable
 {
     /**
-     * @param                           $name        Command name (e.g., `create_plan`, `research_codebase`).
-     * @param                           $description human-readable description of what the command does
-     * @param                           $input       Input for the command if required. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $name        Command name (e.g., `create_plan`, `research_codebase`).
+     * @param                                    $description human-readable description of what the command does
+     * @param                                    $input       Input for the command if required. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta        The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
         public readonly string $name,
         public readonly string $description,
-        public readonly ?UnstructuredCommandInput $input = null,
-        public readonly ?array $meta = null,
+        public readonly UnstructuredCommandInput|JsonNull|null $input = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'input', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -43,12 +60,16 @@ final class AvailableCommand implements \JsonSerializable
             throw new \InvalidArgumentException('AvailableCommand.description is required.');
         }
         $description = \is_string($v = $data['description'] ?? null) ? $v : throw new \InvalidArgumentException('AvailableCommand.description must be a string.');
-        try {
-            $input = null === ($v = $data['input'] ?? null) ? null : (\is_array($v) ? UnstructuredCommandInput::fromArray($v) : throw new \InvalidArgumentException('AvailableCommand.input must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $input = null;
+        if (\array_key_exists('input', $data) && null === $data['input']) {
+            $input = JsonNull::VALUE;
+        } else {
+            try {
+                $input = null === ($v = $data['input'] ?? null) ? null : (\is_array($v) ? UnstructuredCommandInput::fromArray($v) : throw new \InvalidArgumentException('AvailableCommand.input must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $input = null;
+            }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($name, $description, $input, $meta);
     }
@@ -59,7 +80,7 @@ final class AvailableCommand implements \JsonSerializable
     public function jsonSerialize(): array
     {
         return ['name' => $this->name, 'description' => $this->description]
-            + (null !== $this->input ? ['input' => $this->input->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+            + (null !== $this->input ? ['input' => ($this->input instanceof JsonNull ? null : $this->input->jsonSerialize())] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
     }
 }

@@ -9,6 +9,8 @@
 
 namespace Ineersa\AcpSdk\Schema;
 
+use Ineersa\AcpSdk\JsonNull;
+
 /**
  * Session configuration option capabilities supported by the client.
  *
@@ -17,13 +19,28 @@ namespace Ineersa\AcpSdk\Schema;
 final class SessionConfigOptionsCapabilities implements \JsonSerializable
 {
     /**
-     * @param                           $boolean Whether the client supports boolean session configuration options. Optional. Omitted or `null` both mean the client does not advertise support. Supplying `{}` means agents may include `type: "boolean"` entries in `configOptions`, and the client may send `session/set_config_option` requests with `type: "boolean"` and a boolean `value`. Invalid values are treated as absent.
-     * @param array<string, mixed>|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
+     * @param                                    $boolean Whether the client supports boolean session configuration options. Optional. Omitted or `null` both mean the client does not advertise support. Supplying `{}` means agents may include `type: "boolean"` entries in `configOptions`, and the client may send `session/set_config_option` requests with `type: "boolean"` and a boolean `value`. Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, mixed>|JsonNull|null $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
-        public readonly ?BooleanConfigOptionCapabilities $boolean = null,
-        public readonly ?array $meta = null,
+        public readonly BooleanConfigOptionCapabilities|JsonNull|null $boolean = null,
+        public readonly array|JsonNull|null $meta = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'boolean', 'meta' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -31,12 +48,16 @@ final class SessionConfigOptionsCapabilities implements \JsonSerializable
      */
     public static function fromArray(array $data): self
     {
-        try {
-            $boolean = null === ($v = $data['boolean'] ?? null) ? null : (\is_array($v) ? BooleanConfigOptionCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionConfigOptionsCapabilities.boolean must be an object.'));
-        } catch (\InvalidArgumentException) {
-            $boolean = null;
+        if (\array_key_exists('boolean', $data) && null === $data['boolean']) {
+            $boolean = JsonNull::VALUE;
+        } else {
+            try {
+                $boolean = null === ($v = $data['boolean'] ?? null) ? null : (\is_array($v) ? BooleanConfigOptionCapabilities::fromArray($v) : throw new \InvalidArgumentException('SessionConfigOptionsCapabilities.boolean must be an object.'));
+            } catch (\InvalidArgumentException) {
+                $boolean = null;
+            }
         }
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
 
         return new self($boolean, $meta);
     }
@@ -46,8 +67,8 @@ final class SessionConfigOptionsCapabilities implements \JsonSerializable
      */
     public function jsonSerialize(): array|\stdClass
     {
-        $data = (null !== $this->boolean ? ['boolean' => $this->boolean->jsonSerialize()] : [])
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : []);
+        $data = (null !== $this->boolean ? ['boolean' => ($this->boolean instanceof JsonNull ? null : $this->boolean->jsonSerialize())] : [])
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : []);
 
         return [] === $data ? new \stdClass() : $data;
     }

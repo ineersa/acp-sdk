@@ -12,9 +12,11 @@ namespace Ineersa\AcpSdk\Tools\Generator\Model;
 /**
  * One property of an object or of a union member.
  *
- * Requiredness and nullability are kept apart, because the schema has properties that are both. The generated code
- * does not keep them apart yet: a nullable property is treated like an optional one (see optional()), required or
- * not, so a required nullable property is accepted when it is missing or null and is left out when it is null.
+ * Requiredness and nullability are kept apart, because the schema has properties that are both, and the generated
+ * code tells the four kinds apart: a property that is not required may be left out (omittable()), one that may be
+ * null has a PHP type that admits null (optional()), and one that is both keeps a null the peer wrote as
+ * JsonNull::VALUE (keepsNull()), which is not an omitted member. A property that is required and may be null is
+ * written even when it is null.
  */
 final readonly class Property
 {
@@ -37,11 +39,30 @@ final readonly class Property
     }
 
     /**
-     * Optional, as the generated code treats it: not required, or nullable.
+     * Whether the PHP type of the property admits null: it is not required, and null is an omitted member; or it may
+     * be null.
      */
     public function optional(): bool
     {
         return !$this->required || $this->nullable;
+    }
+
+    /**
+     * Whether the member may be left out on the wire: the property is not required. Its constructor parameter has a
+     * default, and jsonSerialize() writes the member only when the value is not null.
+     */
+    public function omittable(): bool
+    {
+        return !$this->required;
+    }
+
+    /**
+     * Whether an explicit null on the wire is kept as such: the property is not required and may be null, so a null
+     * the peer wrote means something else than an omitted member. The property then holds JsonNull::VALUE.
+     */
+    public function keepsNull(): bool
+    {
+        return !$this->required && $this->nullable;
     }
 
     /**

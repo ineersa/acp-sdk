@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Schema\CreateElicitationResponse;
 
+use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\CreateElicitationResponse;
 
 /**
@@ -21,13 +22,28 @@ use Ineersa\AcpSdk\Schema\CreateElicitationResponse;
 final class Accept extends CreateElicitationResponse
 {
     /**
-     * @param array<string, mixed>|null                              $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent.
-     * @param array<string, string|int|float|bool|list<string>>|null $content the user-provided content, if any, as an object matching the requested schema
+     * @param array<string, mixed>|JsonNull|null                              $meta    The _meta property is reserved by ACP to allow clients and agents to attach additional metadata to their interactions. Implementations MUST NOT make assumptions about values at these keys. Optional. Omitted and `null` are equivalent and mean no metadata. See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility). Invalid values are treated as absent. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
+     * @param array<string, string|int|float|bool|list<string>>|JsonNull|null $content The user-provided content, if any, as an object matching the requested schema. A `null` the peer wrote is kept as `JsonNull::VALUE` and written back as `null`.
      */
     public function __construct(
-        public readonly ?array $meta = null,
-        public readonly ?array $content = null,
+        public readonly array|JsonNull|null $meta = null,
+        public readonly array|JsonNull|null $content = null,
     ) {
+    }
+
+    /**
+     * Whether the property came as an explicit null, which jsonSerialize() writes as null again.
+     *
+     * The same as comparing the property with `JsonNull::VALUE`, for a property that may be omitted.
+     *
+     * @throws \InvalidArgumentException when the property is not one of this class's nullable ones
+     */
+    public function wasNull(string $property): bool
+    {
+        return match ($property) {
+            'meta', 'content' => $this->{$property} instanceof JsonNull,
+            default => throw new \InvalidArgumentException($property.' is not a nullable property of '.self::class.'.'),
+        };
     }
 
     /**
@@ -35,15 +51,19 @@ final class Accept extends CreateElicitationResponse
      */
     public static function fromArray(array $data): self
     {
-        $meta = \is_array($v = $data['_meta'] ?? null) ? $v : null;
-        $content = null;
-        if (null !== ($v = $data['content'] ?? null)) {
-            if (!\is_array($v)) {
-                throw new \InvalidArgumentException('Accept.content must be an object.');
-            }
-            $content = [];
-            foreach ($v as $key => $item) {
-                $content[(string) $key] = (\is_string($item) || (\is_int($item) || (\is_float($item) && floor($item) === $item && \PHP_INT_MIN <= $item && $item <= \PHP_INT_MAX)) || \is_float($item) || \is_bool($item) || (\is_array($item) && array_is_list($item) && !\in_array(false, array_map('\is_string', $item), true))) ? $item : throw new \InvalidArgumentException('Accept.content values must be one of: a string, a boolean, an array, a number.');
+        $meta = \array_key_exists('_meta', $data) && null === $data['_meta'] ? JsonNull::VALUE : (\is_array($v = $data['_meta'] ?? null) ? $v : null);
+        if (\array_key_exists('content', $data) && null === $data['content']) {
+            $content = JsonNull::VALUE;
+        } else {
+            $content = null;
+            if (null !== ($v = $data['content'] ?? null)) {
+                if (!\is_array($v)) {
+                    throw new \InvalidArgumentException('Accept.content must be an object.');
+                }
+                $content = [];
+                foreach ($v as $key => $item) {
+                    $content[(string) $key] = (\is_string($item) || (\is_int($item) || (\is_float($item) && floor($item) === $item && \PHP_INT_MIN <= $item && $item <= \PHP_INT_MAX)) || \is_float($item) || \is_bool($item) || (\is_array($item) && array_is_list($item) && !\in_array(false, array_map('\is_string', $item), true))) ? $item : throw new \InvalidArgumentException('Accept.content values must be one of: a string, a boolean, an array, a number.');
+                }
             }
         }
 
@@ -56,7 +76,7 @@ final class Accept extends CreateElicitationResponse
     public function jsonSerialize(): array
     {
         return ['action' => 'accept']
-            + (null !== $this->meta ? ['_meta' => (object) $this->meta] : [])
-            + (null !== $this->content ? ['content' => (object) $this->content] : []);
+            + (null !== $this->meta ? ['_meta' => ($this->meta instanceof JsonNull ? null : (object) $this->meta)] : [])
+            + (null !== $this->content ? ['content' => ($this->content instanceof JsonNull ? null : (object) $this->content)] : []);
     }
 }
