@@ -1,0 +1,8 @@
+{
+    "sessionId": "s1",
+    "update": {
+        "sessionUpdate": "tool_call_update",
+        "toolCallId": "t1",
+        "status": "in_progress"
+    }
+}

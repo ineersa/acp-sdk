@@ -462,6 +462,22 @@ classes are autoloaded through the `autoload-dev` section of `composer.json`.
 To upgrade: run `make fetch-schema tag=schema-vX.Y.Z`, then `make generate`, review
 the diff and commit the schema and the generated code together.
 
+## Wire fixtures
+
+The tests also read what upstream wrote. `tests/Fixtures/wire/` holds the messages and values of the
+Agent Client Protocol's documentation, of the schema crate's v1 tests and of its schema tests, taken from
+the commit `resources/schema/v1/source.json` names and not edited. `manifest.json` says of each where
+it comes from, what upstream states of it and what the vendored schema says; `NOTICE` says how they
+were taken.
+
+`tests/Support/WireDifferences.php` lists every fixture the SDK reads differently today, with its
+cause: to be fixed by a later change, or by design. When a fix makes one of its entries false, a test
+fails until the entry is deleted.
+
+After a re-pin, run `php tools/fetch-wire-fixtures.php` or `make fetch-wire-fixtures`; it needs the
+network. It stops before writing anything when the tree lacks a source, or when the Node scope table it
+reads is not the one it read (`Scope::AS_READ`).
+
 ## Development
 
 ```bash
@@ -471,6 +487,6 @@ make ci-lowest   # the same with the lowest allowed development dependencies
 
 ## License
 
-Apache-2.0. The vendored schema comes from
+Apache-2.0. The vendored schema and the wire fixtures under `tests/Fixtures/wire/` come from
 [agentclientprotocol/agent-client-protocol](https://github.com/agentclientprotocol/agent-client-protocol),
 Apache-2.0, Copyright 2025 Zed Industries, Inc. and contributors.

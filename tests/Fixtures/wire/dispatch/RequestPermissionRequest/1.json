@@ -1,0 +1,8 @@
+{
+    "sessionId": "s1",
+    "toolCall": {
+        "toolCallId": "t1",
+        "title": "Run tests"
+    },
+    "options": []
+}

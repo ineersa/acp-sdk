@@ -1,0 +1,7 @@
+{
+    "sessionId": "sess-1",
+    "toolCall": {
+        "toolCallId": "tc-1"
+    },
+    "options": "not-an-array"
+}

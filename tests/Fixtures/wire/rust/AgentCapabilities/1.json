@@ -1,0 +1,14 @@
+{
+    "loadSession": "yes",
+    "promptCapabilities": {
+        "image": "yes",
+        "audio": true,
+        "embeddedContext": {}
+    },
+    "mcpCapabilities": {
+        "http": "yes",
+        "sse": true
+    },
+    "sessionCapabilities": false,
+    "auth": false
+}

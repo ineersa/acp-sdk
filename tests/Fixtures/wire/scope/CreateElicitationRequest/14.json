@@ -1,0 +1,8 @@
+{
+    "mode": "url",
+    "url": "https://example.org",
+    "elicitationId": "e",
+    "message": "Choose",
+    "sessionId": "s",
+    "requestId": 1
+}

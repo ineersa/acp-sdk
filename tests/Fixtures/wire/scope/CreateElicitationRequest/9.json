@@ -1,0 +1,10 @@
+{
+    "mode": "form",
+    "requestedSchema": {
+        "type": "object",
+        "properties": {}
+    },
+    "message": "Choose",
+    "requestId": 1,
+    "toolCallId": null
+}

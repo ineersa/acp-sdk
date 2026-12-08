@@ -1,0 +1,8 @@
+{
+    "mode": "form",
+    "requestedSchema": {
+        "type": "object",
+        "properties": {}
+    },
+    "message": "Choose"
+}

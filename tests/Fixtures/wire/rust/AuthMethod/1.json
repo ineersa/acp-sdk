@@ -1,0 +1,9 @@
+{
+    "type": "terminal",
+    "id": "bad-args",
+    "name": "Log in",
+    "args": [
+        "auth",
+        8123
+    ]
+}

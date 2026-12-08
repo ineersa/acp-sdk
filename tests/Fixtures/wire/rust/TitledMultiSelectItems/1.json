@@ -1,0 +1,8 @@
+{
+    "oneOf": [
+        {
+            "const": "red",
+            "title": "Red"
+        }
+    ]
+}

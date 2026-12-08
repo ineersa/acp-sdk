@@ -79,6 +79,25 @@ final class WriterTest extends TestCase
         $this->assertSame("Generated schema is up to date (3 files).\n", $output);
     }
 
+    public function testOnlyTheFilesOfTheGivenExtensionAreTheGeneratedOnes(): void
+    {
+        mkdir($this->project.'/fixtures/Sub', 0777, true);
+        file_put_contents($this->project.'/fixtures/Stale.json', "{}\n");
+        file_put_contents($this->project.'/fixtures/Sub/Stale.json', "{}\n");
+        file_put_contents($this->project.'/fixtures/Kept.txt', "kept\n");
+        $writer = new Writer($this->project, 'fixtures', 'json');
+
+        $this->assertSame(['fixtures/Stale.json', 'fixtures/Sub/Stale.json'], $writer->listGenerated());
+
+        [$output] = self::printed(static fn () => $writer->write(['fixtures/New.json' => "{}\n", 'fixtures/Sub/New.json' => "{}\n"]));
+
+        $this->assertSame("removed fixtures/Stale.json\nremoved fixtures/Sub/Stale.json\n2 files generated in fixtures\n", $output);
+        $this->assertSame(['fixtures/New.json', 'fixtures/Sub/New.json'], $writer->listGenerated());
+        $this->assertFileDoesNotExist($this->project.'/fixtures/Stale.json');
+        $this->assertFileDoesNotExist($this->project.'/fixtures/Sub/Stale.json');
+        $this->assertStringEqualsFile($this->project.'/fixtures/Kept.txt', "kept\n");
+    }
+
     public function testADirectoryThatCannotBeCreatedIsReportedByItsPath(): void
     {
         mkdir($this->project.'/src', 0777, true);

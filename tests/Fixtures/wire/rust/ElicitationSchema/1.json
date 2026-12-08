@@ -1,0 +1,10 @@
+{
+    "type": "object",
+    "properties": {
+        "location": {
+            "type": "_location",
+            "title": "Location",
+            "precision": "city"
+        }
+    }
+}

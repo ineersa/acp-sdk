@@ -19,6 +19,7 @@ final class Writer
     public function __construct(
         private readonly string $projectDir,
         private readonly string $outputDir,
+        private readonly string $extension = 'php',
     ) {
     }
 
@@ -106,7 +107,7 @@ final class Writer
         $paths = [];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
         foreach ($iterator as $file) {
-            if ($file->isFile() && 'php' === $file->getExtension()) {
+            if ($file->isFile() && $this->extension === $file->getExtension()) {
                 $paths[] = substr($file->getPathname(), \strlen($this->projectDir) + 1);
             }
         }

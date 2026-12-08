@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Tests\Unit\Schema;
 
+use Ineersa\AcpSdk\Tests\Support\SchemaVerifier;
 use Ineersa\AcpSdk\Tests\Unit\Schema\Support\SchemaExamples;
 use Ineersa\AcpSdk\Tools\Generator\Interpret\Interpreter;
 use Ineersa\AcpSdk\Tools\Generator\Loader;
@@ -19,7 +20,6 @@ use Ineersa\AcpSdk\Tools\Generator\Model\EnumDefinition;
 use Ineersa\AcpSdk\Tools\Generator\Model\ObjectDefinition;
 use Ineersa\AcpSdk\Tools\Generator\Model\UnionDefinition;
 use Ineersa\AcpSdk\Tools\Generator\Support\Locations;
-use Opis\JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -34,24 +34,18 @@ final class ContractTest extends TestCase
     /** @var array<string, mixed> */
     private static array $document;
 
-    /** @var array<string, Definition> definitions that have a generated class, by name */
-    private static array $rendered;
-
     private static Model $model;
 
     private static SchemaExamples $examples;
 
-    private static \stdClass $jsonDocument;
-
-    private Validator $validator;
+    private static SchemaVerifier $verifier;
 
     #[\Override]
     protected function setUp(): void
     {
         self::$document ??= Loader::readJson(Locations::SCHEMA_PATH);
         self::$examples ??= new SchemaExamples(self::$document);
-        self::$jsonDocument ??= json_decode((string) file_get_contents(Locations::SCHEMA_PATH), false, 512, \JSON_THROW_ON_ERROR);
-        $this->validator = new Validator();
+        self::$verifier ??= new SchemaVerifier();
     }
 
     /**
@@ -211,12 +205,7 @@ final class ContractTest extends TestCase
      */
     private function assertSchemaValid(string $name, mixed $data): void
     {
-        $schema = (object) array_merge(
-            (array) self::$jsonDocument->{'$defs'}->{$name},
-            ['$id' => "https://example.test/{$name}.json", '$defs' => self::$jsonDocument->{'$defs'}],
-        );
-        $result = $this->validator->validate(self::toJson($data), $schema);
-
+        $result = self::$verifier->check($name, $data);
         $error = $result->error();
         $this->assertTrue($result->isValid(), "{$name}: ".(null === $error ? '' : $error->message()));
     }

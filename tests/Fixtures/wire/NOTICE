@@ -1,0 +1,7 @@
+The wire fixtures in this directory come from the Agent Client Protocol repository,
+https://github.com/agentclientprotocol/agent-client-protocol, and are licensed under the Apache License,
+Version 2.0. The LICENSE file next to this notice is the upstream one. The manifest.json file names the tag
+and the commit the fixtures were taken from, and says where each of them comes from.
+
+Nothing in an example was edited. JSON blocks were copied out of the documentation pages, literals were read
+out of the Rust crate's tests, and one table of the Node schema tests was expanded into its instances.

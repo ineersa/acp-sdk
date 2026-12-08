@@ -1,4 +1,4 @@
-.PHONY: deps-stable deps-low cs phpstan tests deptrac generate check-generated fetch-schema ci ci-stable ci-lowest
+.PHONY: deps-stable deps-low cs phpstan tests deptrac generate check-generated fetch-schema fetch-wire-fixtures ci ci-stable ci-lowest
 
 deps-stable:
 	composer update --prefer-stable
@@ -26,6 +26,9 @@ check-generated:
 
 fetch-schema:
 	php tools/fetch-schema.php $(tag)
+
+fetch-wire-fixtures:
+	php tools/fetch-wire-fixtures.php
 
 ci: ci-stable
 
