@@ -17,7 +17,7 @@ use Ineersa\AcpSdk\JsonRpc\Message;
  *
  * @phpstan-import-type Fixture from WireFixtures
  *
- * @phpstan-type Reading array{key: string, definition: string|null, schema: 'valid'|'invalid'|null, upstream: 'accepts'|'refuses'|'valid'|'invalid'|null, accepted: bool, message: string|null, class: string|null, named: string|null, differences: list<string>, validAgain: bool|null, untaggedFits: bool|null}
+ * @phpstan-type Reading array{key: string, definition: string|null, schema: 'valid'|'invalid'|null, upstream: 'accepts'|'refuses'|'valid'|'invalid'|null, accepted: bool, message: string|null, class: string|null, named: string|null, differences: list<string>, validAgain: bool|null, untaggedFits: bool|null, tagged: bool|null}
  */
 final class WireReading
 {
@@ -55,6 +55,7 @@ final class WireReading
         $reading['class'] = $value::class;
         $reading['named'] = WireVariant::named($definition, $payload, $verifier);
         $reading['untaggedFits'] = WireVariant::fitsUntagged($definition, $payload, $verifier);
+        $reading['tagged'] = WireVariant::carriesTag($definition, $payload);
         $reading['differences'] = JsonDiff::between(WireFixtures::asWritten($fixture, $fixture['pointer']), $written);
         $reading['validAgain'] = $verifier->isValid($definition, $written);
 
@@ -132,6 +133,6 @@ final class WireReading
     private static function blank(array $fixture): array
     {
         return ['key' => WireFixtures::key($fixture), 'definition' => $fixture['definition'], 'schema' => $fixture['schema'], 'upstream' => $fixture['upstream'],
-            'accepted' => false, 'message' => null, 'class' => null, 'named' => null, 'differences' => [], 'validAgain' => null, 'untaggedFits' => null];
+            'accepted' => false, 'message' => null, 'class' => null, 'named' => null, 'differences' => [], 'validAgain' => null, 'untaggedFits' => null, 'tagged' => null];
     }
 }

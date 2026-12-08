@@ -72,7 +72,7 @@ final class Renderer
         if ($info instanceof ObjectDefinition) {
             $props = $model->propertiesOf($name);
 
-            return [$file => self::file(null, Planner::marker($props), DtoRenderer::render($name, $props, $info->description, $info->consts, null, null, $model))];
+            return [$file => self::file(null, Planner::marker($props), DtoRenderer::render($name, $props, $info->description, $info->consts, null, null, $model, null, false, $model->requirementsOf($name)))];
         }
         if ($info instanceof UnionDefinition) {
             $members = $model->membersOf($name);
@@ -80,7 +80,7 @@ final class Renderer
             foreach ($members as $member) {
                 $extends = $name;
                 $consts = []; // The variants inherit the constants of the union.
-                $files[Locations::OUTPUT_DIR."/{$name}/{$member->variant}.php"] = self::file($name, [...Planner::imports($member->properties, $extends), ...Planner::marker($member->properties)], DtoRenderer::render($member->variant, $member->properties, $member->description, $consts, $extends, UnionMember::TAGGED === $member->kind ? [$info->discriminator, $member->tag] : null, $model, UnionMember::TAGGED === $member->kind ? null : $name, $member->additional));
+                $files[Locations::OUTPUT_DIR."/{$name}/{$member->variant}.php"] = self::file($name, [...Planner::imports($member->properties, $extends), ...Planner::marker($member->properties)], DtoRenderer::render($member->variant, $member->properties, $member->description, $consts, $extends, UnionMember::TAGGED === $member->kind ? [$info->discriminator, $member->tag] : null, $model, UnionMember::TAGGED === $member->kind ? null : $name, $member->additional, $member->requirements));
             }
             $files[Locations::OUTPUT_DIR."/{$name}/Unknown{$name}.php"] = self::file($name, ['Ineersa\\AcpSdk\\Schema\\'.$name], UnionRenderer::renderUnknown($name, $model->tag));
 

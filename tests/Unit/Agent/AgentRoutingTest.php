@@ -282,6 +282,44 @@ final class AgentRoutingTest extends TestCase
     }
 
     /**
+     * A value of a union that no tagged variant claims still reaches the agent when the variant without a tag cannot
+     * read it: the value is kept as it came, and the request is served.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function valuesNoVariantClaims(): iterable
+    {
+        yield 'a config option of a kind no variant knows, whose value the variant without a tag cannot read' => [
+            SetSessionConfigOptionRequest::METHOD,
+            '{"sessionId":"s1","configId":"theme","type":"id","value":42}',
+        ];
+
+        yield 'an authentication method of a kind no variant knows, without the name the variant without a tag needs' => [
+            AuthenticateRequest::METHOD,
+            '{"methodId":"token","authMethods":[{"type":"oauth","id":"a"}]}',
+        ];
+
+        yield 'a server of a kind no variant knows, without the command the variant without a tag needs' => [
+            LoadSessionRequest::METHOD,
+            '{"sessionId":"s1","cwd":"/tmp","mcpServers":[{"type":"acp","name":"srv"}]}',
+        ];
+    }
+
+    #[DataProvider('valuesNoVariantClaims')]
+    public function testAValueNoVariantClaimsIsStillServedWhenTheVariantWithoutATagCannotReadIt(string $method, string $params): void
+    {
+        // Method not found, and not Invalid params: the params built their request, and the agent that implements no
+        // such method says so.
+        [$answers, $records] = self::ask(
+            static fn (AgentConnection $connection): MinimalAgent => new MinimalAgent($connection),
+            '{"jsonrpc":"2.0","id":7,"method":"'.$method.'","params":'.$params.'}',
+        );
+
+        $this->assertSame('{"jsonrpc":"2.0","id":7,"error":{"code":-32601,"message":"Method not found"}}', $answers);
+        $this->assertSame([], $records);
+    }
+
+    /**
      * @return iterable<string, array{string, string, string}>
      */
     public static function invalidParams(): iterable

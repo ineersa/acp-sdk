@@ -35,8 +35,13 @@ final class ElicitingAgent extends Agent
 {
     public ?CreateElicitationResponse $answer = null;
 
-    public function __construct(public readonly AgentConnection $connection)
-    {
+    /** what made the call fail, when a client refuses the elicitation */
+    public ?\Throwable $failure = null;
+
+    public function __construct(
+        public readonly AgentConnection $connection,
+        public readonly bool $scoped = true,
+    ) {
     }
 
     public function initialize(InitializeRequest $request): InitializeResponse
@@ -51,11 +56,15 @@ final class ElicitingAgent extends Agent
 
     public function prompt(PromptRequest $request, Cancellation $cancellation): PromptResponse
     {
-        $this->answer = $this->connection->createElicitation(new Form(
-            message: 'Where should the notes go?',
-            requestedSchema: new ElicitationSchema(type: ElicitationSchemaType::Object, properties: ['path' => new StringType(title: 'Path')], required: ['path']),
-            sessionId: $request->sessionId,
-        ))->await();
+        try {
+            $this->answer = $this->connection->createElicitation(new Form(
+                message: 'Where should the notes go?',
+                requestedSchema: new ElicitationSchema(type: ElicitationSchemaType::Object, properties: ['path' => new StringType(title: 'Path')], required: ['path']),
+                sessionId: $this->scoped ? $request->sessionId : null,
+            ))->await();
+        } catch (\Throwable $failure) {
+            $this->failure = $failure;
+        }
 
         return new PromptResponse(StopReason::EndTurn);
     }

@@ -27,3 +27,35 @@ omits the member, and `new X(title: JsonNull::VALUE)` writes `"title": null`.
 `CancelRequestNotification::fromArray([])` throws.
 
 The README says more, under "Omitted and null".
+
+### How a union picks its variant
+
+`fromArray()` on a union follows the schema more closely. What changes for a reader:
+
+- **Three unions read a tag that no variant knows by their variant without a tag.**
+  `SetSessionConfigOptionRequest` with `{"type": "id", "sessionId": "s1", "configId": "mode", "value": "dark"}`
+  is `SetSessionConfigOptionRequest\ValueId`, `AuthMethod` with `{"type": "oauth", "id": "a", "name": "n"}`
+  is `AuthMethod\Agent`, and `McpServer` with `{"type": "acp", "name": "s", "command": "x"}` is
+  `McpServer\Stdio`. Before, each was the union's `Unknown…` class with the data as it came. Such a
+  variant writes the value back **without the tag**: `jsonSerialize()` gives
+  `{"sessionId": "s1", "configId": "mode", "value": "dark"}` for the first and `{"id": "a", "name": "n"}`
+  for the second. To tell a kind this schema does not know, read the tag from the data before `fromArray()`.
+- **An elicitation without a scope is refused.** A form, url or other elicitation needs a `sessionId`
+  or a `requestId`, as the schema requires: `CreateElicitationRequest::fromArray()` throws an
+  `InvalidArgumentException` where it built a variant before. A client answers an `elicitation/create`
+  that lacks one with `-32602 Invalid params`, with that message in `error.data`, so the agent's
+  `createElicitation()` fails with that error. Nothing checks an elicitation on its way out: a value
+  built with `new Form(...)` is sent as it was built, and it is the client that refuses it. An agent
+  that asks for an elicitation has to give a scope.
+- **The variant that takes any tag is read like any other variant.** Its own refusals are the union's:
+  an elicitation in a mode that no variant knows with `"message": 42` throws, where the value was kept
+  in the `Unknown…` class.
+- **A tag that is not a string is left to the variants without a tag.** `AuthMethod` with
+  `{"type": 42, "id": "a", "name": "n"}` is `AuthMethod\Agent`, and a `MultiSelectItems` value with
+  `"type": 42` is read by `MultiSelectItems\Titled` when it fits. Before, each was the `Unknown…` class
+  with the data as it came, tag included; such a variant writes the value back without the tag. On a
+  union that has no variant without a tag, the value stays in the `Unknown…` class.
+
+Nothing else moves: a value without a tag is read by the variant without a tag when one accepts it, and
+is otherwise kept in the `Unknown…` class as before. The README says more, under "Tolerance towards
+other protocol versions".

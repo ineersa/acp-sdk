@@ -12,7 +12,7 @@ namespace Ineersa\AcpSdk\Tools\Generator\Model;
 /**
  * One member of a union, as the generator dispatches it.
  *
- * The model keeps a member's alternatives apart, but no renderer reads them yet, as in the old file.
+ * The model keeps a member's alternatives apart: the definitions folded in, and what it takes for one of them to hold.
  */
 final readonly class UnionMember
 {
@@ -30,6 +30,7 @@ final readonly class UnionMember
      * @param list<Property>                 $properties   the properties the variant class declares
      * @param list<string>                   $alternatives definitions whose properties are folded in as optional, any one of which makes the member valid
      * @param string                         $variant      the name of the variant class
+     * @param list<list<string>>             $requirements what it takes for at least one alternative folded in to hold: one list of JSON names per way, the members that must then all be there
      */
     public function __construct(
         public readonly string $kind,
@@ -40,6 +41,7 @@ final readonly class UnionMember
         public readonly array $properties,
         public readonly array $alternatives,
         public readonly string $variant,
+        public readonly array $requirements,
     ) {
     }
 }

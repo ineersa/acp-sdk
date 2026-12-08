@@ -25,10 +25,11 @@ final class DtoRenderer
     /**
      * @param list<Property>                             $props
      * @param array<string, string>                      $consts
-     * @param array{0: string|null, 1: string|null}|null $tag    the discriminator property and the tag value, for a tagged variant
-     * @param string|null                                $owner  the union the variant belongs to, when it is not a tagged one
+     * @param array{0: string|null, 1: string|null}|null $tag          the discriminator property and the tag value, for a tagged variant
+     * @param string|null                                $owner        the union the variant belongs to, when it is not a tagged one
+     * @param list<list<string>>                         $requirements what it takes for at least one alternative folded in to hold: one list of JSON names per way (Model::requirementsOf)
      */
-    public static function render(string $name, array $props, string $description, array $consts, ?string $extends, ?array $tag, Model $model, ?string $owner = null, bool $additional = false): string
+    public static function render(string $name, array $props, string $description, array $consts, ?string $extends, ?array $tag, Model $model, ?string $owner = null, bool $additional = false, array $requirements = []): string
     {
         $order = Types::orderedProps($props);
         $owner ??= $name;
@@ -47,6 +48,11 @@ final class DtoRenderer
         }
         if (null !== $tag) {
             $doc[] = "Variant of the `{$tag[0]}` tagged union (`{$tag[1]}`).";
+            $doc[] = '';
+        }
+        $alternative = self::alternativeCheck($requirements, $order, $owner);
+        if (null !== $alternative) {
+            $doc[] = $alternative[0];
             $doc[] = '';
         }
         $doc[] = \sprintf(Renderer::NOTICE, $model->tag);
@@ -85,6 +91,9 @@ final class DtoRenderer
             // extension data of an open variant: every key outside the variant's own properties
             $keys = '['.implode(', ', array_map(static fn (Property $p): string => var_export($p->json, true), $order)).']';
             $parse[] = Text::indent("\$additional = array_diff_key(\$data, array_flip({$keys}));");
+        }
+        if (null !== $alternative) {
+            $parse[] = Text::indent($alternative[1]);
         }
         $args = implode(', ', array_map(Names::localVariable(...), $order)).($additional ? ', $additional' : '');
         $body = [] === $parse ? '    return new self();' : implode("\n", $parse)."\n\n    return new self({$args});";
@@ -130,6 +139,55 @@ final class DtoRenderer
         }
 
         return Text::docblock($doc)."\nfinal class {$name}".(null !== $extends ? " extends {$extends}" : ' implements \\JsonSerializable')."\n{\n".Text::indent(implode("\n\n", $members))."\n}\n";
+    }
+
+    /**
+     * The check that at least one alternative folded in holds, for a class whose alternatives do not all always hold:
+     * the sentence that says which members, and the code that refuses when none of the ways is complete. Null when a
+     * way always holds, since every object is then valid.
+     *
+     * A member that may be omitted is absent when the reader made it null: a key that is missing, or a null written
+     * on a member that cannot be null, which the schema refuses as well. A member the class always has is never absent.
+     *
+     * @param list<list<string>> $requirements one list of JSON names per way, the members that must then all be there
+     * @param list<Property>     $props
+     *
+     * @return array{string, string}|null
+     */
+    private static function alternativeCheck(array $requirements, array $props, string $ctx): ?array
+    {
+        if ([] === $requirements) {
+            return null;
+        }
+
+        $variable = [];
+        foreach ($props as $p) {
+            if ($p->omittable()) {
+                $variable[$p->json] = Names::localVariable($p);
+            }
+        }
+        $absent = [];
+        $missing = [];
+        foreach ($requirements as $way) {
+            $wayAbsent = [];
+            $wayMissing = [];
+            foreach ($way as $json) {
+                if (isset($variable[$json])) {
+                    $wayAbsent[] = 'null === '.$variable[$json];
+                    $wayMissing[] = 'a '.$json;
+                }
+            }
+            if ([] === $wayAbsent) {
+                return null;
+            }
+            $absent[] = 1 === \count($wayAbsent) ? $wayAbsent[0] : '('.implode(' || ', $wayAbsent).')';
+            $missing[] = implode(' and ', $wayMissing);
+        }
+
+        return [
+            'At least one of the alternatives folded in must hold: '.implode(' or ', $missing).' must be there.',
+            'if ('.implode(' && ', $absent).") {\n    throw new \\InvalidArgumentException(".var_export("{$ctx} needs ".implode(' or ', $missing).'.', true).");\n}",
+        ];
     }
 
     /**

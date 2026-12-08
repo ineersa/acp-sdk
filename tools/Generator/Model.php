@@ -9,6 +9,7 @@
 
 namespace Ineersa\AcpSdk\Tools\Generator;
 
+use Ineersa\AcpSdk\Tools\Generator\Interpret\Alternatives;
 use Ineersa\AcpSdk\Tools\Generator\Interpret\ObjectInterpreter;
 use Ineersa\AcpSdk\Tools\Generator\Interpret\TypeResolver;
 use Ineersa\AcpSdk\Tools\Generator\Interpret\UnionInterpreter;
@@ -100,6 +101,21 @@ final readonly class Model
     public function typeOf(string $name): Type
     {
         return $this->types->ofDefinition($name, $this);
+    }
+
+    /**
+     * What it takes for at least one of an object's alternative shapes to hold (Alternatives::requirements): no lists
+     * when the object has none.
+     *
+     * @return list<list<string>>
+     */
+    public function requirementsOf(string $name): array
+    {
+        $definition = $this->definition($name);
+
+        return $definition instanceof ObjectDefinition && null !== $definition->alternatives
+            ? Alternatives::requirements($definition->alternatives, "def {$name}", $this)
+            : [];
     }
 
     /**

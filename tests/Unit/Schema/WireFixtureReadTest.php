@@ -73,9 +73,7 @@ final class WireFixtureReadTest extends TestCase
         foreach ($causes as $cause) {
             $this->assertTrue(WireDifferences::holds($cause, $reading), "{$key} is listed with a cause it does not show: {$cause}");
         }
-        if (!\in_array(WireDifferences::UNKNOWN_OVER_UNTAGGED, $causes, true)) {
-            $this->assertSame($reading['named'], $reading['class'], "{$key} does not become the class it names.");
-        }
+        $this->assertSame($reading['named'], $reading['class'], "{$key} does not become the class it names.");
         $this->assertSame(WireDifferences::typedDifferences($key), $reading['differences'], [] === $causes
             ? "{$key} does not come back as it went in."
             : "{$key} differs from how it went in somewhere other than where it is listed.");

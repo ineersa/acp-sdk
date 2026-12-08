@@ -117,6 +117,15 @@ final class UnionInterpreter
                 $memberProps[] = $this->objects->property($jsonName, UnionMember::WILDCARD === $kind && $disc === $jsonName ? ['type' => 'string'] : $schema, \in_array($jsonName, $required, true), "{$name}.{$jsonName}", $model);
             }
 
+            // what it takes for at least one of the alternatives folded in to hold: the payload's, or the member's own
+            $ofPayload = null !== $payloadDefinition ? Alternatives::requirements($payloadDefinition->alternatives ?? [], "{$ctx} payload {$payload}", $model) : [];
+            $own = Alternatives::requirements(Assert::array($member['anyOf'] ?? [], $ctx), $ctx, $model);
+            if ([] !== $ofPayload && [] !== $own) {
+                // the schema would need both to hold, each with alternatives of its own: one list of ways cannot say that
+                Assert::fail($ctx, 'a payload and a member that both fold alternatives in is not supported');
+            }
+            $requirements = [...$ofPayload, ...$own];
+
             $members[] = new UnionMember(
                 $kind,
                 $tag,
@@ -126,6 +135,7 @@ final class UnionInterpreter
                 $memberProps,
                 $alternatives,
                 Names::variant($kind, $tag ?? '', $member, $payload, $disc, $ctx),
+                $requirements,
             );
         }
 
