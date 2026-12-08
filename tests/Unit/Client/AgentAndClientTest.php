@@ -14,6 +14,7 @@ use Amp\CancelledException;
 use Amp\DeferredCancellation;
 use Ineersa\AcpSdk\Agent\AgentConnection;
 use Ineersa\AcpSdk\Client\ClientConnection;
+use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
 use Ineersa\AcpSdk\Schema\CancelNotification;
 use Ineersa\AcpSdk\Schema\ClientCapabilities;
 use Ineersa\AcpSdk\Schema\ContentBlock\Text;
@@ -22,6 +23,7 @@ use Ineersa\AcpSdk\Schema\CreateElicitationRequest\Form;
 use Ineersa\AcpSdk\Schema\CreateElicitationResponse\Accept;
 use Ineersa\AcpSdk\Schema\ElicitationCapabilities;
 use Ineersa\AcpSdk\Schema\ElicitationFormCapabilities;
+use Ineersa\AcpSdk\Schema\ErrorCode;
 use Ineersa\AcpSdk\Schema\InitializeRequest;
 use Ineersa\AcpSdk\Schema\NewSessionRequest;
 use Ineersa\AcpSdk\Schema\PromptRequest;
@@ -205,6 +207,37 @@ final class AgentAndClientTest extends TestCase
         $this->assertSame([CreateElicitationRequest::METHOD, ['Where should the notes go?', 's1', ['path']], true], $asked);
         $this->assertSame([Accept::class, ['path' => '/tmp/notes.md']], $answer, 'What the user filled in reached the agent.');
         $this->assertSame(StopReason::EndTurn, $stopReason);
+    }
+
+    public function testAnElicitationWithNoScopeIsRefusedByTheClientAndFailsTheCallOfTheAgent(): void
+    {
+        [$refusal, $asked, $ended] = Loop::run(static function (): array {
+            [$pair, $agent, $client] = AgentClientPair::create(
+                static fn (AgentConnection $connection): ElicitingAgent => new ElicitingAgent($connection, scoped: false),
+                static fn (ClientConnection $connection): RecordingClient => new RecordingClient($connection, [
+                    CreateElicitationRequest::METHOD => new Accept(content: ['path' => '/tmp/notes.md']),
+                ]),
+            );
+            [$agentRun, $clientRun] = $pair->start();
+            $pair->clientConnection->initialize(new InitializeRequest(1, new ClientCapabilities(elicitation: new ElicitationCapabilities(form: new ElicitationFormCapabilities()))))->await();
+            $pair->clientConnection->newSession(new NewSessionRequest('/tmp/project', []))->await();
+            $response = $pair->clientConnection->prompt(new PromptRequest('s1', [new Text('take notes')]))->await();
+            $pair->close();
+
+            $failure = $agent->failure;
+
+            return [
+                $failure instanceof JsonRpcException ? [$failure->error->code, $failure->error->data] : null,
+                \count($client->calls),
+                [$response->stopReason, $agentRun->await(), $clientRun->await()],
+            ];
+        });
+
+        // The client answers Invalid params with the reason, before its client is asked anything, and the call of the
+        // agent fails with that error.
+        $this->assertSame([ErrorCode::InvalidParams, 'Form needs a sessionId or a requestId.'], $refusal);
+        $this->assertSame(0, $asked, 'The client is not asked: the request is refused before its method is looked up.');
+        $this->assertSame([StopReason::EndTurn, null, null], $ended);
     }
 
     #[DataProvider('sides')]

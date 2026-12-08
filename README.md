@@ -67,7 +67,15 @@ follows these rules instead of failing on it:
 - an optional property with the wrong type is treated as absent (`null`);
 - an unknown enum value is kept as the raw `string`/`int` next to the enum cases
   (`ToolKind::Read` or `'something_new'`) and serialized back as received;
-- an unknown union variant is kept verbatim in the union's `Unknown…` subclass
+- a union is read by the variant its tag selects (`'form'` gives
+  `CreateElicitationRequest\Form`), or, when that tag is a string no variant knows, by the variant
+  that takes any tag (`CreateElicitationRequest\Other`), and otherwise, also for a tag that is not
+  a string, by the first variant without a tag that accepts the data
+  (`McpServer\Stdio` for `{"type": "acp", "name": "s", "command": "x"}`). The rules above apply to
+  that variant, and one more does: a value that is an instance of none of the alternatives a variant
+  folds in is refused (an elicitation needs a `sessionId` or a `requestId`). A variant without a tag
+  writes the value back without the tag it came with;
+- a value that no variant takes is kept verbatim in the union's `Unknown…` subclass
   (`SessionUpdate\UnknownSessionUpdate` for a session update), whose `$data` holds
   the original array, and serialized back as received, an empty object in it aside
   (see the limitation below);

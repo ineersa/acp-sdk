@@ -222,14 +222,15 @@ final class JsonNullTest extends TestCase
         $omittable = array_filter(self::properties()[$class], static fn (Property $p): bool => \in_array($p->json, $json, true));
         $this->assertSame($json, array_map(static fn (Property $p): string => $p->json, array_values($omittable)));
         foreach ($omittable as $property) {
+            // one at a time: a null on several members at once can take more away than the members, as when both scope
+            // members of an elicitation variant are null, which leaves it with no scope
+            $data = self::example($class);
             $data[$property->json] = null;
-        }
-
-        $value = $class::fromArray($data);
-
-        foreach ($omittable as $property) {
+            $value = $class::fromArray($data);
             $this->assertNull((new \ReflectionProperty($value, $property->name))->getValue($value), "{$class}::\${$property->name}");
         }
+
+        $value = $class::fromArray(self::example($class));
         // where the class has wasNull(), for a nullable property of its own, the name is refused
         foreach (method_exists($value, 'wasNull') ? $omittable : [] as $property) {
             $refusal = null;
@@ -363,7 +364,16 @@ final class JsonNullTest extends TestCase
         $cut = strpos($name, '\\');
         $example = false === $cut ? self::$examples->objectExample($name) : self::$examples->unionMemberExample(substr($name, 0, $cut), self::memberIndex(substr($name, 0, $cut), substr($name, $cut + 1)));
 
-        return json_decode((string) json_encode($example, \JSON_THROW_ON_ERROR), true, flags: \JSON_THROW_ON_ERROR);
+        $decoded = json_decode((string) json_encode($example, \JSON_THROW_ON_ERROR), true, flags: \JSON_THROW_ON_ERROR);
+        // the example is built from the required members alone, and an elicitation variant also needs a member of the
+        // alternatives folded into it, which none of its own members requires: one of each is added, as a caller has to
+        // give one, so that a null on one leaves the other
+        if (str_starts_with($name, 'CreateElicitationRequest\\')) {
+            $decoded['sessionId'] ??= 'session';
+            $decoded['requestId'] ??= 7;
+        }
+
+        return $decoded;
     }
 
     private static function memberIndex(string $union, string $variant): int

@@ -19,10 +19,10 @@ use Ineersa\AcpSdk\Tools\Generator\Support\Locations;
 /**
  * The class a value of a union should become, read from the schema as the generator reads it.
  *
- * A tag selects the member that carries it. A tag no member carries goes to the wildcard member where the union has
- * one, and otherwise to the union's Unknown class; it is not tried against the untagged members, which is today's
- * rule and is listed as a difference until the union dispatch changes it. With no tag, or a null one, the untagged
- * members are tried in their order: the first whose schema the value is an instance of names the class.
+ * A tag selects the member that carries it. A tag that is a string and that no member carries goes to the member
+ * that takes any tag, where the union has one. Otherwise, and with no tag or one that is not a string, the members
+ * without a tag are tried in their order: the first whose schema the value is an instance of names the class. A
+ * value none of them takes names the union's Unknown class.
  */
 final class WireVariant
 {
@@ -51,17 +51,30 @@ final class WireVariant
                     return self::NAMESPACE.$union.'\\'.$member->variant;
                 }
             }
-            foreach ($members as $member) {
-                if (UnionMember::WILDCARD === $member->kind) {
-                    return self::NAMESPACE.$union.'\\'.$member->variant;
+            if (\is_string($tag)) {
+                foreach ($members as $member) {
+                    if (UnionMember::WILDCARD === $member->kind) {
+                        return self::NAMESPACE.$union.'\\'.$member->variant;
+                    }
                 }
             }
-
-            return $unknown;
         }
         $untagged = self::untagged($union, $members, $payload, $verifier);
 
         return null === $untagged ? $unknown : self::NAMESPACE.$union.'\\'.$untagged->variant;
+    }
+
+    /**
+     * Whether the value carries the union's tag: the member that selects the variant is there and is not null.
+     *
+     * @param array<string, mixed> $payload
+     */
+    public static function carriesTag(string $union, array $payload): bool
+    {
+        $definition = self::model()->definition($union);
+
+        return $definition instanceof UnionDefinition && null !== $definition->discriminator
+            && null !== ($payload[$definition->discriminator] ?? null);
     }
 
     /**

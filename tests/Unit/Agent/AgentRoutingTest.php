@@ -33,6 +33,7 @@ use Ineersa\AcpSdk\Schema\LoadSessionRequest;
 use Ineersa\AcpSdk\Schema\LoadSessionResponse;
 use Ineersa\AcpSdk\Schema\LogoutRequest;
 use Ineersa\AcpSdk\Schema\LogoutResponse;
+use Ineersa\AcpSdk\Schema\McpServer;
 use Ineersa\AcpSdk\Schema\McpServer\Stdio;
 use Ineersa\AcpSdk\Schema\NewSessionRequest;
 use Ineersa\AcpSdk\Schema\NewSessionResponse;
@@ -278,6 +279,77 @@ final class AgentRoutingTest extends TestCase
         );
 
         $this->assertSame('{"jsonrpc":"2.0","id":7,"error":{"code":-32601,"message":"Method not found"}}', $answers);
+        $this->assertSame([], $records);
+    }
+
+    /**
+     * A value of a union that no tagged variant claims still reaches the agent when the variant without a tag cannot
+     * read it: the request is served, and the value is in it as it came.
+     *
+     * An authenticate request carries no union (it holds a method id alone), so no row of this table goes through it:
+     * the authentication methods a client reads are covered by the initialize response the client tests read.
+     *
+     * Each row holds the method, its params, what the agent answers, the class of the value kept, that value, and
+     * where the request carries it.
+     *
+     * @return iterable<string, array{string, string, object, class-string, array<string, mixed>, \Closure}>
+     */
+    public static function valuesNoVariantClaims(): iterable
+    {
+        yield 'a config option of a kind no variant knows, whose value the variant without a tag cannot read' => [
+            SetSessionConfigOptionRequest::METHOD,
+            '{"sessionId":"s1","configId":"theme","type":"id","value":42}',
+            new SetSessionConfigOptionResponse([]),
+            SetSessionConfigOptionRequest\UnknownSetSessionConfigOptionRequest::class,
+            ['sessionId' => 's1', 'configId' => 'theme', 'type' => 'id', 'value' => 42],
+            static fn (SetSessionConfigOptionRequest $request): SetSessionConfigOptionRequest => $request,
+        ];
+
+        yield 'a server of a kind no variant knows, without the command the variant without a tag needs' => [
+            LoadSessionRequest::METHOD,
+            '{"sessionId":"s1","cwd":"/tmp","mcpServers":[{"type":"acp","name":"srv"}]}',
+            new LoadSessionResponse(),
+            McpServer\UnknownMcpServer::class,
+            ['type' => 'acp', 'name' => 'srv'],
+            static fn (LoadSessionRequest $request): McpServer => $request->mcpServers[0],
+        ];
+    }
+
+    /**
+     * @param class-string             $keptClass the class of the value kept as it came
+     * @param array<mixed>             $kept      that value
+     * @param \Closure(object): object $carried   where the request carries that value
+     */
+    #[DataProvider('valuesNoVariantClaims')]
+    public function testAValueNoVariantClaimsIsStillServedWhenTheVariantWithoutATagCannotReadIt(
+        string $method,
+        string $params,
+        object $answer,
+        string $keptClass,
+        array $kept,
+        \Closure $carried,
+    ): void {
+        // Answered with a result, and not Invalid params: the params built their request, the agent that implements
+        // the method received it, and the value no variant claims is in it as it came.
+        /** @var \ArrayObject<int, RecordingAgent> $created */
+        $created = new \ArrayObject();
+        [$answers, $records] = self::ask(
+            static fn (AgentConnection $connection): RecordingAgent => $created[] = new RecordingAgent($connection, [$method => $answer]),
+            '{"jsonrpc":"2.0","id":7,"method":"'.$method.'","params":'.$params.'}',
+        );
+
+        $wire = json_decode($answers ?? '', true);
+        $this->assertIsArray($wire);
+        $this->assertSame(7, $wire['id'] ?? null);
+        $this->assertArrayHasKey('result', $wire);
+
+        /** @var RecordingAgent $agent */
+        $agent = $created[0];
+        $this->assertSame($method, $agent->calls[0][0] ?? null);
+        $value = $carried($agent->calls[0][1]);
+        $this->assertInstanceOf($keptClass, $value);
+        $this->assertInstanceOf(\JsonSerializable::class, $value);
+        $this->assertSame($kept, $value->jsonSerialize());
         $this->assertSame([], $records);
     }
 

@@ -239,7 +239,7 @@ final class ClientRoutingTest extends TestCase
 
         yield 'terminal/release' => [ReleaseTerminalRequest::METHOD, '{"sessionId":"s1","terminalId":"t1"}'];
 
-        yield 'elicitation/create' => [CreateElicitationRequest::METHOD, '{"mode":"url","message":"Sign in","elicitationId":"e1","url":"https://example.com"}'];
+        yield 'elicitation/create' => [CreateElicitationRequest::METHOD, '{"mode":"url","message":"Sign in","elicitationId":"e1","url":"https://example.com","sessionId":"s"}'];
     }
 
     public function testANotificationTheClientDoesNotImplementIsSimplyIgnored(): void
@@ -275,6 +275,30 @@ final class ClientRoutingTest extends TestCase
             CreateElicitationRequest::METHOD,
             '{"mode":"form","message":5}',
             'Form.message must be a string.',
+        ];
+
+        yield 'a form elicitation with no scope' => [
+            CreateElicitationRequest::METHOD,
+            '{"mode":"form","message":"Sign in","requestedSchema":{"properties":{"name":{"type":"string"}},"required":["name"]}}',
+            'Form needs a sessionId or a requestId.',
+        ];
+
+        yield 'a url elicitation with no scope' => [
+            CreateElicitationRequest::METHOD,
+            '{"mode":"url","message":"Sign in","elicitationId":"e1","url":"https://example.com"}',
+            'Url needs a sessionId or a requestId.',
+        ];
+
+        yield 'an elicitation in a mode no variant knows, with no scope' => [
+            CreateElicitationRequest::METHOD,
+            '{"mode":"future_mode","message":"m"}',
+            'CreateElicitationRequest needs a sessionId or a requestId.',
+        ];
+
+        yield 'an elicitation in a mode no variant knows, with a message of the wrong type' => [
+            CreateElicitationRequest::METHOD,
+            '{"mode":"future_mode","message":42,"sessionId":"s"}',
+            'CreateElicitationRequest.message must be a string.',
         ];
     }
 

@@ -9,9 +9,8 @@
 
 namespace Ineersa\AcpSdk\Tests\Unit\Schema;
 
-use Ineersa\AcpSdk\Tests\Support\Loop;
+use Ineersa\AcpSdk\Tests\Support\Generating;
 use Ineersa\AcpSdk\Tests\Support\RecordingLogger;
-use Ineersa\AcpSdk\Transport\ProcessTransport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -25,12 +24,6 @@ use PHPUnit\Framework\TestCase;
  */
 final class GeneratorCycleTest extends TestCase
 {
-    /**
-     * The memory the child may use: many times what generating a small document needs, a fraction of what the test
-     * process holds, and reached by an unresolved cycle in well under a second.
-     */
-    private const string MEMORY = '64M';
-
     private string $dir;
 
     protected function setUp(): void
@@ -140,57 +133,10 @@ final class GeneratorCycleTest extends TestCase
      */
     private function generate(array $document): array
     {
-        file_put_contents($this->dir.'/schema.json', json_encode($document, \JSON_THROW_ON_ERROR));
-        file_put_contents($this->dir.'/source.json', json_encode(['tag' => 'schema-v1'], \JSON_THROW_ON_ERROR));
         $logger = new RecordingLogger();
-        $transport = ProcessTransport::start([
-            \PHP_BINARY,
-            '-d',
-            'memory_limit='.self::MEMORY,
-            \dirname(__DIR__, 2).'/Fixtures/generating.php',
-            $this->dir.'/schema.json',
-            $this->dir.'/source.json',
-        ], null, [], $logger);
+        [$exit, $lines] = Generating::run($this->dir, $document, $logger);
+        $this->assertSame(0, $exit, Generating::said($lines, $logger));
 
-        try {
-            /** @var array{int, list<string>} $result */
-            $result = Loop::run(static function () use ($transport): array {
-                $lines = [];
-                while (null !== ($line = $transport->receive())) {
-                    $lines[] = $line;
-                }
-
-                return [$transport->exitCode()->await(), $lines];
-            });
-        } finally {
-            $transport->close();
-        }
-
-        // The child has exited and all it wrote to its stderr was forwarded: a child that lost its memory said so there.
-        $this->assertSame(0, $result[0], implode("\n", [...$result[1], ...array_map(self::told(...), $logger->records)]));
-
-        return $result[1];
-    }
-
-    /**
-     * What a record says: the line of the child's stderr it forwarded, or else its message with its values filled in.
-     *
-     * @param array{level: string, message: string, context: array<string, mixed>} $record
-     */
-    private static function told(array $record): string
-    {
-        $line = $record['context']['line'] ?? null;
-        if (\is_string($line)) {
-            return $line;
-        }
-
-        $values = [];
-        foreach ($record['context'] as $key => $value) {
-            if (\is_scalar($value)) {
-                $values['{'.$key.'}'] = (string) $value;
-            }
-        }
-
-        return strtr($record['message'], $values);
+        return $lines;
     }
 }

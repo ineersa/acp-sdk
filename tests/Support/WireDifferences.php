@@ -23,9 +23,9 @@ namespace Ineersa\AcpSdk\Tests\Support;
  */
 final class WireDifferences
 {
-    public const string SCOPE_UNVALIDATED = 'to be fixed, finding 7 (the union dispatch PR): a value that is an instance of none of the union\'s alternatives is accepted';
+    public const string UNTAGGED_KEPT = 'by design, tolerance: a value without a tag, an instance of none of the alternatives, is kept as it came where upstream refuses it';
 
-    public const string UNKNOWN_OVER_UNTAGGED = 'to be fixed, finding 8 (the union dispatch PR): a tag no tagged member claims goes to the Unknown class although an untagged member fits';
+    public const string UNTAGGED_WRITES_NO_TAG = 'by design, tolerance: a value with a tag no variant knows is read by the variant without a tag and written back without that tag';
 
     public const string TOLERANT_MEMBER_ABSENT = 'by design, tolerance: a member of the wrong type is read as absent';
 
@@ -46,12 +46,10 @@ final class WireDifferences
      * @var array<string, array{causes: list<string>, differences: list<string>}>
      */
     private const array TYPED = [
-        'scope/CreateElicitationRequest/4.json' => ['causes' => [self::SCOPE_UNVALIDATED], 'differences' => []],
-        'scope/CreateElicitationRequest/13.json' => ['causes' => [self::SCOPE_UNVALIDATED], 'differences' => []],
-        'scope/CreateElicitationRequest/22.json' => ['causes' => [self::SCOPE_UNVALIDATED], 'differences' => []],
-        // It shows an empty object written as a list, next to the scope it does not validate.
-        'rust/ElicitationPropertySchema/2.json' => ['causes' => [self::SCOPE_UNVALIDATED, self::EMPTY_OBJECT_AS_LIST], 'differences' => ['the value: {} -> []']],
-        'dispatch/SetSessionConfigOptionRequest/1.json' => ['causes' => [self::UNKNOWN_OVER_UNTAGGED], 'differences' => []],
+        // An empty object: no tag at all, which is kept as it came, and written as a list.
+        'rust/ElicitationPropertySchema/2.json' => ['causes' => [self::UNTAGGED_KEPT, self::EMPTY_OBJECT_AS_LIST], 'differences' => ['the value: {} -> []']],
+        // A tag no tagged member carries, read by the variant without a tag, which declares no such member.
+        'dispatch/SetSessionConfigOptionRequest/1.json' => ['causes' => [self::UNTAGGED_WRITES_NO_TAG], 'differences' => ['the value/type: "id" -> absent']],
         'rust/InitializeRequest/1.json' => ['causes' => [self::TOLERANT_MEMBER_ABSENT], 'differences' => ['the value/clientCapabilities: false -> absent']],
         'rust/InitializeResponse/1.json' => ['causes' => [self::TOLERANT_MEMBER_ABSENT], 'differences' => ['the value/agentCapabilities: false -> absent']],
         'rust/AgentCapabilities/1.json' => [
@@ -195,9 +193,10 @@ final class WireDifferences
     public static function holds(string $cause, array $reading): bool
     {
         return match ($cause) {
-            self::SCOPE_UNVALIDATED => $reading['accepted'] && 'invalid' === $reading['schema'],
-            self::UNKNOWN_OVER_UNTAGGED => $reading['accepted'] && true === $reading['untaggedFits']
+            self::UNTAGGED_KEPT => $reading['accepted'] && 'invalid' === $reading['schema'] && 'refuses' === $reading['upstream'] && false === $reading['untaggedFits']
                 && str_ends_with((string) $reading['class'], '\\Unknown'.(string) $reading['definition']),
+            self::UNTAGGED_WRITES_NO_TAG => true === $reading['tagged'] && true === $reading['untaggedFits']
+                && [] !== self::lines($reading, '/^the value\/[^:]+: .+ -> absent$/'),
             self::TOLERANT_MEMBER_ABSENT => 'invalid' === $reading['schema'] && true === $reading['validAgain'] && [] !== self::lines($reading, '/: .+ -> absent$/'),
             self::UNKNOWN_MEMBER_DROPPED => 'valid' === $reading['schema'] && [] !== self::lines($reading, '/: .+ -> absent$/'),
             self::INVALID_ITEMS_DROPPED => [] !== self::lines($reading, '/: \d+ items -> \d+ items$/'),

@@ -90,13 +90,13 @@ final class UnknownDataTest extends TestCase
 
     public function testOpenElicitationModeKeepsPropertiesOutsideTheSchema(): void
     {
-        $data = ['mode' => 'future_mode', 'message' => 'm', 'futureOption' => ['nested' => true]];
+        $data = ['mode' => 'future_mode', 'message' => 'm', 'sessionId' => 's', 'futureOption' => ['nested' => true]];
 
         $request = CreateElicitationRequest::fromArray($data);
 
         $this->assertInstanceOf(OtherElicitationMode::class, $request);
         $this->assertSame(['futureOption' => ['nested' => true]], $request->additional);
-        $this->assertSame(['message' => 'm', 'mode' => 'future_mode', 'futureOption' => ['nested' => true]], $request->jsonSerialize());
+        $this->assertSame(['message' => 'm', 'mode' => 'future_mode', 'sessionId' => 's', 'futureOption' => ['nested' => true]], $request->jsonSerialize());
     }
 
     public function testUntaggedVariantsAreMatchedByTheirShape(): void
