@@ -1,7 +1,7 @@
 # Process transport
 
 `Ineersa\AcpSdk\Transport\ProcessTransport` runs an agent as a subprocess and carries the protocol over its standard
-input and output. The programs of the [getting started](../README.md#getting-started) page and of the
+input and output. The programs of the [getting started](getting-started.md) page and of the
 [client](client.md#the-program-that-runs-the-tour) page use it; this page says what it does besides carrying.
 
 ## Starting

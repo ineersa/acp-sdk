@@ -6,12 +6,15 @@ use Ineersa\AcpSdk\Agent\ProtocolVersion;
 use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
 use Ineersa\AcpSdk\Schema\AgentCapabilities;
 use Ineersa\AcpSdk\Schema\CancelNotification;
+use Ineersa\AcpSdk\Schema\ClientCapabilities;
 use Ineersa\AcpSdk\Schema\CloseSessionRequest;
 use Ineersa\AcpSdk\Schema\CloseSessionResponse;
 use Ineersa\AcpSdk\Schema\ContentBlock\Text;
 use Ineersa\AcpSdk\Schema\CreateElicitationRequest\Form;
 use Ineersa\AcpSdk\Schema\CreateElicitationResponse;
 use Ineersa\AcpSdk\Schema\CreateElicitationResponse\Accept;
+use Ineersa\AcpSdk\Schema\ElicitationCapabilities;
+use Ineersa\AcpSdk\Schema\ElicitationFormCapabilities;
 use Ineersa\AcpSdk\Schema\ElicitationPropertySchema;
 use Ineersa\AcpSdk\Schema\ElicitationSchema;
 use Ineersa\AcpSdk\Schema\Error;
@@ -24,6 +27,7 @@ use Ineersa\AcpSdk\Schema\PermissionOption;
 use Ineersa\AcpSdk\Schema\PermissionOptionKind;
 use Ineersa\AcpSdk\Schema\PromptRequest;
 use Ineersa\AcpSdk\Schema\PromptResponse;
+use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Cancelled;
 use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Selected;
 use Ineersa\AcpSdk\Schema\RequestPermissionRequest;
 use Ineersa\AcpSdk\Schema\SessionNotification;
@@ -41,13 +45,16 @@ use function Amp\delay;
 
 /**
  * An agent with one behaviour per prompt text, so that a client can tour what an agent does: "permission" runs a
- * tool call and asks the client to allow it, "elicitation" asks the user for a form, and anything else works until
- * the client cancels the turn.
+ * tool call and asks the client to allow it, "elicitation" asks the user for a form when the client shows forms, and
+ * anything else works until the client cancels the turn.
  */
 final class TourAgent extends Agent
 {
     /** @var array<string, DeferredCancellation> the running turn of each session, which cancel() ends */
     private array $turns = [];
+
+    /** @var ClientCapabilities|null what the client said it can do, at initialize */
+    private ?ClientCapabilities $client = null;
 
     public function __construct(private readonly AgentConnection $connection)
     {
@@ -55,6 +62,9 @@ final class TourAgent extends Agent
 
     public function initialize(InitializeRequest $request): InitializeResponse
     {
+        // Kept: what a turn may ask the client for is what it said here that it can do.
+        $this->client = $request->clientCapabilities;
+
         return new InitializeResponse(ProtocolVersion::negotiate($request->protocolVersion), new AgentCapabilities());
     }
 
@@ -72,11 +82,21 @@ final class TourAgent extends Agent
         $this->turns[$request->sessionId] = $turn;
         $cancellation = new CompositeCancellation($cancellation, $turn->getCancellation());
 
-        return new PromptResponse(stopReason: match ($this->textOf($request)) {
-            'permission' => $this->runATool($request->sessionId, $cancellation),
-            'elicitation' => $this->askWhoIsThere($request->sessionId, $cancellation),
-            default => $this->workUntilCancelled($request->sessionId, $cancellation),
-        });
+        // The catch is around the whole turn, not around one wait: the cancellation lands wherever the turn waits,
+        // for the client to allow a tool call or to answer a form as much as in work of the agent's own. A cancelled
+        // turn is no failure: it ends with the stop reason "cancelled".
+        try {
+            return new PromptResponse(stopReason: match ($this->textOf($request)) {
+                'permission' => $this->runATool($request->sessionId, $cancellation),
+                'elicitation' => $this->askWhoIsThere($request->sessionId, $cancellation),
+                default => $this->workUntilCancelled($request->sessionId, $cancellation),
+            });
+        } catch (CancelledException) {
+            return new PromptResponse(stopReason: StopReason::Cancelled);
+        } finally {
+            // The turn is over: a session/cancel that comes now has nothing to end.
+            unset($this->turns[$request->sessionId]);
+        }
     }
 
     public function cancel(CancelNotification $notification): void
@@ -105,8 +125,18 @@ final class TourAgent extends Agent
         $rejected = new PermissionOption(optionId: 'reject', name: 'Reject once', kind: PermissionOptionKind::RejectOnce);
         $answer = $this->connection->requestPermission(new RequestPermissionRequest($sessionId, $toolCall, [$allowed, $rejected]), $cancellation)->await();
 
-        if (!$answer->outcome instanceof Selected) {
+        // The "cancelled" outcome is the schema's for a turn the client cancelled before the user answered, and it
+        // can reach the agent before or after the session/cancel itself: the turn ends as cancelled either way.
+        if ($answer->outcome instanceof Cancelled) {
+            return StopReason::Cancelled;
+        }
+
+        // The outcome is the option the user picked, by its id, of the two offered above. Only "allow" allows: a
+        // client that picked "reject" has answered too, and the tool call is not run.
+        $outcome = $answer->outcome;
+        if (!$outcome instanceof Selected || 'allow' !== $outcome->optionId) {
             $this->reportToolCall($sessionId, new ToolCallUpdate(toolCallId: 'ls-1', status: ToolCallStatus::Failed, title: 'ls'));
+            $this->say($sessionId, 'The tool call was not allowed, so it did not run.');
 
             return StopReason::EndTurn;
         }
@@ -122,6 +152,15 @@ final class TourAgent extends Agent
      */
     private function askWhoIsThere(string $sessionId, Cancellation $cancellation): StopReason
     {
+        // The protocol forbids asking a client for a mode it did not say it could show, at initialize. A property
+        // that may be omitted, or be a null the client wrote, is read by asking for what it holds.
+        $elicitation = $this->client?->elicitation;
+        if (!$elicitation instanceof ElicitationCapabilities || !$elicitation->form instanceof ElicitationFormCapabilities) {
+            $this->say($sessionId, 'This client does not show forms, so I cannot ask who is here.');
+
+            return StopReason::EndTurn;
+        }
+
         // The form is asked for as a JSON schema of one property. Each property of it is a value of the
         // ElicitationPropertySchema union, read from a schema like this one or built as one of its variants.
         $answer = $this->connection->createElicitation(new Form(
@@ -150,13 +189,8 @@ final class TourAgent extends Agent
     {
         $this->say($sessionId, 'Working, until you cancel...');
 
-        try {
-            // What a turn waits for: here a minute, of which nothing lets a second pass.
-            delay(60, cancellation: $cancellation);
-        } catch (CancelledException) {
-            // A cancelled turn is no failure: it ends with the stop reason "cancelled".
-            return StopReason::Cancelled;
-        }
+        // What a turn waits for: here a minute, of which nothing lets a second pass.
+        delay(60, cancellation: $cancellation);
 
         return StopReason::EndTurn;
     }

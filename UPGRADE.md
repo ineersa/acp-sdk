@@ -1,6 +1,6 @@
 # Upgrading
 
-## Unreleased
+## 0.2.0
 
 ### A nullable property can hold `JsonNull::VALUE`
 
@@ -26,7 +26,7 @@ omits the member, and `new X(title: JsonNull::VALUE)` writes `"title": null`.
 `new CancelRequestNotification(requestId: null)` writes `{"requestId": null}`, and
 `CancelRequestNotification::fromArray([])` throws.
 
-The README says more, under "Omitted and null".
+The documentation says more, under [Omitted and null](docs/schema-values.md#omitted-and-null).
 
 ### How a union picks its variant
 
@@ -57,5 +57,5 @@ The README says more, under "Omitted and null".
   union that has no variant without a tag, the value stays in the `Unknown…` class.
 
 Nothing else moves: a value without a tag is read by the variant without a tag when one accepts it, and
-is otherwise kept in the `Unknown…` class as before. The README says more, under "Tolerance towards
-other protocol versions".
+is otherwise kept in the `Unknown…` class as before. The documentation says more, under
+[Tolerance towards other protocol versions](docs/schema-values.md#tolerance-towards-other-protocol-versions).

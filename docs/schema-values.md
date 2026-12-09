@@ -21,10 +21,12 @@ which gives what `json_encode()` takes. A value is read from what `json_decode()
 `fromArray()`. The `_meta` member of the wire is the property `$meta`, and is written back as `_meta`, on every
 class that has one; the base type of a union declares none of the properties of its variants, `_meta` included, so
 ask for the variant first. The scripts
-of this page are run as the [getting started](../README.md#the-scripts-of-the-other-pages) page says.
+of this page are run as the [getting started](getting-started.md#the-scripts-of-the-other-pages) page says.
 
 <!-- sample: docs/examples/values/building-and-reading.php -->
 ```php
+<?php
+
 use Ineersa\AcpSdk\Schema\ContentBlock\Text;
 use Ineersa\AcpSdk\Schema\PromptRequest;
 use Ineersa\AcpSdk\Schema\SessionUpdate;
@@ -95,6 +97,8 @@ failing on it:
 
 <!-- sample: docs/examples/values/tolerance.php -->
 ```php
+<?php
+
 use Ineersa\AcpSdk\Schema\PromptRequest;
 use Ineersa\AcpSdk\Schema\ToolCallUpdate;
 
@@ -133,6 +137,8 @@ The three ways a union picks its variant:
 
 <!-- sample: docs/examples/values/reading-a-union.php -->
 ```php
+<?php
+
 use Ineersa\AcpSdk\Schema\CreateElicitationRequest;
 use Ineersa\AcpSdk\Schema\McpServer;
 use Ineersa\AcpSdk\Schema\SessionUpdate;
@@ -166,6 +172,8 @@ Ineersa\AcpSdk\Schema\SessionUpdate\UnknownSessionUpdate -> {"sessionUpdate":"ho
 
 <!-- sample: docs/examples/values/an-unknown-enum-value.php -->
 ```php
+<?php
+
 use Ineersa\AcpSdk\Schema\ToolCallUpdate;
 
 // An enum property is typed as the enum or as the raw value: what a newer protocol sends is kept, not refused.
@@ -203,6 +211,8 @@ typed `string|JsonNull|null`:
 
 <!-- sample: docs/examples/values/omitted-and-null.php -->
 ```php
+<?php
+
 use Ineersa\AcpSdk\JsonNull;
 use Ineersa\AcpSdk\Schema\CancelRequestNotification;
 use Ineersa\AcpSdk\Schema\SessionUpdate;
@@ -268,6 +278,8 @@ as well, so a result of that shape is refused for a typed call (`The result of <
 
 <!-- sample: docs/examples/values/empty-object-and-empty-list.php -->
 ```php
+<?php
+
 use Ineersa\AcpSdk\Schema\ToolCallUpdate;
 
 // Incoming JSON is decoded to arrays, so an empty object and an empty list arrive as the same value, and an

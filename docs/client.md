@@ -5,7 +5,7 @@ can call, taking and returning the schema values of the same name. `ClientConnec
 the connection it creates from a transport, routes every incoming request to its method and gives the client typed
 calls to the agent.
 
-The smallest client is the one of the [getting started](../README.md#a-client) page: two methods,
+The smallest client is the one of the [getting started](getting-started.md#a-client) page: two methods,
 `sessionUpdate` and `requestPermission`. This page says what a client is asked, how it calls the agent, how it
 cancels a turn, and follows a longer one: the tour client.
 
@@ -53,7 +53,11 @@ cancels a turn, and follows a longer one: the tour client.
   (`ClientCallsTest::testCancellingACallSendsACancelRequestAndFailsTheCall`).
 - `initialize()` answers the `protocolVersion` the agent settled on: the one asked for when the agent supports it,
   the latest it supports otherwise. The protocol says to disconnect when it is not one the client speaks, as the
-  example in the [getting started](../README.md#a-client) page does.
+  example in the [getting started](getting-started.md#a-client) page does.
+- Its request says what the client can do, and what an agent may ask it for: the protocol says an agent **MUST NOT**
+  request a mode the client has not advertised, where an omitted or `null` mode is not advertised, so a client that
+  shows forms says so (`TourTest::testTheTourClientAdvertisesTheFormElicitation`). An agent that keeps the rule
+  asks before it requests a form (`TourTest::testAFormIsNotAskedForWhenTheClientDidNotAdvertiseIt`).
 - The examples await their futures from the main script, which runs the event loop until each of them resolves;
   inside a fiber, `await()` suspends as usual.
 
@@ -73,19 +77,25 @@ next `prompt()` starts a turn of its own, and a permission request of another se
 ## The tour client
 
 A client that decides on its own, so that no one has to be at the keyboard: it prints what the agent says, cancels
-a turn once the agent says it is working, allows one tool call and refuses the others, and fills in a form.
+a turn once the agent says it is working, allows one tool call and refuses the others, and fills in a form, which it
+says it can do at `initialize`.
 
 <!-- sample: docs/examples/TourClient.php -->
 ```php
+<?php
+
 use Ineersa\AcpSdk\Client\Client;
 use Ineersa\AcpSdk\Client\ClientConnection;
 use Ineersa\AcpSdk\Schema\CancelNotification;
+use Ineersa\AcpSdk\Schema\ClientCapabilities;
 use Ineersa\AcpSdk\Schema\ContentBlock\Text;
 use Ineersa\AcpSdk\Schema\CreateElicitationRequest;
 use Ineersa\AcpSdk\Schema\CreateElicitationRequest\Form;
 use Ineersa\AcpSdk\Schema\CreateElicitationResponse;
 use Ineersa\AcpSdk\Schema\CreateElicitationResponse\Accept;
 use Ineersa\AcpSdk\Schema\CreateElicitationResponse\Decline;
+use Ineersa\AcpSdk\Schema\ElicitationCapabilities;
+use Ineersa\AcpSdk\Schema\ElicitationFormCapabilities;
 use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Cancelled;
 use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Selected;
 use Ineersa\AcpSdk\Schema\RequestPermissionRequest;
@@ -98,10 +108,20 @@ use Amp\Cancellation;
 
 /**
  * A client that decides on its own, so that no one has to be at the keyboard: it prints what the agent says, cancels
- * a turn once the agent says it is working, allows one tool call and refuses the others, and fills in a form.
+ * a turn once the agent says it is working, allows one tool call and refuses the others, and fills in a form, which
+ * it says it can do at initialize.
  */
 final class TourClient extends Client
 {
+    /**
+     * What this client can do, said to the agent at initialize. The protocol forbids an agent from asking for a mode
+     * the client did not say it could show: this client shows forms, so it says so.
+     */
+    public static function capabilities(): ClientCapabilities
+    {
+        return new ClientCapabilities(elicitation: new ElicitationCapabilities(form: new ElicitationFormCapabilities()));
+    }
+
     public function __construct(private readonly ClientConnection $connection)
     {
     }
@@ -167,12 +187,13 @@ base: ask for the variant first, as `createElicitation()` does before reading th
 
 <!-- sample: docs/examples/tour-client.php -->
 ```php
+<?php
+
 require __DIR__.'/vendor/autoload.php';
 require __DIR__.'/TourClient.php';
 
 use Ineersa\AcpSdk\Client\ClientConnection;
 use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
-use Ineersa\AcpSdk\Schema\ClientCapabilities;
 use Ineersa\AcpSdk\Schema\CloseSessionRequest;
 use Ineersa\AcpSdk\Schema\ContentBlock\Text;
 use Ineersa\AcpSdk\Schema\InitializeRequest;
@@ -196,8 +217,8 @@ try {
     // Reads what the agent writes, in its own fiber, while the lines below call it.
     async($connection->run(...))->ignore();
 
-    // Every connection starts with initialize.
-    $initialized = $connection->initialize(new InitializeRequest(1, new ClientCapabilities()))->await();
+    // Every connection starts with initialize, saying what this client can do.
+    $initialized = $connection->initialize(new InitializeRequest(1, TourClient::capabilities()))->await();
     echo 'The agent speaks protocol version ', $initialized->protocolVersion, PHP_EOL;
 
     // Then a session is created, and every prompt runs in it.

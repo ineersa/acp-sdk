@@ -11,6 +11,8 @@ The typed connections, `AgentConnection` and `ClientConnection`, register the me
 
 <!-- sample: docs/examples/rpc/over-stdio.php -->
 ```php
+<?php
+
 require __DIR__.'/vendor/autoload.php';
 
 use Ineersa\AcpSdk\JsonRpc\Connection;
@@ -34,7 +36,7 @@ async($connection->run(...));
 EventLoop::run();
 ```
 
-Pasted into a project like the programs of the [getting started](../README.md#getting-started) page and run with
+Pasted into a project like the programs of the [getting started](getting-started.md) page and run with
 `php over-stdio.php`, it answers the line `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}` with
 `{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{}}}`, and exits once its input ends
 (`ExampleProgramsTest::testAConnectionOverTheStandardStreamsAnswersWithWhatItsHandlerReturns`). The handler gives
@@ -69,10 +71,12 @@ cannot be encoded is answered with a bare `-32603`; a response that cannot be re
 request it seems to answer with `-32600`.
 
 The script shows each of them on the wire and in the log; it is run as the
-[getting started](../README.md#the-scripts-of-the-other-pages) page says.
+[getting started](getting-started.md#the-scripts-of-the-other-pages) page says.
 
 <!-- sample: docs/examples/rpc/a-failing-handler.php -->
 ```php
+<?php
+
 use Amp\ByteStream\Pipe;
 use Ineersa\AcpSdk\JsonRpc\Connection;
 use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
@@ -196,6 +200,8 @@ to be told by it (`WritePathTest::testARequestStillWrittenWhenTheInputEndsIsNotW
 
 <!-- sample: docs/examples/rpc/the-end-of-the-input.php -->
 ```php
+<?php
+
 use Amp\ByteStream\Pipe;
 use Amp\Cancellation;
 use Ineersa\AcpSdk\JsonRpc\Connection;

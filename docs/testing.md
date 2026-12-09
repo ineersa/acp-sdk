@@ -11,6 +11,8 @@ sent, and talk to it through that client's `ClientConnection` as a real client d
 
 <!-- sample: tests/Unit/Docs/TestingAnAgentTest.php -->
 ```php
+<?php
+
 namespace Ineersa\AcpSdk\Tests\Unit\Docs;
 
 use Amp\ByteStream\Pipe;
@@ -176,6 +178,8 @@ client needs to be tested without an agent.
 
 <!-- sample: tests/Unit/Docs/TestingAClientTest.php -->
 ```php
+<?php
+
 namespace Ineersa\AcpSdk\Tests\Unit\Docs;
 
 use Amp\Cancellation;

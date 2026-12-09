@@ -5,7 +5,6 @@ require __DIR__.'/TourClient.php';
 
 use Ineersa\AcpSdk\Client\ClientConnection;
 use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
-use Ineersa\AcpSdk\Schema\ClientCapabilities;
 use Ineersa\AcpSdk\Schema\CloseSessionRequest;
 use Ineersa\AcpSdk\Schema\ContentBlock\Text;
 use Ineersa\AcpSdk\Schema\InitializeRequest;
@@ -29,8 +28,8 @@ try {
     // Reads what the agent writes, in its own fiber, while the lines below call it.
     async($connection->run(...))->ignore();
 
-    // Every connection starts with initialize.
-    $initialized = $connection->initialize(new InitializeRequest(1, new ClientCapabilities()))->await();
+    // Every connection starts with initialize, saying what this client can do.
+    $initialized = $connection->initialize(new InitializeRequest(1, TourClient::capabilities()))->await();
     echo 'The agent speaks protocol version ', $initialized->protocolVersion, PHP_EOL;
 
     // Then a session is created, and every prompt runs in it.

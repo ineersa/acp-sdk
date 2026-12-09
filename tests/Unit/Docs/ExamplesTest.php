@@ -17,10 +17,11 @@ use PHPUnit\Framework\TestCase;
 use Revolt\EventLoop;
 
 /**
- * The documentation shows samples that are files, each under a comment naming its file. These tests keep a page and
- * what it shows from drifting apart: a sample shown is the file it names, every sample is shown somewhere, what a
- * page says a script prints is what it prints, and every test, file and page a page points at exists. The programs,
- * which need a project to run in, are ExampleProgramsTest's.
+ * The documentation shows samples that are files, each under a comment naming its file, and an excerpt of a file
+ * under a comment of its own kind. These tests keep a page and what it shows from drifting apart: a sample shown is
+ * the file it names, an excerpt is lines of the file it names, every sample is shown somewhere, what a page says a
+ * script prints is what it prints, and every test, file and page a page points at exists. The programs, which need a
+ * project to run in, are ExampleProgramsTest's.
  */
 final class ExamplesTest extends TestCase
 {
@@ -31,7 +32,7 @@ final class ExamplesTest extends TestCase
         foreach (Samples::pages() as $page) {
             foreach (Samples::blocks($page, 'sample', 'php') as [$path, $block]) {
                 $this->assertFileExists(Samples::ROOT.'/'.$path, "{$page} shows a sample that is not a file.");
-                // Paste the file under its comment, without its opening tag and its licence header, to repair it.
+                // Paste the file under its comment, without its licence header, to repair it.
                 $this->assertSame(rtrim(Samples::asShown(Samples::ROOT.'/'.$path)), rtrim($block), "{$page} shows {$path} as it no longer is.");
                 $shown[$path] = true;
             }
@@ -48,6 +49,22 @@ final class ExamplesTest extends TestCase
         $this->assertNotEmpty($shown, 'No page shows a sample: the comment naming the file changed shape?');
     }
 
+    public function testAnExcerptShownInTheDocsIsLinesOfTheFileItNames(): void
+    {
+        $excerpts = 0;
+
+        foreach (Samples::pages() as $page) {
+            foreach (Samples::blocks($page, 'excerpt', 'php') as [$path, $block]) {
+                $this->assertFileExists(Samples::ROOT.'/'.$path, "{$page} shows an excerpt of a file that is not there.");
+                // Whole lines of the file, from its first to its last: a part of a line is not an excerpt of it.
+                $this->assertMatchesRegularExpression('/(^|\n)'.preg_quote(rtrim($block), '/').'(\n|$)/', Samples::asShown(Samples::ROOT.'/'.$path), "{$page} shows an excerpt of {$path} as it no longer is.");
+                ++$excerpts;
+            }
+        }
+
+        $this->assertNotEmpty($excerpts, 'No page shows an excerpt: the comment naming the file changed shape?');
+    }
+
     #[DataProvider('scriptsTheDocsSayTheOutputOf')]
     public function testWhatTheDocsSayAScriptPrintsIsWhatItPrints(string $script, string $printed): void
     {
@@ -57,13 +74,22 @@ final class ExamplesTest extends TestCase
     public function testEveryScriptWithAnOutputIsShownAndShownOnce(): void
     {
         $withAnOutput = [];
+        $shown = [];
 
         foreach (Samples::pages() as $page) {
             foreach (Samples::blocks($page, 'output', 'text') as [$path]) {
                 $this->assertArrayNotHasKey($path, $withAnOutput, "{$path} has its output shown twice: keep one, so that it cannot be run twice in one process.");
-                $this->assertNotEmpty(Samples::blocks($page, 'sample', 'php', $path), "{$page} shows the output of {$path} without showing {$path} itself.");
                 $withAnOutput[$path] = true;
             }
+
+            // The README shows what the minimal client prints, and the getting-started page the client itself.
+            foreach (Samples::blocks($page, 'sample', 'php') as [$path]) {
+                $shown[$path] = true;
+            }
+        }
+
+        foreach (array_keys($withAnOutput) as $path) {
+            $this->assertArrayHasKey($path, $shown, "{$path} has its output shown, and no page shows {$path} itself.");
         }
     }
 

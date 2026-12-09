@@ -5,7 +5,7 @@ can call, taking and returning the schema values of the same name. `AgentConnect
 `Connection` it creates from a transport, routes every incoming request to its method and gives the agent typed
 calls to the client.
 
-The smallest agent is the one of the [getting started](../README.md#an-agent) page. This page says what its four
+The smallest agent is the one of the [getting started](getting-started.md#an-agent) page. This page says what its four
 methods are given, what a failure becomes, how it calls the client, and follows a longer one: the tour agent.
 
 ## What an agent is asked
@@ -28,7 +28,8 @@ methods are given, what a failure becomes, how it calls the client, and follows 
   `$/cancel_request` of the peer (`AgentRoutingTest::testACancelRequestReachesTheRunningPrompt`) or the closing of
   the connection (`AgentRoutingTest::testClosingTheConnectionCancelsTheRunningPrompt`) cancels. `session/cancel`
   only reaches `cancel()`: a prompt that stops because the user cancelled it answers `StopReason::Cancelled` itself,
-  as the tour agent's does (`AgentAndClientTest::testAClientEndsATurnWithACancelNotification`).
+  as the tour agent's does (`AgentAndClientTest::testAClientEndsATurnWithACancelNotification`), wherever the turn
+  was waiting when the cancellation came (`TourTest::testATurnCancelledWhileItWaitsForTheClientEndsAsCancelled`).
 - `ProtocolVersion::LATEST` is the latest protocol version the SDK supports; `ProtocolVersion::negotiate()` keeps
   the version the client asks for when it is supported and answers the latest one otherwise
   (`ProtocolVersionTest::testTheClientKeepsItsVersionWhenItIsSupportedAndGetsTheLatestOtherwise`).
@@ -52,26 +53,38 @@ client looks for a handler, which fails the agent's call with that error
 (`AgentAndClientTest::testAnElicitationWithNoScopeIsRefusedByTheClientAndFailsTheCallOfTheAgent`). An agent that
 asks for one gives a scope.
 
+Nor is the mode checked against what the client said it can do. The protocol says an agent **MUST NOT** request a
+mode the client has not advertised, and **SHOULD** fall back when the one it needs is unavailable; an omitted or
+`null` mode is not advertised ([Elicitation](https://agentclientprotocol.com/protocol/v1/elicitation)). So an agent
+keeps the `clientCapabilities` of `initialize()`, and asks for what their properties hold: an omitted one is `null`,
+and one the client wrote as `null` is `JsonNull::VALUE`, which `instanceof` tells from a capability
+(`TourTest::testAFormIsNotAskedForWhenTheClientDidNotAdvertiseIt`).
+
 ## The tour agent
 
 An agent with one behaviour per prompt text, so that a client can tour what an agent does: "permission" reports a
-tool call and asks the client to allow it, "elicitation" asks the user for a form, and anything else works until the
-client cancels the turn.
+tool call and asks the client to allow it, "elicitation" asks the user for a form when the client said it shows
+forms, and anything else works until the client cancels the turn.
 
 <!-- sample: docs/examples/TourAgent.php -->
 ```php
+<?php
+
 use Ineersa\AcpSdk\Agent\Agent;
 use Ineersa\AcpSdk\Agent\AgentConnection;
 use Ineersa\AcpSdk\Agent\ProtocolVersion;
 use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
 use Ineersa\AcpSdk\Schema\AgentCapabilities;
 use Ineersa\AcpSdk\Schema\CancelNotification;
+use Ineersa\AcpSdk\Schema\ClientCapabilities;
 use Ineersa\AcpSdk\Schema\CloseSessionRequest;
 use Ineersa\AcpSdk\Schema\CloseSessionResponse;
 use Ineersa\AcpSdk\Schema\ContentBlock\Text;
 use Ineersa\AcpSdk\Schema\CreateElicitationRequest\Form;
 use Ineersa\AcpSdk\Schema\CreateElicitationResponse;
 use Ineersa\AcpSdk\Schema\CreateElicitationResponse\Accept;
+use Ineersa\AcpSdk\Schema\ElicitationCapabilities;
+use Ineersa\AcpSdk\Schema\ElicitationFormCapabilities;
 use Ineersa\AcpSdk\Schema\ElicitationPropertySchema;
 use Ineersa\AcpSdk\Schema\ElicitationSchema;
 use Ineersa\AcpSdk\Schema\Error;
@@ -84,6 +97,7 @@ use Ineersa\AcpSdk\Schema\PermissionOption;
 use Ineersa\AcpSdk\Schema\PermissionOptionKind;
 use Ineersa\AcpSdk\Schema\PromptRequest;
 use Ineersa\AcpSdk\Schema\PromptResponse;
+use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Cancelled;
 use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Selected;
 use Ineersa\AcpSdk\Schema\RequestPermissionRequest;
 use Ineersa\AcpSdk\Schema\SessionNotification;
@@ -101,13 +115,16 @@ use function Amp\delay;
 
 /**
  * An agent with one behaviour per prompt text, so that a client can tour what an agent does: "permission" runs a
- * tool call and asks the client to allow it, "elicitation" asks the user for a form, and anything else works until
- * the client cancels the turn.
+ * tool call and asks the client to allow it, "elicitation" asks the user for a form when the client shows forms, and
+ * anything else works until the client cancels the turn.
  */
 final class TourAgent extends Agent
 {
     /** @var array<string, DeferredCancellation> the running turn of each session, which cancel() ends */
     private array $turns = [];
+
+    /** @var ClientCapabilities|null what the client said it can do, at initialize */
+    private ?ClientCapabilities $client = null;
 
     public function __construct(private readonly AgentConnection $connection)
     {
@@ -115,6 +132,9 @@ final class TourAgent extends Agent
 
     public function initialize(InitializeRequest $request): InitializeResponse
     {
+        // Kept: what a turn may ask the client for is what it said here that it can do.
+        $this->client = $request->clientCapabilities;
+
         return new InitializeResponse(ProtocolVersion::negotiate($request->protocolVersion), new AgentCapabilities());
     }
 
@@ -132,11 +152,21 @@ final class TourAgent extends Agent
         $this->turns[$request->sessionId] = $turn;
         $cancellation = new CompositeCancellation($cancellation, $turn->getCancellation());
 
-        return new PromptResponse(stopReason: match ($this->textOf($request)) {
-            'permission' => $this->runATool($request->sessionId, $cancellation),
-            'elicitation' => $this->askWhoIsThere($request->sessionId, $cancellation),
-            default => $this->workUntilCancelled($request->sessionId, $cancellation),
-        });
+        // The catch is around the whole turn, not around one wait: the cancellation lands wherever the turn waits,
+        // for the client to allow a tool call or to answer a form as much as in work of the agent's own. A cancelled
+        // turn is no failure: it ends with the stop reason "cancelled".
+        try {
+            return new PromptResponse(stopReason: match ($this->textOf($request)) {
+                'permission' => $this->runATool($request->sessionId, $cancellation),
+                'elicitation' => $this->askWhoIsThere($request->sessionId, $cancellation),
+                default => $this->workUntilCancelled($request->sessionId, $cancellation),
+            });
+        } catch (CancelledException) {
+            return new PromptResponse(stopReason: StopReason::Cancelled);
+        } finally {
+            // The turn is over: a session/cancel that comes now has nothing to end.
+            unset($this->turns[$request->sessionId]);
+        }
     }
 
     public function cancel(CancelNotification $notification): void
@@ -165,8 +195,18 @@ final class TourAgent extends Agent
         $rejected = new PermissionOption(optionId: 'reject', name: 'Reject once', kind: PermissionOptionKind::RejectOnce);
         $answer = $this->connection->requestPermission(new RequestPermissionRequest($sessionId, $toolCall, [$allowed, $rejected]), $cancellation)->await();
 
-        if (!$answer->outcome instanceof Selected) {
+        // The "cancelled" outcome is the schema's for a turn the client cancelled before the user answered, and it
+        // can reach the agent before or after the session/cancel itself: the turn ends as cancelled either way.
+        if ($answer->outcome instanceof Cancelled) {
+            return StopReason::Cancelled;
+        }
+
+        // The outcome is the option the user picked, by its id, of the two offered above. Only "allow" allows: a
+        // client that picked "reject" has answered too, and the tool call is not run.
+        $outcome = $answer->outcome;
+        if (!$outcome instanceof Selected || 'allow' !== $outcome->optionId) {
             $this->reportToolCall($sessionId, new ToolCallUpdate(toolCallId: 'ls-1', status: ToolCallStatus::Failed, title: 'ls'));
+            $this->say($sessionId, 'The tool call was not allowed, so it did not run.');
 
             return StopReason::EndTurn;
         }
@@ -182,6 +222,15 @@ final class TourAgent extends Agent
      */
     private function askWhoIsThere(string $sessionId, Cancellation $cancellation): StopReason
     {
+        // The protocol forbids asking a client for a mode it did not say it could show, at initialize. A property
+        // that may be omitted, or be a null the client wrote, is read by asking for what it holds.
+        $elicitation = $this->client?->elicitation;
+        if (!$elicitation instanceof ElicitationCapabilities || !$elicitation->form instanceof ElicitationFormCapabilities) {
+            $this->say($sessionId, 'This client does not show forms, so I cannot ask who is here.');
+
+            return StopReason::EndTurn;
+        }
+
         // The form is asked for as a JSON schema of one property. Each property of it is a value of the
         // ElicitationPropertySchema union, read from a schema like this one or built as one of its variants.
         $answer = $this->connection->createElicitation(new Form(
@@ -210,13 +259,8 @@ final class TourAgent extends Agent
     {
         $this->say($sessionId, 'Working, until you cancel...');
 
-        try {
-            // What a turn waits for: here a minute, of which nothing lets a second pass.
-            delay(60, cancellation: $cancellation);
-        } catch (CancelledException) {
-            // A cancelled turn is no failure: it ends with the stop reason "cancelled".
-            return StopReason::Cancelled;
-        }
+        // What a turn waits for: here a minute, of which nothing lets a second pass.
+        delay(60, cancellation: $cancellation);
 
         return StopReason::EndTurn;
     }
@@ -253,12 +297,23 @@ final class TourAgent extends Agent
 }
 ```
 
-Three things in it are worth reading twice:
+Five things in it are worth reading twice:
 
 - **Two ways a turn ends.** A `$/cancel_request` of the client requests the `Cancellation` given to `prompt()`. A
   `session/cancel` notification only reaches `cancel()`, which ends the turn through a `DeferredCancellation` of
   the agent's own. The two are joined in a `CompositeCancellation`, so whatever a turn waits for sees both, and the
-  turn answers `StopReason::Cancelled` rather than failing.
+  turn answers `StopReason::Cancelled` rather than failing. The `catch` is around the whole turn, so it holds
+  wherever the turn was waiting, for the client as much as in the agent's own work
+  (`TourTest::testATurnCancelledWhileItWaitsForTheClientEndsAsCancelled`).
+- **A permission answer.** Its outcome is whichever the client sent. The `cancelled` outcome is the schema's for a
+  turn the client cancelled before the user answered, and it can reach the agent before or after the
+  `session/cancel` itself: the turn ends as cancelled either way
+  (`TourTest::testAPermissionAnsweredAsCancelledEndsTheTurnAsCancelled`). Any other outcome is the option the user
+  picked, by its id, and only "allow" allows: a client that picked "reject" has answered too, so the tool call is
+  reported as failed and is not run (`TourTest::testAToolCallTheUserRejectsIsNotRun`).
+- **What the client can do.** It is what the client said at `initialize()`, and the agent asks before it requests a
+  form (`TourTest::testAFormIsNotAskedForWhenTheClientDidNotAdvertiseIt`; see
+  [Calling the client](#calling-the-client)).
 - **Two classes of one definition.** A tool call is `ToolCallUpdate`, which the permission request holds, and
   `SessionUpdate\ToolCallUpdate`, the session update tagged `tool_call_update`. `reportToolCall()` makes the second
   from the first one's data.
@@ -270,6 +325,8 @@ Bound to the standard streams, it is the program a client runs:
 
 <!-- sample: docs/examples/tour-agent.php -->
 ```php
+<?php
+
 require __DIR__.'/vendor/autoload.php';
 require __DIR__.'/TourAgent.php';
 

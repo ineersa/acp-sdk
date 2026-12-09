@@ -3,12 +3,15 @@
 use Ineersa\AcpSdk\Client\Client;
 use Ineersa\AcpSdk\Client\ClientConnection;
 use Ineersa\AcpSdk\Schema\CancelNotification;
+use Ineersa\AcpSdk\Schema\ClientCapabilities;
 use Ineersa\AcpSdk\Schema\ContentBlock\Text;
 use Ineersa\AcpSdk\Schema\CreateElicitationRequest;
 use Ineersa\AcpSdk\Schema\CreateElicitationRequest\Form;
 use Ineersa\AcpSdk\Schema\CreateElicitationResponse;
 use Ineersa\AcpSdk\Schema\CreateElicitationResponse\Accept;
 use Ineersa\AcpSdk\Schema\CreateElicitationResponse\Decline;
+use Ineersa\AcpSdk\Schema\ElicitationCapabilities;
+use Ineersa\AcpSdk\Schema\ElicitationFormCapabilities;
 use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Cancelled;
 use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Selected;
 use Ineersa\AcpSdk\Schema\RequestPermissionRequest;
@@ -21,10 +24,20 @@ use Amp\Cancellation;
 
 /**
  * A client that decides on its own, so that no one has to be at the keyboard: it prints what the agent says, cancels
- * a turn once the agent says it is working, allows one tool call and refuses the others, and fills in a form.
+ * a turn once the agent says it is working, allows one tool call and refuses the others, and fills in a form, which
+ * it says it can do at initialize.
  */
 final class TourClient extends Client
 {
+    /**
+     * What this client can do, said to the agent at initialize. The protocol forbids an agent from asking for a mode
+     * the client did not say it could show: this client shows forms, so it says so.
+     */
+    public static function capabilities(): ClientCapabilities
+    {
+        return new ClientCapabilities(elicitation: new ElicitationCapabilities(form: new ElicitationFormCapabilities()));
+    }
+
     public function __construct(private readonly ClientConnection $connection)
     {
     }
