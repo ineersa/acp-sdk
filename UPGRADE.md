@@ -59,3 +59,14 @@ The documentation says more, under [Omitted and null](docs/schema-values.md#omit
 Nothing else moves: a value without a tag is read by the variant without a tag when one accepts it, and
 is otherwise kept in the `Unknown…` class as before. The documentation says more, under
 [Tolerance towards other protocol versions](docs/schema-values.md#tolerance-towards-other-protocol-versions).
+
+### Also changed since 0.1.1
+
+- **`Connection::register()` refuses a second handler for a method** with an `InvalidArgumentException`
+  (`A handler for m is already registered.`). Before, the second call returned quietly and replaced the first
+  handler.
+- **An invalid request is answered with `-32600` and the message `Invalid Request`**, as the JSON-RPC 2.0
+  specification writes it. Before, the message was `Invalid request`.
+- **A written `null` in a list that the schema says to read as an empty list** is read as `[]` and written back
+  as one, in the seven optional list properties concerned (for example `CreateTerminalRequest::$args`). Before,
+  it was read as an omitted member and not written back.
