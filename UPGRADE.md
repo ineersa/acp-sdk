@@ -1,5 +1,23 @@
 # Upgrading
 
+## 0.3.0
+
+### A line may be 16 MiB long by default, and the limit can be set on stdio
+
+`StreamTransport::DEFAULT_MAX_LINE_LENGTH` is 16 MiB, where it was 4 MiB: a line of up to 16 MiB is read where it ended
+the reads before, so that a prompt holding an image inline in base64 does not end the connection. A longer line still
+ends the reads with an `Amp\ByteStream\StreamException`, which `run()` of the connection throws: it is not skipped.
+`StreamTransport::stdio()` takes the limit as its argument, and `ProcessTransport::start()` as its argument
+`maxLineLength`; both were fixed at the default before. Code that relied on the 4 MiB limit passes `4 * 1024 * 1024`.
+
+### `StreamTransport::stdio()` sets `display_errors` to `stderr`
+
+When `display_errors` prints to the standard output (on, the default of the command line, or `stdout`),
+`StreamTransport::stdio()` sets it to `stderr`, since the standard output of an agent carries the protocol alone. It
+leaves it as it is when it is off or `stderr` already. An agent that relied on reading PHP's reports from its standard
+output reads them from its standard error. The documentation says more, under
+[Stdout belongs to the protocol](docs/agent.md#stdout-belongs-to-the-protocol).
+
 ## 0.2.0
 
 ### A nullable property can hold `JsonNull::VALUE`

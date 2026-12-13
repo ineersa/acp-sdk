@@ -10,6 +10,7 @@
 namespace Ineersa\AcpSdk\Tests\Unit\Transport;
 
 use Amp\ByteStream\ClosedException;
+use Amp\ByteStream\StreamException;
 use Ineersa\AcpSdk\Schema\StopReason;
 use Ineersa\AcpSdk\Tests\Support\Loop;
 use Ineersa\AcpSdk\Tests\Support\ProcessTestCase;
@@ -192,5 +193,37 @@ final class ProcessTransportTest extends ProcessTestCase
         $this->expectExceptionMessage('The exit grace period must be a number of seconds that is not negative.');
 
         ProcessTransport::start(self::fixture('agent.php'), exitGrace: -0.5);
+    }
+
+    public function testALineLongerThanTheLimitGivenEndsTheReadsWithAStreamException(): void
+    {
+        // A line of 11 bytes and one of 12, with a limit of 11: the first is read, the second ends the reads.
+        $transport = ProcessTransport::start([\PHP_BINARY, '-r', 'echo str_repeat("a", 11), "\n", str_repeat("b", 12), "\n";'], logger: new NullLogger(), maxLineLength: 11);
+
+        try {
+            [$first, $failure] = Loop::run(static function () use ($transport): array {
+                $first = $transport->receive();
+                try {
+                    $transport->receive();
+                } catch (StreamException $failure) {
+                    return [$first, $failure->getMessage()];
+                }
+
+                return [$first, null];
+            });
+        } finally {
+            $transport->close();
+        }
+
+        $this->assertSame(str_repeat('a', 11), $first);
+        $this->assertSame('A line of 12 bytes exceeds the maximum line length of 11 bytes.', $failure);
+    }
+
+    public function testALimitThatIsNotPositiveIsRejectedBeforeAnythingIsStarted(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The maximum line length must be a positive number of bytes, got 0.');
+
+        ProcessTransport::start(self::fixture('agent.php'), maxLineLength: 0);
     }
 }

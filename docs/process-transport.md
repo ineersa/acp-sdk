@@ -11,8 +11,9 @@ input and output. The programs of the [getting started](getting-started.md) page
   (`ProcessTransportTest::testTheCommandMayBeGivenAsAString`), then a working directory, an environment added to
   the one the command inherits (`ProcessTransportTest::testTheCommandRunsInTheDirectoryGivenWithTheEnvironmentAdded`,
   `ProcessTransportTest::testWithoutAnEnvironmentTheCommandInheritsTheOneOfThisProcess`), a
-  `Psr\Log\LoggerInterface` and the exit grace period in seconds, 5 by default
-  (`ProcessTransportTest::testANegativeGracePeriodIsRejectedBeforeAnythingIsStarted`). It needs `ext-posix` on POSIX.
+  `Psr\Log\LoggerInterface`, the exit grace period in seconds, 5 by default
+  (`ProcessTransportTest::testANegativeGracePeriodIsRejectedBeforeAnythingIsStarted`), and the longest line read from
+  the process (see [A line on the wire](#a-line-on-the-wire)). It needs `ext-posix` on POSIX.
 - A command that cannot run is not an error of `start()`: nothing is read from it, it ends with the exit code
   127, and the line the shell wrote about it is logged
   (`ProcessTransportTest::testACommandThatCannotRunReportsItOnItsStderrAndEndsWithAFailure`).
@@ -64,8 +65,23 @@ A request still pending when the process exits fails
 A message is one line, UTF-8, ended by a newline, and holds no newline of its own
 (`StreamTransportTest::testSendRejectsAMessageWithNewlines`). `StreamTransport` reads a line
 however the reads split it (`StreamTransportTest::testReadsMessagesSplitAcrossChunksAndSeveralPerChunk`,
-`StreamTransportFramingTest::testAReadEndingAnywhereSplitsTheLinesTheSame`), and limits a line to 4 MiB by default
-(`StreamTransportFramingTest::testOneByteMoreThanFourMebibytesEndsTheReadsWithAStreamException`).
+`StreamTransportFramingTest::testAReadEndingAnywhereSplitsTheLinesTheSame`).
+
+A line is limited to 16 MiB by default, `StreamTransport::DEFAULT_MAX_LINE_LENGTH`
+(`StreamTransportFramingTest::testOneByteMoreThanSixteenMebibytesEndsTheReadsWithAStreamException`): a client sends
+an image inline, in base64, so one image of 5 MB, about 6.7 MiB once encoded, fits with room. A longer line ends the
+reads with an `Amp\ByteStream\StreamException` that names its length and the limit, such as `A line of 16777217
+bytes exceeds the maximum line length of 16777216 bytes.`, which `run()` of the connection throws. The line is not
+skipped and answered: the id of the request is inside the line that was refused, and an answer without it would
+leave the request of the peer pending for ever. An agent reports that failure on its standard error (see
+[Stdout belongs to the protocol](agent.md#stdout-belongs-to-the-protocol)).
+
+The limit is raised, or lowered, where the transport is made: `StreamTransport::stdio($maxLineLength)` on the agent's
+side (`StdioTransportTest::testStdioReadsALineUpToTheLimitItIsGivenAndEndsOnALongerOne`), the argument `maxLineLength`
+of `ProcessTransport::start()` on the client's
+(`ProcessTransportTest::testALineLongerThanTheLimitGivenEndsTheReadsWithAStreamException`), and the third argument of
+the constructor of `StreamTransport`. It is a number of bytes, and one that is not positive is refused
+(`ProcessTransportTest::testALimitThatIsNotPositiveIsRejectedBeforeAnythingIsStarted`).
 
 ## The standard streams of an agent
 
@@ -75,4 +91,7 @@ take, and lets the process end, without closing the descriptors
 (`StdioTransportTest::testClosingTheTransportReleasesAWriteTheOutputDoesNotTakeAndLetsTheProcessEnd`). An agent
 whose client goes away while a prompt runs keeps its descriptors and ends cleanly
 (`StdioTransportTest::testAnAgentWhoseClientGoesAwayWhileAPromptRunsKeepsItsStandardDescriptorsAndEndsCleanly`),
-and serves a request piped to the process (`StdioTransportTest::testStdioServesARequestPipedToTheProcess`).
+and serves a request piped to the process (`StdioTransportTest::testStdioServesARequestPipedToTheProcess`). It sets
+`display_errors` to `stderr` when PHP would print its reports to the standard output, which carries the protocol
+alone: what that covers and what it does not is under
+[Stdout belongs to the protocol](agent.md#stdout-belongs-to-the-protocol).

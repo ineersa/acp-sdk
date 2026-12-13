@@ -9,7 +9,8 @@ part does, then the little of amp the two need, and a longer tour.
 A client is a class with two methods, `sessionUpdate` and `requestPermission`, bound to a `ClientConnection`. The
 program starts the agent as a process, binds the client to a connection over its standard streams, and calls the
 agent through that connection with typed methods, each returning an `Amp\Future`. The factory that builds the
-client is given the connection, for a client that calls the agent from its methods; this one only listens.
+client is given the connection, for a client that calls the agent from its methods; this one only listens. It prints
+with `echo`: a client owns its standard output, which the protocol does not use.
 
 <!-- sample: docs/examples/minimal-client.php -->
 ```php
@@ -97,11 +98,19 @@ try {
 ## An agent
 
 An agent is a class with four methods at least, bound to an `AgentConnection`. The program binds it to a connection
-over the standard streams of its process and runs the loop for as long as the client keeps the connection.
+over the standard streams of its process and runs it for as long as the client keeps the connection.
+
+Its standard output carries the protocol alone, so the program sends PHP's reports to the standard error on its first
+line, and writes why the connection ended there too, when it failed. Nothing else may be written to the standard
+output: what that means for an agent is under
+[Stdout belongs to the protocol](agent.md#stdout-belongs-to-the-protocol).
 
 <!-- sample: docs/examples/minimal-agent.php -->
 ```php
 <?php
+
+// The standard output carries the protocol alone: PHP reports to the standard error, from the first line on.
+ini_set('display_errors', 'stderr');
 
 require __DIR__.'/vendor/autoload.php';
 
@@ -122,8 +131,6 @@ use Ineersa\AcpSdk\Schema\SessionUpdate\AgentMessageChunk;
 use Ineersa\AcpSdk\Schema\StopReason;
 use Ineersa\AcpSdk\Transport\StreamTransport;
 use Amp\Cancellation;
-use Revolt\EventLoop;
-use function Amp\async;
 
 final class EchoAgent extends Agent
 {
@@ -168,9 +175,14 @@ $connection = new AgentConnection(
     StreamTransport::stdio(),
 );
 
-// Reads what the client sends, in its own fiber, for as long as the input lasts.
-async($connection->run(...));
-EventLoop::run();
+// Reads what the client sends for as long as the input lasts. Why it ended, when it failed, goes to the standard error,
+// and the exit code says so: a line longer than the transport takes ends it so, for one.
+try {
+    $connection->run();
+} catch (Throwable $e) {
+    fwrite(STDERR, 'The connection ended: '.$e->getMessage().PHP_EOL);
+    exit(1);
+}
 ```
 
 ## Run them
@@ -187,8 +199,9 @@ To talk to another agent, give its command: `php minimal-client.php my-agent --s
 The SDK runs on amp v3. A call to the agent returns an `Amp\Future`, and `await()` gives its result. In the two
 programs above, `await()` is called from the main script, where it runs the event loop until the future resolves;
 inside a fiber it suspends that fiber alone and lets the loop run others. A handler of a connection, and so every
-method of an agent and of a client, runs in a fiber of its own. What needs the loop for long, such as the `run()`
-of a connection, is started in a fiber; the loop is run from the main script, and returns once nothing is left to do.
+method of an agent and of a client, runs in a fiber of its own. What needs the loop for long while the script goes
+on, such as the `run()` of the client's connection, is started in a fiber; the agent, which has nothing else to do,
+calls `run()` from the main script, where it runs the loop until its input ends.
 
 <!-- sample: docs/examples/fibers.php -->
 ```php

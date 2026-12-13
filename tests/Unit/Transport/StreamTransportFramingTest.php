@@ -109,7 +109,7 @@ final class StreamTransportFramingTest extends TestCase
         $this->assertSame(['{}', '{}'], self::lines(str_split("\n\n{}\n\r\n\n{}\n\n")));
     }
 
-    public function testALineOfFourMebibytesIsReadWholeThoughItsLineFeedComesLater(): void
+    public function testALineOfSixteenMebibytesIsReadWholeThoughItsLineFeedComesLater(): void
     {
         $line = str_repeat('a', StreamTransport::DEFAULT_MAX_LINE_LENGTH);
         $chunks = [...str_split($line, self::MEBIBYTE), "\n"];
@@ -120,22 +120,22 @@ final class StreamTransportFramingTest extends TestCase
         $this->assertSame(StreamTransport::DEFAULT_MAX_LINE_LENGTH, \strlen($lines[0]));
     }
 
-    public function testOneByteMoreThanFourMebibytesEndsTheReadsWithAStreamException(): void
+    public function testOneByteMoreThanSixteenMebibytesEndsTheReadsWithAStreamException(): void
     {
         $chunks = [...str_split(str_repeat('a', StreamTransport::DEFAULT_MAX_LINE_LENGTH + 1), self::MEBIBYTE), "\n"];
 
         $this->expectException(StreamException::class);
-        $this->expectExceptionMessage('A line of 4194305 bytes exceeds the maximum line length of 4194304 bytes.');
+        $this->expectExceptionMessage('A line of 16777217 bytes exceeds the maximum line length of 16777216 bytes.');
 
         self::lines($chunks);
     }
 
-    public function testOneByteMoreThanFourMebibytesIsTooLongWithNoLineFeedAtAll(): void
+    public function testOneByteMoreThanSixteenMebibytesIsTooLongWithNoLineFeedAtAll(): void
     {
         $chunks = str_split(str_repeat('a', StreamTransport::DEFAULT_MAX_LINE_LENGTH + 1), self::MEBIBYTE);
 
         $this->expectException(StreamException::class);
-        $this->expectExceptionMessage('A line of 4194305 bytes exceeds the maximum line length of 4194304 bytes.');
+        $this->expectExceptionMessage('A line of 16777217 bytes exceeds the maximum line length of 16777216 bytes.');
 
         self::lines($chunks);
     }

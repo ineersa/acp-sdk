@@ -2,6 +2,9 @@
 
 Agent Client Protocol (ACP) SDK for PHP: agent and client sides.
 
+[ACP](https://agentclientprotocol.com) is the protocol editors such as Zed and JetBrains IDEs use to talk to coding
+agents.
+
 An agent and a client of [ACP v1](https://github.com/agentclientprotocol/agent-client-protocol), spoken to over
 newline-delimited JSON-RPC 2.0 on amp v3, with a value object for every type of the protocol, generated from the
 official JSON schema. The package is at 0.x; what changes from one version to the next is written in
@@ -9,7 +12,7 @@ official JSON schema. The package is at 0.x; what changes from one version to th
 
 ## Contents
 
-On this page: [What is in the package](#what-is-in-the-package), [Requirements](#requirements),
+On this page: [What is in the package](#what-is-in-the-package), [Used in](#used-in), [Requirements](#requirements),
 [Installation](#installation), [Getting started](#getting-started), [Supported protocol](#supported-protocol),
 [Stability](#stability), [Development](#development) and [License](#license).
 
@@ -20,6 +23,7 @@ The pages under `docs/`, in the order a newcomer reads them:
 | [Getting started](docs/getting-started.md) | a minimal client and the agent it runs, both whole; amp in one page; a longer tour |
 | [Schema values](docs/schema-values.md) | building and reading a value, tolerance towards other protocol versions, omitted and `null`, the `{}` and `[]` limitation |
 | [JSON-RPC connection](docs/connection.md) | handlers, errors, sending, cancellation, closing, logging |
+| [Stdout belongs to the protocol](docs/agent.md#stdout-belongs-to-the-protocol) | what an agent may not write to its standard output, where its logs and PHP's errors go, debugging |
 | [Agent](docs/agent.md) | what an agent is asked, calling the client, the tour agent |
 | [Client](docs/client.md) | what a client is asked, calling the agent, cancelling a turn, the tour client |
 | [Process transport](docs/process-transport.md) | running an agent as a subprocess |
@@ -37,6 +41,11 @@ Every statement those pages make is held by a test, and the page names it.
   a subprocess;
 - `Ineersa\AcpSdk\Agent`: the abstract `Agent`, bound to a connection by `AgentConnection`;
 - `Ineersa\AcpSdk\Client`: the abstract `Client`, bound to a connection by `ClientConnection`.
+
+## Used in
+
+The `hatfield acp` agent of [ineersa/agent-core](https://github.com/ineersa/agent-core) is built on this SDK, and is
+driven daily by a TypeScript ACP client, Hatfield 360.
 
 ## Requirements
 
@@ -68,6 +77,9 @@ You said: Hello!
 The turn ended: end_turn
 The agent exited with 0
 ```
+
+> **The standard output of an agent carries the protocol alone.** A warning, an `echo` or a `var_dump()` there breaks
+> the connection: read [Stdout belongs to the protocol](docs/agent.md#stdout-belongs-to-the-protocol) before writing one.
 
 An agent is a class with four methods at least, bound to an `AgentConnection`. In `minimal-agent.php`, this method does
 the work, `prompt()`:
