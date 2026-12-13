@@ -39,6 +39,12 @@ final class StreamTransport implements Transport
     private const int EXIT_DRAIN = 1 << 20;
 
     private string $buffer = '';
+
+    /**
+     * The bytes at the start of the buffer known to hold no newline: the search for one starts after them, so that a
+     * long line is not searched again from its start on every read.
+     */
+    private int $scanned = 0;
     private bool $closed = false;
 
     /**
@@ -111,7 +117,7 @@ final class StreamTransport implements Transport
     public function receive(): ?string
     {
         while (!$this->closed) {
-            $newline = strpos($this->buffer, "\n");
+            $newline = $this->findNewline();
             if (false === $newline) {
                 $this->checkLength($this->buffer);
 
@@ -157,7 +163,7 @@ final class StreamTransport implements Transport
                 }
 
                 $this->buffer .= $chunk;
-                $newline = strpos($this->buffer, "\n");
+                $newline = $this->findNewline();
                 if (false === $newline) {
                     continue;
                 }
@@ -165,6 +171,7 @@ final class StreamTransport implements Transport
 
             $line = substr($this->buffer, 0, $newline);
             $this->buffer = substr($this->buffer, $newline + 1);
+            $this->scanned = 0;
             $this->checkLength($line);
 
             $line = rtrim($line, "\r");
@@ -213,6 +220,7 @@ final class StreamTransport implements Transport
 
         $this->closed = true;
         $this->buffer = '';
+        $this->scanned = 0;
         $this->canceller->cancel();
 
         // What waits in the output is released whether or not the process owns the streams.
@@ -243,12 +251,26 @@ final class StreamTransport implements Transport
     }
 
     /**
+     * The position of the first newline in the buffer, searched for past what was searched before.
+     */
+    private function findNewline(): int|false
+    {
+        $newline = strpos($this->buffer, "\n", $this->scanned);
+        if (false === $newline) {
+            $this->scanned = \strlen($this->buffer);
+        }
+
+        return $newline;
+    }
+
+    /**
      * The line the input ended before a newline ended it, if any.
      */
     private function finalLine(): ?string
     {
         $line = rtrim($this->buffer, "\r");
         $this->buffer = '';
+        $this->scanned = 0;
 
         return '' === $line ? null : $line;
     }
