@@ -1,0 +1,24 @@
+{
+    "name": "ineersa/acp-sdk-example-symfony-ai",
+    "description": "An ACP agent on Symfony AI and a command-line client that drives it, both on ineersa/acp-sdk.",
+    "type": "project",
+    "license": "Apache-2.0",
+    "require": {
+        "php": ">=8.3",
+        "amphp/http-client": "^5.3",
+        "ineersa/acp-sdk": "@dev",
+        "symfony/ai-generic-platform": "^1.0@beta",
+        "symfony/ai-platform": "^1.0@beta",
+        "symfony/console": "^7.3|^8.0",
+        "symfony/http-client": "^7.3|^8.0"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../.."
+        }
+    ],
+    "config": {
+        "sort-packages": true
+    }
+}

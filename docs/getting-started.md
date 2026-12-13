@@ -254,6 +254,12 @@ root of a checkout of this repository, after `composer install`, with the autolo
 php -r 'require "vendor/autoload.php"; require "docs/examples/fibers.php";'
 ```
 
+## A complete example
+
+[examples/symfony-ai](../examples/symfony-ai/README.md) is a project of its own to run: an agent that answers with a
+model of any OpenAI-compatible API through Symfony AI, streaming and cancelling, and a terminal chat that drives it, or
+any other ACP agent. It is checked by hand, not by the tests of this repository.
+
 ## A longer tour
 
 The two programs above leave out what an agent and a client do beyond one turn. Four files show it: the classes
