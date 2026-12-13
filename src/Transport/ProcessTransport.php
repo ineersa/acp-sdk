@@ -55,12 +55,14 @@ final class ProcessTransport implements Transport
     private readonly ProcessStderr $stderr;
 
     /**
-     * @param string|list<string>  $command     the command and its arguments; given as an array, each argument is escaped for the shell
-     * @param array<string,string> $environment added to the environment the command inherits
-     * @param LoggerInterface|null $logger      receives what the process writes to its stderr, line by line; the error
-     *                                          log of PHP when there is none
-     * @param float                $exitGrace   seconds a process gets to exit by itself once the transport is closed,
-     *                                          before it is killed
+     * @param string|list<string>  $command       the command and its arguments; given as an array, each argument is escaped for the shell
+     * @param array<string,string> $environment   added to the environment the command inherits
+     * @param LoggerInterface|null $logger        receives what the process writes to its stderr, line by line; the error
+     *                                            log of PHP when there is none
+     * @param float                $exitGrace     seconds a process gets to exit by itself once the transport is closed,
+     *                                            before it is killed
+     * @param int                  $maxLineLength the longest line read from the process; a longer one ends the reads
+     *                                            with a StreamException
      */
     public static function start(
         string|array $command,
@@ -68,23 +70,30 @@ final class ProcessTransport implements Transport
         array $environment = [],
         ?LoggerInterface $logger = null,
         float $exitGrace = self::DEFAULT_EXIT_GRACE,
+        int $maxLineLength = StreamTransport::DEFAULT_MAX_LINE_LENGTH,
     ): self {
         if (!(0.0 <= $exitGrace)) {
             throw new \InvalidArgumentException('The exit grace period must be a number of seconds that is not negative.');
         }
 
+        // Checked before the process is started, as the transport over its streams would only once it runs.
+        if ($maxLineLength < 1) {
+            throw new \InvalidArgumentException(\sprintf('The maximum line length must be a positive number of bytes, got %d.', $maxLineLength));
+        }
+
         // A process given an environment gets only that environment, so the inherited one goes in as well.
         $process = Process::start($command, $cwd, [] === $environment ? [] : array_merge(getenv(), $environment));
 
-        return new self($process, $logger, $exitGrace);
+        return new self($process, $logger, $exitGrace, $maxLineLength);
     }
 
     private function __construct(
         private readonly Process $process,
         ?LoggerInterface $logger,
         private readonly float $exitGrace,
+        int $maxLineLength,
     ) {
-        $this->streams = new StreamTransport($process->getStdout(), $process->getStdin());
+        $this->streams = new StreamTransport($process->getStdout(), $process->getStdin(), $maxLineLength);
         $this->closing = new DeferredFuture();
         $this->stderr = new ProcessStderr($process, $logger);
 

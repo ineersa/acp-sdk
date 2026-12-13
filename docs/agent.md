@@ -5,8 +5,56 @@ can call, taking and returning the schema values of the same name. `AgentConnect
 `Connection` it creates from a transport, routes every incoming request to its method and gives the agent typed
 calls to the client.
 
-The smallest agent is the one of the [getting started](getting-started.md#an-agent) page. This page says what its four
-methods are given, what a failure becomes, how it calls the client, and follows a longer one: the tour agent.
+The smallest agent is the one of the [getting started](getting-started.md#an-agent) page. This page says what an agent
+may write to its standard output, what its four methods are given, what a failure becomes, how it calls the client,
+and follows a longer one: the tour agent.
+
+## Stdout belongs to the protocol
+
+An agent on `StreamTransport::stdio()` speaks to its client over its standard output, one JSON-RPC message per line.
+Anything else written there breaks the stream: a PHP warning, an `echo`, a `var_dump()`, or a dependency that prints.
+The client reads such a line as a message, and a line that is not JSON is a parse error at the client: a client on
+this SDK answers it with `-32700 Parse error` and logs it at `warning`
+(`ConnectionLoggerTest::testAMessageThatCannotBeReadIsLoggedWithoutItsContent`).
+
+**Log to the standard error**, through a `Psr\Log\LoggerInterface` that writes there or to a file, or with
+`fwrite(STDERR, ...)`. A client on this SDK hands what its agent writes to its stderr to its own logger (see
+[Standard error](process-transport.md#standard-error)).
+
+**Send PHP's own reports to the standard error, on the first line of the entry script**, before anything is loaded:
+
+<!-- excerpt: docs/examples/minimal-agent.php -->
+```php
+// The standard output carries the protocol alone: PHP reports to the standard error, from the first line on.
+ini_set('display_errors', 'stderr');
+```
+
+`StreamTransport::stdio()` sets `display_errors` to `stderr` too when it is one that prints to the standard output
+(on, the default of the command line, or `stdout`), and leaves it as it is when it is off or `stderr` already
+(`StdioTransportTest::testAfterStdioPhpReportsNothingToTheStandardOutput`). That covers what PHP reports from then
+on, not a warning raised before it is called, while the autoloader or the bootstrap of the program runs: hence the
+line at the very top.
+
+**Never `echo`, `print` or `var_dump()` in an agent**, nor call code that does: `stdio()` changes nothing about what
+the program itself writes to the standard output.
+
+**Report why the connection ended.** `run()` throws when the transport fails, as it does on a line longer than the
+transport takes (see [A line on the wire](process-transport.md#a-line-on-the-wire)). The agent writes the message to
+the standard error and exits with a failure, rather than leave the exception to whatever PHP is set to do with it
+(`ExampleProgramsTest::testTheMinimalAgentReportsALineLongerThanItTakesOnItsStderrAndExitsWithAFailure`):
+
+<!-- excerpt: docs/examples/minimal-agent.php -->
+```php
+try {
+    $connection->run();
+} catch (Throwable $e) {
+    fwrite(STDERR, 'The connection ended: '.$e->getMessage().PHP_EOL);
+    exit(1);
+}
+```
+
+**To debug an agent**, write what you want to see to the standard error, or to a file of your own, never to the
+standard output.
 
 ## What an agent is asked
 
@@ -327,13 +375,14 @@ Bound to the standard streams, it is the program a client runs:
 ```php
 <?php
 
+// The standard output carries the protocol alone: PHP reports to the standard error, from the first line on.
+ini_set('display_errors', 'stderr');
+
 require __DIR__.'/vendor/autoload.php';
 require __DIR__.'/TourAgent.php';
 
 use Ineersa\AcpSdk\Agent\AgentConnection;
 use Ineersa\AcpSdk\Transport\StreamTransport;
-use Revolt\EventLoop;
-use function Amp\async;
 
 // Binds the agent to the standard input and output of this process.
 $connection = new AgentConnection(
@@ -341,9 +390,14 @@ $connection = new AgentConnection(
     StreamTransport::stdio(),
 );
 
-// Reads what the client sends, in its own fiber, for as long as the input lasts.
-async($connection->run(...));
-EventLoop::run();
+// Reads what the client sends for as long as the input lasts. Why it ended, when it failed, goes to the standard error,
+// and the exit code says so: a line longer than the transport takes ends it so, for one.
+try {
+    $connection->run();
+} catch (Throwable $e) {
+    fwrite(STDERR, 'The connection ended: '.$e->getMessage().PHP_EOL);
+    exit(1);
+}
 ```
 
 How a prompt turn reaches the agent and asks the client through the connection is

@@ -13,12 +13,13 @@ The typed connections, `AgentConnection` and `ClientConnection`, register the me
 ```php
 <?php
 
+// The standard output carries the protocol alone: PHP reports to the standard error, from the first line on.
+ini_set('display_errors', 'stderr');
+
 require __DIR__.'/vendor/autoload.php';
 
 use Ineersa\AcpSdk\JsonRpc\Connection;
 use Ineersa\AcpSdk\Transport\StreamTransport;
-use Revolt\EventLoop;
-use function Amp\async;
 
 // One end of a JSON-RPC 2.0 connection over the standard input and output of this process, one message per line.
 $connection = new Connection(StreamTransport::stdio());
@@ -31,9 +32,14 @@ $connection->register('initialize', static fn (array $params): array => [
     'agentCapabilities' => (object) [],
 ]);
 
-// run() reads what the peer writes, in a fiber of its own, until its input ends. The loop ends with it.
-async($connection->run(...));
-EventLoop::run();
+// Reads what the peer sends for as long as the input lasts. Why it ended, when it failed, goes to the standard error,
+// and the exit code says so: a line longer than the transport takes ends it so, for one.
+try {
+    $connection->run();
+} catch (Throwable $e) {
+    fwrite(STDERR, 'The connection ended: '.$e->getMessage().PHP_EOL);
+    exit(1);
+}
 ```
 
 Pasted into a project like the programs of the [getting started](getting-started.md) page and run with
@@ -176,9 +182,11 @@ never reads, is a table of played cells: `WritePathTest::testALineEndsWellWhatev
 `WritePathTest::testEveryCellIsPlayedOrListedWithItsReason` holds that each cell is either played or listed with
 the reason it cannot be.
 
-A line longer than 4 MiB, the default maximum line length of `StreamTransport` (a constructor argument), ends the
-reads with an `Amp\ByteStream\StreamException`
-(`StreamTransportTest::testALineLongerThanTheLimitEndsTheReadsWithAStreamException`).
+A line longer than 16 MiB, the default maximum line length of `StreamTransport`, ends the reads with an
+`Amp\ByteStream\StreamException`, which `run()` throws
+(`StreamTransportTest::testALineLongerThanTheLimitEndsTheReadsWithAStreamException`,
+`ExampleProgramsTest::testTheMinimalAgentReportsALineLongerThanItTakesOnItsStderrAndExitsWithAFailure`); how to set the limit is under
+[A line on the wire](process-transport.md#a-line-on-the-wire).
 
 ## Cancellation
 

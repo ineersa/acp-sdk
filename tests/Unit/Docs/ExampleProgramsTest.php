@@ -9,10 +9,12 @@
 
 namespace Ineersa\AcpSdk\Tests\Unit\Docs;
 
+use Amp\ByteStream\StreamException;
 use Ineersa\AcpSdk\Tests\Support\Loop;
 use Ineersa\AcpSdk\Tests\Support\RecordingLogger;
 use Ineersa\AcpSdk\Tests\Support\Samples;
 use Ineersa\AcpSdk\Transport\ProcessTransport;
+use Ineersa\AcpSdk\Transport\StreamTransport;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -62,6 +64,41 @@ final class ExampleProgramsTest extends TestCase
         $this->assertSame('{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{}}}', $answer);
         $this->assertSame(0, $exitCode);
         $this->assertSame([], $stderr);
+    }
+
+    public function testTheMinimalAgentReportsALineLongerThanItTakesOnItsStderrAndExitsWithAFailure(): void
+    {
+        $project = self::pasted();
+
+        try {
+            [$output, $exitCode, $stderr] = Loop::run(static function () use ($project): array {
+                $logger = new RecordingLogger();
+                $transport = ProcessTransport::start([\PHP_BINARY, 'minimal-agent.php'], $project, [], $logger);
+
+                try {
+                    try {
+                        $transport->send(str_repeat('a', StreamTransport::DEFAULT_MAX_LINE_LENGTH + 1));
+                    } catch (StreamException) {
+                        // The agent may stop reading, and exit, before the whole line was written to it.
+                    }
+
+                    $output = [];
+                    while (null !== ($line = $transport->receive())) {
+                        $output[] = $line;
+                    }
+
+                    return [$output, $transport->exitCode()->await(), $logger->records];
+                } finally {
+                    $transport->close();
+                }
+            });
+        } finally {
+            self::remove($project);
+        }
+
+        $this->assertSame([], $output, 'Nothing of the failure reached the output.');
+        $this->assertSame(1, $exitCode);
+        $this->assertSame('The connection ended: A line of 16777217 bytes exceeds the maximum line length of 16777216 bytes.', $stderr[0]['context']['line'] ?? null);
     }
 
     /**

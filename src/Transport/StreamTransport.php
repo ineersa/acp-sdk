@@ -25,9 +25,12 @@ use function Amp\ByteStream\getStdin;
 final class StreamTransport implements Transport
 {
     /**
-     * Default cap on the bytes buffered while waiting for a newline.
+     * Default cap on the bytes buffered while waiting for a newline: 16 MiB. A client sends an image inline in base64,
+     * so one image at a common provider maximum, 5 MB raw and about 6.7 MiB in base64, fits with room; and a line of
+     * that size still fits PHP's default memory_limit of 128M once it is buffered and decoded. A larger limit is the
+     * caller's choice.
      */
-    public const DEFAULT_MAX_LINE_LENGTH = 4 * 1024 * 1024;
+    public const DEFAULT_MAX_LINE_LENGTH = 16 * 1024 * 1024;
 
     /**
      * The most read from the stream once its end was announced. What the process feeding it left in the pipe holds
@@ -36,6 +39,12 @@ final class StreamTransport implements Transport
     private const int EXIT_DRAIN = 1 << 20;
 
     private string $buffer = '';
+
+    /**
+     * The bytes at the start of the buffer known to hold no newline: the search for one starts after them, so that a
+     * long line is not searched again from its start on every read.
+     */
+    private int $scanned = 0;
     private bool $closed = false;
 
     /**
@@ -82,10 +91,21 @@ final class StreamTransport implements Transport
      * Transport over the standard input and output of the current process, a command-line one, which it leaves open
      * when it is closed. The output is written through a stream of the transport's own: the one amp gives for it
      * releases a write waiting for the output only by closing the descriptor.
+     *
+     * The standard output carries the protocol alone, so display_errors is set to stderr when it prints to the
+     * standard output, and left as it is when it is off or stderr already. That covers what PHP reports from then on,
+     * not what it reported before this call, nor what the program itself writes to the standard output.
+     *
+     * @param int $maxLineLength the longest line accepted; a longer one ends the reads with a StreamException
      */
-    public static function stdio(): self
+    public static function stdio(int $maxLineLength = self::DEFAULT_MAX_LINE_LENGTH): self
     {
-        $transport = new self(getStdin(), new StandardOutput(\STDOUT));
+        $displayErrors = strtolower(trim((string) \ini_get('display_errors')));
+        if (!\in_array($displayErrors, ['', '0', 'off', 'false', 'no', 'none', 'stderr'], true)) {
+            ini_set('display_errors', 'stderr');
+        }
+
+        $transport = new self(getStdin(), new StandardOutput(\STDOUT), $maxLineLength);
         $transport->owned = false;
 
         return $transport;
@@ -97,7 +117,7 @@ final class StreamTransport implements Transport
     public function receive(): ?string
     {
         while (!$this->closed) {
-            $newline = strpos($this->buffer, "\n");
+            $newline = $this->findNewline();
             if (false === $newline) {
                 $this->checkLength($this->buffer);
 
@@ -143,7 +163,7 @@ final class StreamTransport implements Transport
                 }
 
                 $this->buffer .= $chunk;
-                $newline = strpos($this->buffer, "\n");
+                $newline = $this->findNewline();
                 if (false === $newline) {
                     continue;
                 }
@@ -151,6 +171,7 @@ final class StreamTransport implements Transport
 
             $line = substr($this->buffer, 0, $newline);
             $this->buffer = substr($this->buffer, $newline + 1);
+            $this->scanned = 0;
             $this->checkLength($line);
 
             $line = rtrim($line, "\r");
@@ -199,6 +220,7 @@ final class StreamTransport implements Transport
 
         $this->closed = true;
         $this->buffer = '';
+        $this->scanned = 0;
         $this->canceller->cancel();
 
         // What waits in the output is released whether or not the process owns the streams.
@@ -229,12 +251,26 @@ final class StreamTransport implements Transport
     }
 
     /**
+     * The position of the first newline in the buffer, searched for past what was searched before.
+     */
+    private function findNewline(): int|false
+    {
+        $newline = strpos($this->buffer, "\n", $this->scanned);
+        if (false === $newline) {
+            $this->scanned = \strlen($this->buffer);
+        }
+
+        return $newline;
+    }
+
+    /**
      * The line the input ended before a newline ended it, if any.
      */
     private function finalLine(): ?string
     {
         $line = rtrim($this->buffer, "\r");
         $this->buffer = '';
+        $this->scanned = 0;
 
         return '' === $line ? null : $line;
     }
