@@ -29,6 +29,7 @@ The pages under `docs/`, in the order a newcomer reads them:
 | [Process transport](docs/process-transport.md) | running an agent as a subprocess |
 | [Testing an agent or a client](docs/testing.md) | in-process, with PHPUnit, the SDK and amp |
 | [Schema and wire fixtures](docs/schema.md) | the generated code, regenerating, the fixtures upstream wrote |
+| [A Symfony AI agent and a command-line client](examples/symfony-ai/README.md) | a complete example to run: an agent answering with a model, and a terminal chat that drives it or any other agent |
 
 Every statement those pages make is held by a test, and the page names it.
 

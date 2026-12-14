@@ -28,6 +28,11 @@ The rules of this repository: a change that breaks one of them is not done.
 - Any scratch, fuzz, differential or benchmark script runs with a hard memory cap and a time cap: `php -d memory_limit=1G`
   (raised only on the user's word), under `timeout`, cases streamed and not accumulated, never unattended without both caps.
 
+## Examples
+
+- `examples/` is checked by hand, not by the gates, and is exempt from the rule that every sample of the docs is executed
+  by a test; the gates must not come to need its dependencies.
+
 ## Layers
 
 - Declared in `deptrac.yaml`, checked by `make deptrac`: `JsonNull`, `Schema`, `JsonRpc`, `Transport`, `Agent`,
