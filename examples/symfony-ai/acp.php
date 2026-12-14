@@ -105,8 +105,7 @@ final class SymfonyAiAgent extends Agent
         }
         $conversation = $session['conversation']->with(Message::ofUser($text));
 
-        // The turn ends early in two ways: a session/cancel notification, which reaches cancel() below, or the
-        // cancellation of the request itself ($/cancel_request, or the connection closing). Both are joined.
+        // The turn ends on a session/cancel, which reaches cancel() below, or on the cancellation of the request.
         $turn = $this->turns[$sessionId] = new DeferredCancellation();
         $cancellation = new CompositeCancellation($cancellation, $turn->getCancellation());
 
@@ -203,6 +202,13 @@ final class SymfonyAiAgent extends Agent
                     $toolCalls = array_values($delta->getToolCalls());
                 }
             }
+        } catch (Throwable $e) {
+            if (!$cancellation->isRequested()) {
+                throw $e;
+            }
+
+            // Stopping the request is how a cancelled turn ends: the answer as far as it came is kept, no tool runs.
+            return [$answer, [], StopReason::Cancelled];
         } finally {
             $cancellation->unsubscribe($subscription);
         }
@@ -228,11 +234,14 @@ final class SymfonyAiAgent extends Agent
         $path = (string) ($call->getArguments()['path'] ?? '');
         $id = $call->getId();
         $title = 'Read '.$path;
-        $this->update($sessionId, new SessionUpdate\ToolCall($id, $title, kind: ToolKind::Read, status: ToolCallStatus::Pending, locations: [new ToolCallLocation($cwd.'/'.$path)], rawInput: $call->getArguments()));
+        $candidate = str_starts_with($path, '/') ? $path : $cwd.'/'.$path;
+        $this->update($sessionId, new SessionUpdate\ToolCall($id, $title, kind: ToolKind::Read, status: ToolCallStatus::Pending, locations: [new ToolCallLocation($candidate)], rawInput: $call->getArguments()));
 
         // Only a file of the session's directory is read: the path is resolved, symbolic links included, then
-        // compared with the directory. Such a refusal needs no question to the user.
-        $file = realpath(str_starts_with($path, '/') ? $path : $cwd.'/'.$path);
+        // compared with the directory. Such a refusal needs no question to the user. PHP caches what it resolved: the
+        // cache is cleared, so that a path is resolved as it is now.
+        clearstatcache(true);
+        $file = str_contains($path, "\0") ? false : realpath($candidate);
         $error = match (true) {
             false === $file || !is_file($file) || !is_readable($file) => 'There is no readable file '.$path.'.',
             !str_starts_with($file, rtrim($cwd, '/').'/') => 'The file '.$path.' is outside the project, which is all this tool reads.',
@@ -256,6 +265,12 @@ final class SymfonyAiAgent extends Agent
                 return null;
             }
             $error = 'allow' === $outcome->optionId ? null : 'The user refused to let you read '.$path.'.';
+        }
+
+        // The user may have taken their time: the path is resolved again, and read only if it still is the same file.
+        clearstatcache(true);
+        if (null === $error && ($file !== realpath($candidate) || !is_file($file))) {
+            $error = 'The file '.$path.' changed while the user was asked.';
         }
 
         if (null === $error) {
