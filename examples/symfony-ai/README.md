@@ -5,12 +5,13 @@ Both halves of the SDK talking to each other, in two files:
 - `acp.php`, an ACP agent that answers with a model through [Symfony AI](https://github.com/symfony/ai)'s generic
   platform, which speaks any OpenAI-compatible chat completions API. It keeps the conversation of each session,
   streams the answer to the client as it arrives, and stops the model's request when the client cancels the turn.
+  The model has one tool, `read_file`, which reads a text file of the session's directory once the user allows it.
 - `chat.php`, a line-based chat in the terminal. It starts an ACP agent as a process, `acp.php` by default or any
   other with `--agent`, prints the answer as it streams, cancels a turn on Ctrl+C, and asks you when the agent asks
   for a permission.
 
 Each is one Symfony Console command in one file, to read top to bottom: no kernel, no container, no configuration
-files. The agent has no tools.
+files.
 
 ## Install
 
@@ -75,6 +76,46 @@ The agent failed: Unexpected response code 404: "{"error":{"message":"The model 
 >
 ```
 
+## A tool, with the user's permission
+
+The model may call `read_file` with a path. The agent reports the call, asks the client for a permission, and reads
+the file only once it is allowed; it reads only inside the directory the session was opened in, which for `chat.php`
+is the directory it runs in. A path that leads out of it, through `..`, an absolute path or a symbolic link, or that is
+no readable file, is refused without asking, and the model is told why; so is a read the user rejects. At most 64 KiB
+of a file are read. The model gets the results and is called again, five times at most in one turn, after which the
+turn ends with `max_turn_requests`.
+
+Captured against a local model (llama.cpp, OpenAI-compatible) in a directory with a `notes.txt`; the lines between
+the tool calls and the answer are the model's thoughts, which the terminal shows dimmed:
+
+```text
+$ php chat.php --base-url http://127.0.0.1:8052 --model flash
+Talking to symfony-ai-example. An empty line or end of input quits; Ctrl+C cancels a turn.
+> What is the secret word in notes.txt?
+[tool] Read notes.txt: pending
+The agent asks: Read notes.txt
+  1) Allow once (allow_once)
+  2) Reject once (reject_once)
+Choose 1-2: 1
+[tool] Read notes.txt: in_progress
+[tool] Read notes.txt: completed
+Simple.
+The secret word is **pineapple**.
+[end_turn]
+> Read notes.txt once more and quote it.
+[tool] Read notes.txt: pending
+The agent asks: Read notes.txt
+  1) Allow once (allow_once)
+  2) Reject once (reject_once)
+Choose 1-2: 2
+[tool] Read notes.txt: failed
+I wasn't able to read it. The user refused. I'll report back.
+I wasn't able to read notes.txt this time — the read was refused, so I can't quote it. Let me know if you'd like me to try again or help another way.
+[end_turn]
+```
+
+Ctrl+C while the question waits cancels the turn, as it does during an answer.
+
 ## Drive another agent
 
 `--agent` runs any ACP agent instead of `acp.php`, given as a command a shell runs. The SDK's tour agent asks for a
@@ -103,10 +144,11 @@ installed, as [getting started](../../docs/getting-started.md) says, each runs t
 | The connection over the standard streams | `StreamTransport::stdio()` and `AgentConnection`, at the bottom | `ProcessTransport::start()` and `ClientConnection`, in the command |
 | `initialize` | `SymfonyAiAgent::initialize()` | `$connection->initialize()` |
 | `session/new` | `newSession()`: a new conversation with its system message | `$connection->newSession()` |
-| `session/prompt` | `prompt()`: the conversation goes to the model, each piece of the answer back as an `agent_message_chunk`, each piece of its reasoning as an `agent_thought_chunk` | the loop: `$connection->prompt()`, the pieces arrive in `TerminalClient::sessionUpdate()`, thoughts dimmed |
-| The stop reason | `prompt()` maps the model's finish reason: `end_turn`, `max_tokens`, `refusal`, or `cancelled` | printed after the answer |
+| `session/prompt` | `prompt()` and `askModel()`: the conversation goes to the model, each piece of the answer back as an `agent_message_chunk`, each piece of its reasoning as an `agent_thought_chunk` | the loop: `$connection->prompt()`, the pieces arrive in `TerminalClient::sessionUpdate()`, thoughts dimmed |
+| The stop reason | `askModel()` maps the model's finish reason: `end_turn`, `max_tokens`, `refusal`; `prompt()` adds `cancelled` and `max_turn_requests` | printed after the answer |
 | `session/cancel` | `cancel()` ends the turn, which stops the model's HTTP request | the `SIGINT` handler sends it during a turn |
-| `session/request_permission` | not asked: the agent has no tools | `TerminalClient::requestPermission()` |
+| A tool call | `prompt()` runs the model's calls between its rounds; `readFile()` reports a `tool_call`, then `tool_call_update`s: in progress, then completed with the content or failed with the reason | `TerminalClient::sessionUpdate()` prints each in a line |
+| `session/request_permission` | `readFile()` asks before it reads, allow once or reject once; a `cancelled` answer ends the turn | `TerminalClient::requestPermission()` asks the user |
 | An error | `prompt()` throws a `JsonRpcException` with the provider's message, and logs it to stderr | printed as `The agent failed: ...`; the session goes on |
 | Logs | `ConsoleLogger` on stderr, never stdout (`-v` for more) | the agent's stderr is shown through `ConsoleLogger` |
 

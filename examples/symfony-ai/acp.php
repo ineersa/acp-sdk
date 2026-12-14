@@ -7,58 +7,51 @@ ini_set('display_errors', 'stderr');
 
 require __DIR__.'/vendor/autoload.php';
 
-use Amp\Cancellation;
-use Amp\CompositeCancellation;
-use Amp\DeferredCancellation;
-use Ineersa\AcpSdk\Agent\Agent;
-use Ineersa\AcpSdk\Agent\AgentConnection;
-use Ineersa\AcpSdk\Agent\ProtocolVersion;
-use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
-use Ineersa\AcpSdk\Schema\AgentCapabilities;
-use Ineersa\AcpSdk\Schema\CancelNotification;
-use Ineersa\AcpSdk\Schema\ContentBlock\Text;
-use Ineersa\AcpSdk\Schema\Error;
-use Ineersa\AcpSdk\Schema\ErrorCode;
-use Ineersa\AcpSdk\Schema\Implementation;
-use Ineersa\AcpSdk\Schema\InitializeRequest;
-use Ineersa\AcpSdk\Schema\InitializeResponse;
-use Ineersa\AcpSdk\Schema\NewSessionRequest;
-use Ineersa\AcpSdk\Schema\NewSessionResponse;
-use Ineersa\AcpSdk\Schema\PromptRequest;
-use Ineersa\AcpSdk\Schema\PromptResponse;
-use Ineersa\AcpSdk\Schema\SessionNotification;
-use Ineersa\AcpSdk\Schema\SessionUpdate\AgentMessageChunk;
-use Ineersa\AcpSdk\Schema\SessionUpdate\AgentThoughtChunk;
-use Ineersa\AcpSdk\Schema\StopReason;
-use Ineersa\AcpSdk\Transport\StreamTransport;
+use Amp\{
+    Cancellation, CancelledException, CompositeCancellation, DeferredCancellation
+};
+use Ineersa\AcpSdk\{
+    Agent\Agent, Agent\AgentConnection, Agent\ProtocolVersion, JsonRpc\JsonRpcException, Transport\StreamTransport
+};
+use Ineersa\AcpSdk\Schema\{
+    AgentCapabilities, CancelNotification, ContentBlock\Text, Error, ErrorCode, Implementation, InitializeRequest,
+    InitializeResponse, NewSessionRequest, NewSessionResponse, PermissionOption, PermissionOptionKind,
+    PromptRequest, PromptResponse, RequestPermissionOutcome\Selected, RequestPermissionRequest, SessionNotification,
+    SessionUpdate, SessionUpdate\AgentMessageChunk, SessionUpdate\AgentThoughtChunk, StopReason,
+    ToolCallContent\Content, ToolCallLocation, ToolCallStatus, ToolCallUpdate, ToolKind
+};
 use Psr\Log\LoggerInterface;
-use Symfony\AI\Platform\Bridge\Generic\Factory;
-use Symfony\AI\Platform\FinishReason\FinishReason;
-use Symfony\AI\Platform\FinishReason\FinishReasonCase;
-use Symfony\AI\Platform\Message\Message;
-use Symfony\AI\Platform\Message\MessageBag;
-use Symfony\AI\Platform\Platform;
-use Symfony\AI\Platform\Result\Stream\Delta\TextDelta;
-use Symfony\AI\Platform\Result\Stream\Delta\ThinkingDelta;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Logger\ConsoleLogger;
-use Symfony\Component\Console\Output\ConsoleOutputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
-use Symfony\Component\Console\SingleCommandApplication;
+use Symfony\AI\Platform\{
+    Bridge\Generic\Factory, FinishReason\FinishReason, FinishReason\FinishReasonCase, Message\Message,
+    Message\MessageBag, Platform, Result\Stream\Delta\TextDelta, Result\Stream\Delta\ThinkingDelta,
+    Result\Stream\Delta\ToolCallComplete, Result\ToolCall, Tool\ExecutionReference, Tool\Tool
+};
+use Symfony\Component\Console\{
+    Input\InputInterface, Input\InputOption, Logger\ConsoleLogger, Output\ConsoleOutputInterface,
+    Output\OutputInterface, SingleCommandApplication
+};
 use Symfony\Component\HttpClient\AmpHttpClient;
 
 /**
  * Keeps one conversation per session, sends it to the model on each prompt, and streams the answer back to the
- * client as it arrives.
+ * client as it arrives. The model may read files of the session's directory, once the user allows each read.
  */
 final class SymfonyAiAgent extends Agent
 {
-    /** @var array<string, MessageBag> the conversation of each session, which every prompt sends whole */
-    private array $conversations = [];
+    /** The model calls in one turn at most: past them, the turn ends with StopReason::MaxTurnRequests. */
+    private const int MAX_ROUNDS = 5;
+
+    /** The most of a file the model is given. */
+    private const int MAX_READ = 64 * 1024;
+
+    /** @var array<string, array{cwd: string, conversation: MessageBag}> each session: its directory and conversation */
+    private array $sessions = [];
 
     /** @var array<string, DeferredCancellation> the turn running in each session, which cancel() ends */
     private array $turns = [];
+
+    /** The one tool the model is offered, described as Symfony AI sends it in the request. */
+    private readonly Tool $readFile;
 
     public function __construct(
         private readonly AgentConnection $connection,
@@ -66,11 +59,18 @@ final class SymfonyAiAgent extends Agent
         private readonly string $model,
         private readonly LoggerInterface $logger,
     ) {
+        // The execution reference is for Symfony AI's own toolbox, which this agent does not use: it runs the tool
+        // itself, in readFile(), so that it can ask the user first.
+        $this->readFile = new Tool(new ExecutionReference(self::class, 'readFile'), 'read_file', 'Reads a text file of the project the user works in.', [
+            'type' => 'object',
+            'properties' => ['path' => ['type' => 'string', 'description' => 'The path of the file, relative to the project']],
+            'required' => ['path'],
+        ]);
     }
 
     public function initialize(InitializeRequest $request): InitializeResponse
     {
-        // No capabilities beyond the defaults: text prompts, no session loading, no tools.
+        // No capabilities beyond the defaults: text prompts, no session loading.
         return new InitializeResponse(
             ProtocolVersion::negotiate($request->protocolVersion),
             new AgentCapabilities(),
@@ -81,7 +81,11 @@ final class SymfonyAiAgent extends Agent
     public function newSession(NewSessionRequest $request, Cancellation $cancellation): NewSessionResponse
     {
         $sessionId = bin2hex(random_bytes(8));
-        $this->conversations[$sessionId] = new MessageBag(Message::forSystem('You are a helpful assistant. Answer briefly.'));
+        $this->sessions[$sessionId] = [
+            // The directory the tool may read in, with its symbolic links resolved, as the paths it is compared with.
+            'cwd' => realpath($request->cwd) ?: throw new JsonRpcException(new Error(ErrorCode::InvalidParams, 'No directory '.$request->cwd.'.')),
+            'conversation' => new MessageBag(Message::forSystem('You are a helpful assistant. Answer briefly. You can read the files of the project the user works in.')),
+        ];
 
         return new NewSessionResponse(sessionId: $sessionId);
     }
@@ -89,7 +93,7 @@ final class SymfonyAiAgent extends Agent
     public function prompt(PromptRequest $request, Cancellation $cancellation): PromptResponse
     {
         $sessionId = $request->sessionId;
-        $conversation = $this->conversations[$sessionId]
+        $session = $this->sessions[$sessionId]
             ?? throw new JsonRpcException(new Error(ErrorCode::InvalidParams, 'No session '.$sessionId.'.'));
 
         // The prompt is a list of content blocks; this agent reads the text ones.
@@ -99,7 +103,7 @@ final class SymfonyAiAgent extends Agent
                 $text .= $block->text;
             }
         }
-        $conversation = $conversation->with(Message::ofUser($text));
+        $conversation = $session['conversation']->with(Message::ofUser($text));
 
         // The turn ends early in two ways: a session/cancel notification, which reaches cancel() below, or the
         // cancellation of the request itself ($/cancel_request, or the connection closing). Both are joined.
@@ -107,41 +111,32 @@ final class SymfonyAiAgent extends Agent
         $cancellation = new CompositeCancellation($cancellation, $turn->getCancellation());
 
         $answer = '';
-        $stopReason = StopReason::EndTurn;
-        $subscription = null;
+        $steps = 0;
+        $stopReason = StopReason::MaxTurnRequests;
         try {
-            // The whole conversation goes to the model each time: that is how it sees the earlier turns.
-            $result = $this->platform->invoke($this->model, $conversation, ['stream' => true]);
-
-            // Cancelling stops the HTTP request to the model, which ends the stream below.
-            $subscription = $cancellation->subscribe(static fn () => $result->getRawResult()->getObject()->cancel());
-
-            foreach ($result->asStream() as $delta) {
-                if ($delta instanceof TextDelta && '' !== $delta->getText()) {
-                    $answer .= $delta->getText();
-                    // Each piece of the answer goes to the client as soon as it arrives.
-                    $this->connection->sessionUpdate(new SessionNotification(
-                        $sessionId,
-                        new AgentMessageChunk(new Text($delta->getText())),
-                    ));
-                } elseif ($delta instanceof ThinkingDelta && '' !== $delta->getThinking()) {
-                    // The model's reasoning, for a model that sends it: shown to the client as it comes, but not part
-                    // of the answer, nor of the conversation.
-                    $this->connection->sessionUpdate(new SessionNotification(
-                        $sessionId,
-                        new AgentThoughtChunk(new Text($delta->getThinking())),
-                    ));
+            // The model answers, or asks for tools; their results go back to it, and it is asked again.
+            for ($round = 1; $round <= self::MAX_ROUNDS && !$cancellation->isRequested(); ++$round) {
+                [$answer, $toolCalls, $stopReason] = $this->askModel($sessionId, $conversation, $cancellation);
+                if ([] === $toolCalls) {
+                    break;
                 }
-            }
 
-            // Why the model stopped is not in the stream but in the metadata of the result, once it was read.
-            $finishReason = $result->getMetadata()->get('finish_reason');
-            if ($finishReason instanceof FinishReason) {
-                $stopReason = match ($finishReason->getCase()) {
-                    FinishReasonCase::LENGTH => StopReason::MaxTokens,
-                    FinishReasonCase::CONTENT_FILTER => StopReason::Refusal,
-                    default => StopReason::EndTurn,
-                };
+                // The model's request and the results go into the conversation together, once all ran: a provider
+                // refuses a tool call left without its result.
+                $exchange = [Message::ofAssistant($answer, ...$toolCalls)];
+                foreach ($toolCalls as $toolCall) {
+                    $result = $this->readFile($sessionId, $session['cwd'], $toolCall, $cancellation);
+                    if (null === $result) {
+                        break 2;
+                    }
+                    $exchange[] = Message::ofToolCall($toolCall, $result);
+                }
+                foreach ($exchange as $message) {
+                    $conversation = $conversation->with($message);
+                }
+                $answer = '';
+                ++$steps;
+                $stopReason = StopReason::MaxTurnRequests;
             }
         } catch (Throwable $e) {
             if (!$cancellation->isRequested()) {
@@ -153,9 +148,6 @@ final class SymfonyAiAgent extends Agent
             }
             // Stopping the request is how a cancelled turn ends: what failed then is that stop.
         } finally {
-            if (null !== $subscription) {
-                $cancellation->unsubscribe($subscription);
-            }
             unset($this->turns[$sessionId]);
         }
 
@@ -163,11 +155,13 @@ final class SymfonyAiAgent extends Agent
             $stopReason = StopReason::Cancelled;
         }
 
-        // The answer, whole or as far as it came, is part of the conversation the next prompt sends. A turn that gave
-        // no text, cancelled before its first piece say, is left out whole, prompt included: for the model it did not
-        // happen, and no empty answer is sent, which some providers refuse.
+        // The turn joins the conversation the next prompt sends: its tool exchanges, and the answer, whole or as far
+        // as it came. A turn that gave neither, cancelled before its first piece say, is left out whole, prompt
+        // included: for the model it did not happen, and no empty answer is sent, which some providers refuse.
         if ('' !== $answer) {
-            $this->conversations[$sessionId] = $conversation->with(Message::ofAssistant($answer));
+            $this->sessions[$sessionId]['conversation'] = $conversation->with(Message::ofAssistant($answer));
+        } elseif (0 < $steps) {
+            $this->sessions[$sessionId]['conversation'] = $conversation;
         }
 
         return new PromptResponse(stopReason: $stopReason);
@@ -178,6 +172,120 @@ final class SymfonyAiAgent extends Agent
         // The prompt still running in the session returns StopReason::Cancelled itself.
         // A session without a running turn has nothing to cancel.
         ($this->turns[$notification->sessionId] ?? null)?->cancel();
+    }
+
+    /**
+     * One call of the model, its answer and thoughts streamed to the client as they come.
+     *
+     * @return array{string, list<ToolCall>, StopReason} the answer, the tools it asks for, and why it stopped
+     */
+    private function askModel(string $sessionId, MessageBag $conversation, Cancellation $cancellation): array
+    {
+        // The whole conversation goes to the model each time: that is how it sees the earlier turns.
+        $result = $this->platform->invoke($this->model, $conversation, ['stream' => true, 'tools' => [$this->readFile]]);
+
+        // Cancelling stops the HTTP request to the model, which ends the stream below.
+        $subscription = $cancellation->subscribe(static fn () => $result->getRawResult()->getObject()->cancel());
+
+        $answer = '';
+        $toolCalls = [];
+        try {
+            foreach ($result->asStream() as $delta) {
+                if ($delta instanceof TextDelta && '' !== $delta->getText()) {
+                    $answer .= $delta->getText();
+                    // Each piece of the answer goes to the client as soon as it arrives.
+                    $this->update($sessionId, new AgentMessageChunk(new Text($delta->getText())));
+                } elseif ($delta instanceof ThinkingDelta && '' !== $delta->getThinking()) {
+                    // The model's reasoning, for a model that sends it: shown to the client as it comes, but not part
+                    // of the answer, nor of the conversation.
+                    $this->update($sessionId, new AgentThoughtChunk(new Text($delta->getThinking())));
+                } elseif ($delta instanceof ToolCallComplete) {
+                    $toolCalls = array_values($delta->getToolCalls());
+                }
+            }
+        } finally {
+            $cancellation->unsubscribe($subscription);
+        }
+
+        // Why the model stopped is not in the stream but in the metadata of the result, once it was read.
+        $finishReason = $result->getMetadata()->get('finish_reason');
+        $stopReason = match ($finishReason instanceof FinishReason ? $finishReason->getCase() : null) {
+            FinishReasonCase::LENGTH => StopReason::MaxTokens,
+            FinishReasonCase::CONTENT_FILTER => StopReason::Refusal,
+            default => StopReason::EndTurn,
+        };
+
+        return [$answer, $toolCalls, $stopReason];
+    }
+
+    /**
+     * Runs one read_file call the way ACP has a tool call go: reported, allowed by the user, then reported done.
+     *
+     * @return string|null what the model is told, or null once the turn was cancelled
+     */
+    private function readFile(string $sessionId, string $cwd, ToolCall $call, Cancellation $cancellation): ?string
+    {
+        $path = (string) ($call->getArguments()['path'] ?? '');
+        $id = $call->getId();
+        $title = 'Read '.$path;
+        $this->update($sessionId, new SessionUpdate\ToolCall($id, $title, kind: ToolKind::Read, status: ToolCallStatus::Pending, locations: [new ToolCallLocation($cwd.'/'.$path)], rawInput: $call->getArguments()));
+
+        // Only a file of the session's directory is read: the path is resolved, symbolic links included, then
+        // compared with the directory. Such a refusal needs no question to the user.
+        $file = realpath(str_starts_with($path, '/') ? $path : $cwd.'/'.$path);
+        $error = match (true) {
+            false === $file || !is_file($file) || !is_readable($file) => 'There is no readable file '.$path.'.',
+            !str_starts_with($file, rtrim($cwd, '/').'/') => 'The file '.$path.' is outside the project, which is all this tool reads.',
+            default => null,
+        };
+
+        if (null === $error) {
+            $toolCall = new ToolCallUpdate(toolCallId: $id, title: $title, kind: ToolKind::Read, status: ToolCallStatus::Pending);
+            $allow = new PermissionOption('allow', 'Allow once', PermissionOptionKind::AllowOnce);
+            $reject = new PermissionOption('reject', 'Reject once', PermissionOptionKind::RejectOnce);
+            try {
+                $outcome = $this->connection->requestPermission(new RequestPermissionRequest($sessionId, $toolCall, [$allow, $reject]), $cancellation)->await()->outcome;
+            } catch (CancelledException) {
+                return null;
+            }
+
+            // "cancelled" is the client's answer for a turn the user cancelled before answering: the turn ends.
+            if (!$outcome instanceof Selected) {
+                ($this->turns[$sessionId] ?? null)?->cancel();
+
+                return null;
+            }
+            $error = 'allow' === $outcome->optionId ? null : 'The user refused to let you read '.$path.'.';
+        }
+
+        if (null === $error) {
+            $this->update($sessionId, new SessionUpdate\ToolCallUpdate($id, status: ToolCallStatus::InProgress, title: $title));
+            $content = (string) file_get_contents($file, length: self::MAX_READ + 1);
+            $cut = self::MAX_READ < strlen($content);
+            $content = substr($content, 0, self::MAX_READ);
+            // A cut may split a character: the bytes of it that were read are dropped.
+            for ($i = 0; $i < 3 && !preg_match('//u', $content); ++$i) {
+                $content = substr($content, 0, -1);
+            }
+            $error = preg_match('//u', $content) ? null : 'The file '.$path.' is not UTF-8 text.';
+        }
+
+        if (null !== $error) {
+            $this->update($sessionId, new SessionUpdate\ToolCallUpdate($id, status: ToolCallStatus::Failed, title: $title, content: [new Content(new Text($error))]));
+
+            // Marked as an error: the model is not to take it for the content of the file.
+            return 'Error: '.$error.' The file was not read.';
+        }
+
+        $result = $content.($cut ? "\n[The file is longer: only its first 64 KiB are shown.]" : '');
+        $this->update($sessionId, new SessionUpdate\ToolCallUpdate($id, status: ToolCallStatus::Completed, title: $title, content: [new Content(new Text($result))]));
+
+        return $result;
+    }
+
+    private function update(string $sessionId, SessionUpdate $update): void
+    {
+        $this->connection->sessionUpdate(new SessionNotification($sessionId, $update));
     }
 }
 

@@ -27,9 +27,11 @@ use Ineersa\AcpSdk\Schema\RequestPermissionOutcome\Selected;
 use Ineersa\AcpSdk\Schema\RequestPermissionRequest;
 use Ineersa\AcpSdk\Schema\RequestPermissionResponse;
 use Ineersa\AcpSdk\Schema\SessionNotification;
+use Ineersa\AcpSdk\Schema\SessionUpdate;
 use Ineersa\AcpSdk\Schema\SessionUpdate\AgentMessageChunk;
 use Ineersa\AcpSdk\Schema\SessionUpdate\AgentThoughtChunk;
 use Ineersa\AcpSdk\Schema\StopReason;
+use Ineersa\AcpSdk\Schema\ToolCallStatus;
 use Ineersa\AcpSdk\Transport\ProcessTransport;
 use Psr\Log\LogLevel;
 use Revolt\EventLoop;
@@ -53,8 +55,8 @@ final class TerminalClient extends Client
     /** Set while a turn runs: Ctrl+C cancels it, and a permission question waiting for the user with it. */
     public ?DeferredCancellation $turn = null;
 
-    /** Set while the model's thoughts are being printed, so that the answer starts on a new line. */
-    private bool $thinking = false;
+    /** What the line being printed holds: 'thought', 'answer', or '' at the start of a line. */
+    private string $printing = '';
 
     /** Held while a permission question waits for the user's answer. */
     private readonly LocalMutex $asking;
@@ -68,20 +70,41 @@ final class TerminalClient extends Client
 
     public function sessionUpdate(SessionNotification $notification): void
     {
-        // A piece of the answer or of the model's thoughts, printed as it arrives. Other updates (plans, tool calls)
-        // are not shown. The model's text is never read as console markup such as <info>: raw, or escaped.
+        // Pieces of the answer and of the model's thoughts are printed as they arrive, and a tool call and each change
+        // of its status in a line. Other updates (plans, for one) are not shown. What the agent sends is never read as
+        // console markup such as <info>: it is printed raw, or escaped.
         $update = $notification->update;
         if ($update instanceof AgentThoughtChunk && $update->content instanceof Text) {
-            $this->thinking = true;
+            $this->startPrinting('thought');
             $this->output->write('<fg=gray>'.OutputFormatter::escape($update->content->text).'</>');
         } elseif ($update instanceof AgentMessageChunk && $update->content instanceof Text) {
-            if ($this->thinking) {
-                // The thoughts are over: the answer starts on a line of its own.
-                $this->thinking = false;
-                $this->output->writeln('');
-            }
+            $this->startPrinting('answer');
             $this->output->write($update->content->text, false, OutputInterface::OUTPUT_RAW);
+        } elseif ($update instanceof SessionUpdate\ToolCall || $update instanceof SessionUpdate\ToolCallUpdate) {
+            $this->startPrinting('');
+            $title = is_string($update->title) ? $update->title : $update->toolCallId;
+            $status = $update->status instanceof ToolCallStatus ? $update->status->value : (is_string($update->status) ? $update->status : 'updated');
+            $this->output->writeln('<comment>'.OutputFormatter::escape("[tool] {$title}: {$status}").'</comment>');
         }
+    }
+
+    /**
+     * Ends the line of the thoughts or the answer when something else is printed next: '' for a line of its own.
+     */
+    public function startPrinting(string $what): void
+    {
+        if ($what !== $this->printing && '' !== $this->printing) {
+            $this->output->writeln('');
+        }
+        $this->printing = $what;
+    }
+
+    /**
+     * Says the line was left open, by a note printed after it: what comes next starts on a new one.
+     */
+    public function continueLine(): void
+    {
+        $this->printing = '' === $this->printing ? 'note' : $this->printing;
     }
 
     public function requestPermission(RequestPermissionRequest $request, Cancellation $cancellation): RequestPermissionResponse
@@ -98,7 +121,8 @@ final class TerminalClient extends Client
     private function ask(RequestPermissionRequest $request, Cancellation $cancellation): RequestPermissionResponse
     {
         $title = is_string($request->toolCall->title) ? $request->toolCall->title : 'may it go on?';
-        $this->output->writeln(['', '<comment>The agent asks: '.OutputFormatter::escape($title).'</comment>']);
+        $this->startPrinting('');
+        $this->output->writeln('<comment>The agent asks: '.OutputFormatter::escape($title).'</comment>');
         foreach ($request->options as $i => $option) {
             $kind = $option->kind instanceof PermissionOptionKind ? $option->kind->value : $option->kind;
             $this->output->writeln(OutputFormatter::escape(sprintf('  %d) %s (%s)', $i + 1, $option->name, $kind)));
@@ -167,6 +191,7 @@ final class TerminalClient extends Client
         $interrupt = EventLoop::onSignal(SIGINT, static function () use ($client, $connection, $quit, &$sessionId, $output): void {
             if (null !== $client->turn && null !== $sessionId) {
                 $output->write(' <comment>[cancelling]</comment>');
+                $client->continueLine();
                 $client->turn->cancel();
                 $connection->cancel(new CancelNotification($sessionId));
             } else {
@@ -198,10 +223,12 @@ final class TerminalClient extends Client
                 $client->turn = new DeferredCancellation();
                 try {
                     $stopReason = $connection->prompt(new PromptRequest($sessionId, [new Text($line)]))->await()->stopReason;
-                    $output->writeln(['', '<comment>['.($stopReason instanceof StopReason ? $stopReason->value : $stopReason).']</comment>']);
+                    $client->startPrinting('');
+                    $output->writeln('<comment>['.($stopReason instanceof StopReason ? $stopReason->value : $stopReason).']</comment>');
                 } catch (JsonRpcException $e) {
                     // An error of the agent's, with its own message: the session goes on.
-                    $output->writeln(['', '<error>The agent failed: '.OutputFormatter::escape($e->getMessage()).'</error>']);
+                    $client->startPrinting('');
+                    $output->writeln('<error>The agent failed: '.OutputFormatter::escape($e->getMessage()).'</error>');
                 } finally {
                     $client->turn = null;
                 }
