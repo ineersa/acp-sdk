@@ -108,7 +108,7 @@ final class SymfonyAiAgent extends AcpAgent
     /** The tool rounds of one turn at most: past them, the turn ends with StopReason::MaxTurnRequests. */
     private const int MAX_ROUNDS = 5;
 
-    /** @var array<string, array{agent: Agent, conversation: Uuid, toolCall: ?ToolCallUpdate}> each session: its agent, the id its conversation is stored under, and the tool call running */
+    /** @var array<string, array{agent: Agent, store: InMemoryMessageStore, conversation: Uuid, toolCall: ?ToolCallUpdate}> each session: its agent, the store and id of its conversation, and the tool call running */
     private array $sessions = [];
 
     /** @var array<string, DeferredCancellation> the turn running in each session, which cancel() ends */
@@ -148,6 +148,8 @@ final class SymfonyAiAgent extends AcpAgent
         $events->addListener(ToolCallSucceeded::class, fn (ToolCallSucceeded $event) => $this->report($sessionId, ToolCallStatus::Completed, (string) $event->getResult()->getResult()));
         $events->addListener(ToolCallFailed::class, fn (ToolCallFailed $event) => $this->report($sessionId, ToolCallStatus::Failed, $event->getException()->getMessage()));
 
+        // The session's conversation: the agent loads it before a turn and saves it after, tool exchanges included.
+        $store = new InMemoryMessageStore();
         $this->sessions[$sessionId] = [
             // A failed call reaches the model as the result of the call, which FaultTolerantToolbox makes of the error.
             'agent' => new Agent(
@@ -156,10 +158,9 @@ final class SymfonyAiAgent extends AcpAgent
                 [new SystemPromptInputProcessor('You are a helpful assistant. Answer briefly. You can read the files of the project the user works in.')],
                 toolbox: new FaultTolerantToolbox(new Toolbox([$tool], eventDispatcher: $events)),
                 maxToolCalls: self::MAX_ROUNDS,
-                // The session's conversation: the agent loads it before a turn and saves it after, tool exchanges
-                // included.
-                messageStore: new InMemoryMessageStore(),
+                messageStore: $store,
             ),
+            'store' => $store,
             'conversation' => Uuid::v7(),
             'toolCall' => null,
         ];
@@ -231,6 +232,10 @@ final class SymfonyAiAgent extends AcpAgent
 
         if ($turn->getCancellation()->isRequested()) {
             $stopReason = StopReason::Cancelled;
+            // The store kept the prompt but no answer: saying the turn was cancelled keeps the model from taking the
+            // next prompt for a continuation of this one.
+            $conversation = $session['store']->load($session['conversation']);
+            $session['store']->save($conversation->with(Message::ofAssistant('(The user cancelled this turn.)')));
         }
 
         return new PromptResponse(stopReason: $stopReason);

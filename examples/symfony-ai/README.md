@@ -198,8 +198,9 @@ The example leaves out what makes an agent robust rather than readable:
 - Resolve the path again after the user answered, and read only the file they allowed: the file may change while
   the question waits.
 - Tidy the stored conversation after a cancelled or failed turn. The agent's message store keeps the prompt but no
-  answer, so the next request holds two user messages in a row; a local llama.cpp model then answered the cancelled
-  prompt as well as the new one.
+  answer; this example only adds "(The user cancelled this turn.)" after a cancelled one, so that the model does not
+  take the next prompt for its continuation. A real agent would keep the part of the answer the user saw, and leave
+  out a failed turn, whose prompt now stays unanswered in the conversation.
 - Read files without blocking the event loop, through amp's file streams, so that a slow disk or a FIFO does not stall
   every session.
 - Queue concurrent prompts in a session, or refuse them with a clear error; this one refuses them.
