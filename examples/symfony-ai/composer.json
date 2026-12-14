@@ -9,9 +9,11 @@
         "amphp/http-tunnel": "^2.0",
         "amphp/sync": "^2.3",
         "ineersa/acp-sdk": "@dev",
+        "symfony/ai-agent": "^1.0@beta",
         "symfony/ai-generic-platform": "^1.0@beta",
         "symfony/ai-platform": "^1.0@beta",
         "symfony/console": "^7.3|^8.0",
+        "symfony/event-dispatcher": "^7.3|^8.0",
         "symfony/http-client": "^7.3|^8.0"
     },
     "repositories": [

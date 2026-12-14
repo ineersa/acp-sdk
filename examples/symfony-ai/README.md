@@ -2,8 +2,9 @@
 
 Both halves of the SDK talking to each other, in three files:
 
-- `acp.php`, an ACP agent that answers with a model through [Symfony AI](https://github.com/symfony/ai)'s generic
-  platform, which speaks any OpenAI-compatible chat completions API. It keeps the conversation of each session,
+- `acp.php`, an ACP agent that answers with a model through [Symfony AI](https://github.com/symfony/ai): its
+  `Agent` and `Toolbox`, on its generic platform, which speaks any OpenAI-compatible chat completions API. It keeps
+  the conversation of each session,
   streams the answer to the client as it arrives, and stops the model's request when the client cancels the turn.
   The model has one tool, `read_file`, which reads a text file of the session's directory once the user allows it.
 - `chat.php`, a line-based chat in the terminal. It starts an ACP agent as a process, `acp.php` by default or any
@@ -42,8 +43,7 @@ provider that serves elsewhere, `--completions-path` gives the path after the ba
 (or its own `--api-key`). An empty line or the end of the input quits; Ctrl+C during an answer cancels the turn and
 keeps the session, Ctrl+C at the prompt quits.
 
-A model that streams its reasoning, as `reasoning_content`, has it shown dimmed before the answer, as it arrives; it is
-not kept in the conversation.
+A model that streams its reasoning, as `reasoning_content`, has it shown dimmed before the answer, as it arrives.
 
 A session captured against a local test server that repeats what it was sent, so that the second answer shows the
 model received the first exchange; the third turn was cancelled with Ctrl+C:
@@ -80,20 +80,22 @@ The agent failed: Unexpected response code 404: "{"error":{"message":"The model 
 
 ## A tool, with the user's permission
 
-The model may call `read_file` with a path. The agent reports the call, asks the client for a permission, and reads
-the file only once it is allowed; it reads only inside the directory the session was opened in, which for `chat.php`
+The model may call `read_file` with a path: a tool class, `ReadFile`, with Symfony AI's `#[AsTool]` attribute, which
+the agent's `Toolbox` runs. Before each call, a listener of the toolbox's `ToolCallRequested` event reports the call to
+the client and asks it for a permission, and the call runs only once it is allowed; it reads only inside the directory the session was opened in, which for `chat.php`
 is the directory it runs in. A path that leads out of it, through `..`, an absolute path or a symbolic link, or that is
 no readable file, is refused without asking, and the model is told why; so is a read the user rejects. At most 64 KiB
-of a file are read. The model gets the results and is called again, five times at most in one turn, after which the
-turn ends with `max_turn_requests`.
+of a file are read. The model gets the results and is called again; after five rounds of tool calls in one turn
+(Symfony AI's `maxToolCalls`) the turn ends with `max_turn_requests`.
 
-Captured against a local model (llama.cpp, OpenAI-compatible) in a directory with a `notes.txt`; the lines between
-the tool calls and the answer are the model's thoughts, which the terminal shows dimmed:
+Captured against a local model (llama.cpp, OpenAI-compatible) in a directory with a `notes.txt`. The lines of prose
+before a tool call or an answer, such as "Simple answer.", are the model's thoughts, which the terminal shows dimmed:
 
 ```text
 $ php chat.php --base-url http://127.0.0.1:8052 --model flash
 Talking to symfony-ai-example. An empty line or end of input quits; Ctrl+C cancels a turn.
 > What is the secret word in notes.txt?
+The user is asking about a file called notes.txt. Let me try reading it.
 [tool] Read notes.txt: pending
 The agent asks: Read notes.txt
   1) Allow once (allow_once)
@@ -101,7 +103,7 @@ The agent asks: Read notes.txt
 Choose 1-2: 1
 [tool] Read notes.txt: in_progress
 [tool] Read notes.txt: completed
-Simple.
+Simple answer.
 The secret word is **pineapple**.
 [end_turn]
 > Read notes.txt once more and quote it.
@@ -111,8 +113,9 @@ The agent asks: Read notes.txt
   2) Reject once (reject_once)
 Choose 1-2: 2
 [tool] Read notes.txt: failed
-I wasn't able to read it. The user refused. I'll report back.
-I wasn't able to read notes.txt this time — the read was refused, so I can't quote it. Let me know if you'd like me to try again or help another way.
+I wasn't able to re-read the file — the read was declined, so I can't quote its current contents. Based on the earlier read, it said:
+> "The secret word is pineapple."
+But I can't verify that it hasn't changed. Would you like to try granting access again?
 [end_turn]
 ```
 
@@ -187,12 +190,12 @@ installed, as [getting started](../../docs/getting-started.md) says, each runs t
 | --- | --- | --- |
 | The connection over the standard streams | `StreamTransport::stdio()` and `AgentConnection`, at the bottom | `ProcessTransport::start()` and `ClientConnection`, in the command |
 | `initialize` | `SymfonyAiAgent::initialize()` | `$connection->initialize()` |
-| `session/new` | `newSession()`: a new conversation with its system message | `$connection->newSession()` |
-| `session/prompt` | `prompt()` and `askModel()`: the conversation goes to the model, each piece of the answer back as an `agent_message_chunk`, each piece of its reasoning as an `agent_thought_chunk` | the loop: `$connection->prompt()`, the pieces arrive in `TerminalClient::sessionUpdate()`, thoughts dimmed |
-| The stop reason | `askModel()` maps the model's finish reason: `end_turn`, `max_tokens`, `refusal`; `prompt()` adds `cancelled` and `max_turn_requests` | printed after the answer |
-| `session/cancel` | `cancel()` ends the turn, which stops the model's HTTP request | the `SIGINT` handler sends it during a turn |
-| A tool call | `prompt()` runs the model's calls between its rounds; `readFile()` reports a `tool_call`, then `tool_call_update`s: in progress, then completed with the content or failed with the reason | `TerminalClient::sessionUpdate()` prints each in a line |
-| `session/request_permission` | `readFile()` asks before it reads, allow once or reject once; a `cancelled` answer ends the turn | `TerminalClient::requestPermission()` asks the user |
+| `session/new` | `newSession()`: a Symfony AI `Agent` for the session, with its system prompt (`SystemPromptInputProcessor`), its conversation in an `InMemoryMessageStore`, and a `Toolbox` holding `ReadFile` for the session's directory | `$connection->newSession()` |
+| `session/prompt` | `prompt()`: `Agent::call()` with the stream option; of its execution's updates (`Progress`), each piece of the answer back as an `agent_message_chunk`, each piece of its reasoning as an `agent_thought_chunk` | the loop: `$connection->prompt()`, the pieces arrive in `TerminalClient::sessionUpdate()`, thoughts dimmed |
+| The stop reason | `prompt()` maps the model's finish reason: `end_turn`, `max_tokens`, `refusal`; `cancelled` for a cancelled turn, `max_turn_requests` for the agent's `MaxIterationsExceededException` | printed after the answer |
+| `session/cancel` | `cancel()` ends the turn: `Execution::cancel()` stops the model's HTTP request | the `SIGINT` handler sends it during a turn |
+| A tool call | the `Toolbox` runs it; the listeners report a `tool_call` (`askPermission()` on `ToolCallRequested`), then `tool_call_update`s: in progress once allowed, then completed with the content (`ToolCallSucceeded`) or failed with the reason (`ToolCallFailed`, or the call denied) | `TerminalClient::sessionUpdate()` prints each in a line |
+| `session/request_permission` | `askPermission()` asks before the tool runs, allow once or reject once, and calls `ToolCallRequested::deny()` unless allowed; a `cancelled` answer ends the turn | `TerminalClient::requestPermission()` asks the user |
 | An error | `prompt()` throws a `JsonRpcException` with the provider's message, and logs it to stderr | printed as `The agent failed: ...`; the session goes on |
 | Logs | `ConsoleLogger` on stderr, never stdout (`-v` for more) | the agent's stderr is shown through `ConsoleLogger` |
 
