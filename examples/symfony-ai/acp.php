@@ -154,8 +154,12 @@ final class SymfonyAiAgent extends Agent
             $stopReason = StopReason::Cancelled;
         }
 
-        // The answer, whole or as far as it came, is part of the conversation the next prompt sends.
-        $this->conversations[$sessionId] = $conversation->with(Message::ofAssistant($answer));
+        // The answer, whole or as far as it came, is part of the conversation the next prompt sends. A turn that gave
+        // no text, cancelled before its first piece say, is left out whole, prompt included: for the model it did not
+        // happen, and no empty answer is sent, which some providers refuse.
+        if ('' !== $answer) {
+            $this->conversations[$sessionId] = $conversation->with(Message::ofAssistant($answer));
+        }
 
         return new PromptResponse(stopReason: $stopReason);
     }
@@ -172,6 +176,7 @@ final class SymfonyAiAgent extends Agent
     ->setName('acp')
     ->setDescription('An ACP agent on stdio that answers with a model of an OpenAI-compatible chat completions API.')
     ->addOption('base-url', null, InputOption::VALUE_REQUIRED, 'The base URL of the API, before /v1/chat/completions', 'https://api.openai.com')
+    ->addOption('completions-path', null, InputOption::VALUE_REQUIRED, 'The path of the chat completions endpoint, after the base URL', '/v1/chat/completions')
     ->addOption('model', null, InputOption::VALUE_REQUIRED, 'The model to answer with', 'gpt-4o-mini')
     ->addOption('api-key', null, InputOption::VALUE_REQUIRED, 'The API key; OPENAI_API_KEY when not given, and none for a server that needs none')
     ->setCode(static function (InputInterface $input, OutputInterface $output): int {
@@ -184,7 +189,7 @@ final class SymfonyAiAgent extends Agent
         // Symfony AI's generic platform speaks any OpenAI-compatible chat completions API. Its HTTP client is the one
         // that runs on amp, as the SDK does: a model streaming its answer leaves the agent free to read the client's
         // messages meanwhile, a cancellation among them.
-        $platform = Factory::createPlatform($input->getOption('base-url'), $apiKey, new AmpHttpClient(), supportsEmbeddings: false);
+        $platform = Factory::createPlatform($input->getOption('base-url'), $apiKey, new AmpHttpClient(), supportsEmbeddings: false, completionsPath: $input->getOption('completions-path'));
 
         $connection = new AgentConnection(
             static fn (AgentConnection $connection): SymfonyAiAgent => new SymfonyAiAgent($connection, $platform, $input->getOption('model'), $logger),

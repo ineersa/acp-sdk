@@ -133,6 +133,7 @@ final class TerminalClient extends Client
     ->setDescription('Chat with an ACP agent: this project\'s acp.php by default, or any other with --agent.')
     ->addOption('agent', null, InputOption::VALUE_REQUIRED, 'The command of another ACP agent to run, as a shell would run it')
     ->addOption('base-url', null, InputOption::VALUE_REQUIRED, 'Passed to acp.php: the base URL of the API, before /v1/chat/completions', 'https://api.openai.com')
+    ->addOption('completions-path', null, InputOption::VALUE_REQUIRED, 'Passed to acp.php: the path of the chat completions endpoint', '/v1/chat/completions')
     ->addOption('model', null, InputOption::VALUE_REQUIRED, 'Passed to acp.php: the model to answer with', 'gpt-4o-mini')
     ->setCode(static function (InputInterface $input, OutputInterface $output): int {
         // What the agent writes to its stderr is shown on this one's, as are this client's own warnings.
@@ -141,7 +142,7 @@ final class TerminalClient extends Client
 
         // The agent's command. acp.php gets the API key from OPENAI_API_KEY, which it inherits from this process.
         $command = $input->getOption('agent')
-            ?? [PHP_BINARY, __DIR__.'/acp.php', '--base-url', $input->getOption('base-url'), '--model', $input->getOption('model')];
+            ?? [PHP_BINARY, __DIR__.'/acp.php', '--base-url', $input->getOption('base-url'), '--completions-path', $input->getOption('completions-path'), '--model', $input->getOption('model')];
 
         $transport = ProcessTransport::start($command, logger: $logger);
         $client = new TerminalClient(new BufferedReader(getStdin()), $output);

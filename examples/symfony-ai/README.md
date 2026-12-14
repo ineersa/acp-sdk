@@ -33,9 +33,11 @@ export OPENAI_API_KEY=...   # not needed for a local server
 php chat.php --base-url https://api.openai.com --model gpt-4o-mini
 ```
 
-`--base-url` is the address of the API before `/v1/chat/completions`, and `--model` the model to answer with; `chat.php`
-passes both to `acp.php`, which reads the key from `OPENAI_API_KEY` (or its own `--api-key`). An empty line or the end
-of the input quits; Ctrl+C during an answer cancels the turn and keeps the session, Ctrl+C at the prompt quits.
+`--base-url` is the address of the API before `/v1/chat/completions`, and `--model` the model to answer with; for a
+provider that serves elsewhere, `--completions-path` gives the path after the base URL, such as `--completions-path
+/api/paas/v4/chat/completions`. `chat.php` passes the three to `acp.php`, which reads the key from `OPENAI_API_KEY`
+(or its own `--api-key`). An empty line or the end of the input quits; Ctrl+C during an answer cancels the turn and
+keeps the session, Ctrl+C at the prompt quits.
 
 A session captured against a local test server that repeats what it was sent, so that the second answer shows the
 model received the first exchange; the third turn was cancelled with Ctrl+C:
