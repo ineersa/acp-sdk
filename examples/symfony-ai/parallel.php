@@ -1,7 +1,8 @@
 <?php
 
-// Two sessions at once: one agent process, two sessions on it, both prompts sent at the same moment. Each answer is
-// printed line by line, prefixed [A] or [B], so the two interleave as they stream. Not interactive.
+// Two sessions at once: one agent process, two sessions on it, both prompts sent at the same moment. Each session's
+// thoughts and answer are printed line by line, prefixed [A] or [B], so the two interleave as they stream. Not
+// interactive.
 
 require __DIR__.'/vendor/autoload.php';
 
@@ -11,7 +12,7 @@ use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
 use Ineersa\AcpSdk\Schema\{
     ClientCapabilities, ContentBlock\Text, InitializeRequest, NewSessionRequest, PromptRequest,
     RequestPermissionOutcome\Cancelled, RequestPermissionRequest, RequestPermissionResponse, SessionNotification,
-    SessionUpdate\AgentMessageChunk, StopReason
+    SessionUpdate\AgentMessageChunk, SessionUpdate\AgentThoughtChunk, StopReason
 };
 use Ineersa\AcpSdk\Transport\ProcessTransport;
 use Psr\Log\LogLevel;
@@ -24,11 +25,12 @@ use function Amp\async;
 use function Amp\Future\await;
 
 /**
- * Prints each session's answer a line at a time, with the session's label. Thoughts and other updates are not shown.
+ * Prints each session's thoughts, dimmed, and answer a line at a time, with the session's label. Other updates are
+ * not shown.
  */
 final class LineClient extends Client
 {
-    /** @var array<string, array{label: string, buffer: string}> each session: its label, and its line so far */
+    /** @var array<string, array{label: string, thought: string, buffer: string}> each session: its label, and its lines so far */
     public array $sessions = [];
 
     public function __construct(private readonly OutputInterface $output, private readonly OutputInterface $stderr) {}
@@ -36,16 +38,37 @@ final class LineClient extends Client
     public function sessionUpdate(SessionNotification $notification): void
     {
         $update = $notification->update;
-        if (!$update instanceof AgentMessageChunk || !$update->content instanceof Text || !isset($this->sessions[$notification->sessionId])) {
+        if (!$update instanceof AgentMessageChunk && !$update instanceof AgentThoughtChunk || !$update->content instanceof Text || !isset($this->sessions[$notification->sessionId])) {
             return;
         }
         $session = &$this->sessions[$notification->sessionId];
-        $session['buffer'] .= $update->content->text;
-        // Every whole line is printed; the rest waits for its line feed, or for the end of the turn.
-        while (false !== ($end = strpos($session['buffer'], "\n"))) {
-            $this->line($session['label'], OutputFormatter::escape(substr($session['buffer'], 0, $end)));
-            $session['buffer'] = substr($session['buffer'], $end + 1);
+        if ($update instanceof AgentThoughtChunk) {
+            $session['thought'] .= $update->content->text;
+            $this->printLines($session['label'], $session['thought'], 'gray');
+        } else {
+            // The answer starts: what is left of the thoughts is printed first.
+            $this->flush($session['label'], $session['thought'], 'gray');
+            $session['buffer'] .= $update->content->text;
+            $this->printLines($session['label'], $session['buffer']);
         }
+    }
+
+    /** Prints every whole line of a buffer; the rest waits for its line feed, or for the end of the turn. */
+    private function printLines(string $label, string &$buffer, string $colour = 'default'): void
+    {
+        while (false !== ($end = strpos($buffer, "\n"))) {
+            $this->line($label, '<fg='.$colour.'>'.OutputFormatter::escape(substr($buffer, 0, $end)).'</>');
+            $buffer = substr($buffer, $end + 1);
+        }
+    }
+
+    /** Prints what is left in a buffer, as a line. */
+    private function flush(string $label, string &$buffer, string $colour = 'default'): void
+    {
+        if ('' !== trim($buffer)) {
+            $this->line($label, '<fg='.$colour.'>'.OutputFormatter::escape($buffer).'</>');
+        }
+        $buffer = '';
     }
 
     public function requestPermission(RequestPermissionRequest $request, Cancellation $cancellation): RequestPermissionResponse
@@ -55,13 +78,12 @@ final class LineClient extends Client
         return new RequestPermissionResponse(new Cancelled());
     }
 
-    /** Ends a session's turn: what is left of its answer, then the stop reason or the error, in the label's colour. */
+    /** Ends a session's turn: what is left of its thoughts and answer, then the stop reason or the error. */
     public function end(string $sessionId, string $last): void
     {
-        $session = $this->sessions[$sessionId];
-        if ('' !== $session['buffer']) {
-            $this->line($session['label'], OutputFormatter::escape($session['buffer']));
-        }
+        $session = &$this->sessions[$sessionId];
+        $this->flush($session['label'], $session['thought'], 'gray');
+        $this->flush($session['label'], $session['buffer']);
         $this->line($session['label'], $last);
     }
 
@@ -98,7 +120,7 @@ final class LineClient extends Client
             $prompts = [];
             foreach (['A' => $input->getArgument('first'), 'B' => $input->getArgument('second')] as $label => $prompt) {
                 $sessionId = $connection->newSession(new NewSessionRequest(getcwd() ?: sys_get_temp_dir(), []))->await()->sessionId;
-                $client->sessions[$sessionId] = ['label' => $label, 'buffer' => ''];
+                $client->sessions[$sessionId] = ['label' => $label, 'thought' => '', 'buffer' => ''];
                 $prompts[$sessionId] = $prompt;
             }
             $turns = [];

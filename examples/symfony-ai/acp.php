@@ -20,7 +20,7 @@ use Ineersa\AcpSdk\Schema\{
 use Ineersa\AcpSdk\Transport\StreamTransport;
 use Psr\Log\LoggerInterface;
 use Symfony\AI\Agent\{
-    Agent, Exception\MaxIterationsExceededException, Execution\Execution, Execution\Update\Progress,
+    Agent, Exception\MaxIterationsExceededException, Execution\Execution,
     InputProcessor\SystemPromptInputProcessor, MessageStore\InMemoryMessageStore
 };
 use Symfony\AI\Agent\Toolbox\{
@@ -49,9 +49,6 @@ final class ReadFile
     /** The most of a file the model is given. */
     private const int MAX_READ = 64 * 1024;
 
-    /** The file the user allowed the next call to read, as it was resolved when they were asked. */
-    public ?string $allowed = null;
-
     /** @param string $directory the session's directory, with its symbolic links resolved */
     public function __construct(public readonly string $directory)
     {
@@ -62,13 +59,7 @@ final class ReadFile
      */
     public function __invoke(string $path): string
     {
-        // Resolved again: read only if the path still names the file the user allowed, which may have changed while
-        // they answered.
-        $file = $this->resolve($path);
-        if ($file !== $this->allowed) {
-            throw new ReadFileException('The file '.$path.' changed while the user was asked.');
-        }
-        $content = (string) file_get_contents($file, length: self::MAX_READ + 1);
+        $content = (string) file_get_contents($this->resolve($path), length: self::MAX_READ + 1);
         $cut = self::MAX_READ < strlen($content);
         // A cut may split a character: mb_strcut keeps whole ones only.
         $content = mb_strcut($content, 0, self::MAX_READ, 'UTF-8');
@@ -80,18 +71,17 @@ final class ReadFile
     }
 
     /**
-     * The file a path names, when it is a readable file inside the directory: the path is resolved, symbolic links
-     * included, then compared with the directory.
+     * The file a path names, when it is a file inside the directory: the path is resolved, symbolic links included,
+     * then compared with the directory.
      */
     public function resolve(string $path): string
     {
-        // PHP caches what it resolved: the cache is cleared, so that the path is resolved as it is now.
-        clearstatcache(true);
+        // realpath() throws on a NUL byte, which would fail the whole turn: such a path names no file.
         $file = str_contains($path, "\0") ? false : realpath(str_starts_with($path, '/') ? $path : $this->directory.'/'.$path);
 
         return match (true) {
-            false === $file || !is_file($file) || !is_readable($file) => throw new ReadFileException('There is no readable file '.$path.'.'),
-            !str_starts_with($file, rtrim($this->directory, '/').'/') => throw new ReadFileException('The file '.$path.' is outside the project, which is all this tool reads.'),
+            false === $file || !is_file($file) => throw new ReadFileException('There is no file '.$path.'.'),
+            !str_starts_with($file, $this->directory.'/') => throw new ReadFileException('The file '.$path.' is outside the project, which is all this tool reads.'),
             default => $file,
         };
     }
@@ -127,16 +117,12 @@ final class SymfonyAiAgent extends AcpAgent
     /** @var array<string, Execution> the agent's execution of that turn */
     private array $executions = [];
 
-    /** The conversations: each agent loads its own before a turn and saves it after, tool exchanges included. */
-    private readonly InMemoryMessageStore $store;
-
     public function __construct(
         private readonly AgentConnection $connection,
         private readonly Platform $platform,
         private readonly string $model,
         private readonly LoggerInterface $logger,
     ) {
-        $this->store = new InMemoryMessageStore();
     }
 
     public function initialize(InitializeRequest $request): InitializeResponse
@@ -170,7 +156,9 @@ final class SymfonyAiAgent extends AcpAgent
                 [new SystemPromptInputProcessor('You are a helpful assistant. Answer briefly. You can read the files of the project the user works in.')],
                 toolbox: new FaultTolerantToolbox(new Toolbox([$tool], eventDispatcher: $events)),
                 maxToolCalls: self::MAX_ROUNDS,
-                messageStore: $this->store,
+                // The session's conversation: the agent loads it before a turn and saves it after, tool exchanges
+                // included.
+                messageStore: new InMemoryMessageStore(),
             ),
             'conversation' => Uuid::v7(),
             'toolCall' => null,
@@ -203,23 +191,16 @@ final class SymfonyAiAgent extends AcpAgent
         $subscription = $cancellation->subscribe(fn () => $this->endTurn($sessionId));
 
         // The agent adds the prompt to the conversation stored under this id, and the whole goes to the model.
-        $before = $this->store->load($session['conversation']);
         $execution = $session['agent']->call(MessageBag::forId($session['conversation'], Message::ofUser($text)), ['stream' => true]);
         // Cancelling the execution stops its HTTP request to the model, which ends the stream below. It is called
         // directly by endTurn(): a subscription would run later, once the agent may have started another request.
         $this->executions[$sessionId] = $execution;
 
-        $answer = '';
         $stopReason = StopReason::EndTurn;
         try {
-            // Each update of the execution: a call of the model starting, a piece of its answer, a tool call.
-            foreach ($execution as $update) {
-                $delta = $update instanceof Progress ? $update->getPayload() : null;
-                if ($update instanceof Progress && Progress::STAGE_TOOL_CALL === $update->getStage()) {
-                    // The text so far goes with the tool calls, which the agent stores: the answer starts again.
-                    $answer = '';
-                } elseif ($delta instanceof TextDelta && '' !== $delta->getText()) {
-                    $answer .= $delta->getText();
+            // The streamed pieces of the answer and of the model's thoughts, as they arrive.
+            foreach ($execution->asStream() as $delta) {
+                if ($delta instanceof TextDelta && '' !== $delta->getText()) {
                     $this->update($sessionId, new AgentMessageChunk(new Text($delta->getText())));
                 } elseif ($delta instanceof ThinkingDelta && '' !== $delta->getThinking()) {
                     // The model's reasoning, for a model that sends it: shown to the client as it comes, apart from
@@ -241,7 +222,6 @@ final class SymfonyAiAgent extends AcpAgent
             // A failure of the provider reaches the client as it is, with the provider's own message, and the agent's
             // stderr, which the client may show or log.
             $this->logger->error('The model request failed: {message}', ['message' => $e->getMessage(), 'exception' => $e]);
-            $this->restore($before);
 
             throw new JsonRpcException(new Error(ErrorCode::InternalError, $e->getMessage()));
         } finally {
@@ -250,17 +230,7 @@ final class SymfonyAiAgent extends AcpAgent
         }
 
         if ($turn->getCancellation()->isRequested()) {
-            // The agent stored the prompt and the finished tool rounds, but not an answer cut short: it is added, so
-            // that the model knows what the user saw.
-            $stored = $this->store->load($session['conversation']);
-            if ('' !== $answer) {
-                $this->store->save($stored->with(Message::ofAssistant($answer)));
-            } elseif (count($stored->getMessages()) === count($before->getMessages()) + 1) {
-                // Cancelled before any answer or tool call: for the model the turn did not happen, prompt included.
-                $this->restore($before);
-            }
-
-            return new PromptResponse(stopReason: StopReason::Cancelled);
+            $stopReason = StopReason::Cancelled;
         }
 
         return new PromptResponse(stopReason: $stopReason);
@@ -294,11 +264,10 @@ final class SymfonyAiAgent extends AcpAgent
         $this->sessions[$sessionId]['toolCall'] = $toolCall;
         $this->update($sessionId, new SessionUpdate\ToolCall($call->getId(), 'Read '.$path, kind: ToolKind::Read, status: ToolCallStatus::Pending, locations: [new ToolCallLocation($tool->directory.'/'.$path)], rawInput: $call->getArguments()));
 
-        $tool->allowed = null;
         $turn = $this->turns[$sessionId];
         try {
             // A path outside the directory, or no readable file, is refused without a question to the user.
-            $file = $tool->resolve($path);
+            $tool->resolve($path);
             $allow = new PermissionOption('allow', 'Allow once', PermissionOptionKind::AllowOnce);
             $reject = new PermissionOption('reject', 'Reject once', PermissionOptionKind::RejectOnce);
             $outcome = $this->connection->requestPermission(new RequestPermissionRequest($sessionId, $toolCall, [$allow, $reject]), $turn->getCancellation())->await()->outcome;
@@ -320,7 +289,6 @@ final class SymfonyAiAgent extends AcpAgent
             $this->report($sessionId, ToolCallStatus::Failed, 'The user refused to let you read '.$path.'.');
             $event->deny((new ReadFileException('The user refused to let you read '.$path.'.'))->getToolCallResult());
         } else {
-            $tool->allowed = $file;
             $this->report($sessionId, ToolCallStatus::InProgress);
         }
     }
@@ -332,13 +300,6 @@ final class SymfonyAiAgent extends AcpAgent
     {
         $toolCall = $this->sessions[$sessionId]['toolCall'];
         $this->update($sessionId, new SessionUpdate\ToolCallUpdate($toolCall->toolCallId, status: $status, title: $toolCall->title, content: null === $content ? null : [new Content(new Text($content))]));
-    }
-
-    /** Puts a conversation back as it was before a turn that is to be left out. */
-    private function restore(MessageBag $conversation): void
-    {
-        $this->store->delete($conversation->getId());
-        $this->store->save($conversation);
     }
 
     private function update(string $sessionId, SessionUpdate $update): void

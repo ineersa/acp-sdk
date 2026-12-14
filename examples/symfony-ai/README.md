@@ -84,7 +84,7 @@ The model may call `read_file` with a path: a tool class, `ReadFile`, with Symfo
 the agent's `Toolbox` runs. Before each call, a listener of the toolbox's `ToolCallRequested` event reports the call to
 the client and asks it for a permission, and the call runs only once it is allowed; it reads only inside the directory the session was opened in, which for `chat.php`
 is the directory it runs in. A path that leads out of it, through `..`, an absolute path or a symbolic link, or that is
-no readable file, is refused without asking, and the model is told why; so is a read the user rejects. At most 64 KiB
+no file, is refused without asking, and the model is told why; so is a read the user rejects. At most 64 KiB
 of a file are read. The model gets the results and is called again; after five rounds of tool calls in one turn
 (Symfony AI's `maxToolCalls`) the turn ends with `max_turn_requests`.
 
@@ -123,44 +123,32 @@ Ctrl+C while the question waits cancels the turn, as it does during an answer.
 
 ## Two sessions at once
 
-`parallel.php` sends two prompts at the same moment, in two sessions of one agent process, and prints each answer a
-line at a time, prefixed `[A]` or `[B]` in its own colour, then each turn's stop reason. It takes the same
+`parallel.php` sends two prompts at the same moment, in two sessions of one agent process, and prints each session's
+thoughts (dimmed) and answer a line at a time, prefixed `[A]` or `[B]` in its own colour, then each turn's stop
+reason. It takes the same
 `--base-url`, `--completions-path`, `--model` and `--agent` options as `chat.php`, reads no input, and exits once both
-turns ended. Thoughts are not shown. It allows no tools: a permission request is answered `cancelled`, with a line on
+turns ended. It allows no tools: a permission request is answered `cancelled`, with a line on
 stderr, which ends that turn. An error in one session is printed for it, and the other goes on.
 
-Captured against the local model; the server has two slots and both requests ran at once (both slots busy), but each
-model thought for a few seconds, hidden here, before an answer that streamed in a fraction of a second, so the two
-answers came out one after the other rather than interleaved:
+Captured against the local model, whose server runs two requests at once; the first line of each session is its
+thought:
 
 ```text
-$ php parallel.php --base-url http://127.0.0.1:8052 --model flash "Name 12 fruits, one per line, nothing else." "Name 12 rivers, one per line, nothing else."
-[A] Apple
-[A] Banana
-[A] Cherry
-[A] Date
-[A] Elderberry
-[A] Fig
-[A] Grape
-[A] Honeydew
-[A] Kiwi
-[A] Lemon
-[A] Mango
-[A] Nectarine
-[A] [end_turn]
+$ php parallel.php --base-url http://127.0.0.1:8052 --model flash "Name 5 fruits, one per line, nothing else." "Name 5 rivers, one per line, nothing else."
+[B] The user is asking for the names of 5 rivers, one per line, and nothing else.
 [B] Nile
+[A] Simple request, but should I check files? No, just answer.
+[A] Apple
 [B] Amazon
 [B] Yangtze
+[A] Banana
+[A] Cherry
+[A] Mango
 [B] Mississippi
-[B] Yellow
-[B] Ob
-[B] Paraná
-[B] Congo
 [B] Ganges
-[B] Mekong
-[B] Danube
-[B] Volga
 [B] [end_turn]
+[A] Orange
+[A] [end_turn]
 ```
 
 ## Drive another agent
@@ -191,7 +179,7 @@ installed, as [getting started](../../docs/getting-started.md) says, each runs t
 | The connection over the standard streams | `StreamTransport::stdio()` and `AgentConnection`, at the bottom | `ProcessTransport::start()` and `ClientConnection`, in the command |
 | `initialize` | `SymfonyAiAgent::initialize()` | `$connection->initialize()` |
 | `session/new` | `newSession()`: a Symfony AI `Agent` for the session, with its system prompt (`SystemPromptInputProcessor`), its conversation in an `InMemoryMessageStore`, and a `Toolbox` holding `ReadFile` for the session's directory | `$connection->newSession()` |
-| `session/prompt` | `prompt()`: `Agent::call()` with the stream option; of its execution's updates (`Progress`), each piece of the answer back as an `agent_message_chunk`, each piece of its reasoning as an `agent_thought_chunk` | the loop: `$connection->prompt()`, the pieces arrive in `TerminalClient::sessionUpdate()`, thoughts dimmed |
+| `session/prompt` | `prompt()`: `Agent::call()` with the stream option; of its execution's stream, each piece of the answer back as an `agent_message_chunk`, each piece of its reasoning as an `agent_thought_chunk` | the loop: `$connection->prompt()`, the pieces arrive in `TerminalClient::sessionUpdate()`, thoughts dimmed |
 | The stop reason | `prompt()` maps the model's finish reason: `end_turn`, `max_tokens`, `refusal`; `cancelled` for a cancelled turn, `max_turn_requests` for the agent's `MaxIterationsExceededException` | printed after the answer |
 | `session/cancel` | `cancel()` ends the turn: `Execution::cancel()` stops the model's HTTP request | the `SIGINT` handler sends it during a turn |
 | A tool call | the `Toolbox` runs it; the listeners report a `tool_call` (`askPermission()` on `ToolCallRequested`), then `tool_call_update`s: in progress once allowed, then completed with the content (`ToolCallSucceeded`) or failed with the reason (`ToolCallFailed`, or the call denied) | `TerminalClient::sessionUpdate()` prints each in a line |
@@ -202,3 +190,16 @@ installed, as [getting started](../../docs/getting-started.md) says, each runs t
 Why the agent never prints to its standard output, and sends PHP's own reports to its standard error from its first
 line, is in [Stdout belongs to the protocol](../../docs/agent.md#stdout-belongs-to-the-protocol). The example is
 checked by hand, not by the SDK's tests.
+
+## What a real agent would add
+
+The example leaves out what makes an agent robust rather than readable:
+
+- Resolve the path again after the user answered, and read only the file they allowed: the file may change while
+  the question waits.
+- Tidy the stored conversation after a cancelled or failed turn. The agent's message store keeps the prompt but no
+  answer, so the next request holds two user messages in a row; a local llama.cpp model then answered the cancelled
+  prompt as well as the new one.
+- Read files without blocking the event loop, through amp's file streams, so that a slow disk or a FIFO does not stall
+  every session.
+- Queue concurrent prompts in a session, or refuse them with a clear error; this one refuses them.
