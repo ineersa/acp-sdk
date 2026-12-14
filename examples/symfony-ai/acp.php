@@ -28,6 +28,7 @@ use Ineersa\AcpSdk\Schema\PromptRequest;
 use Ineersa\AcpSdk\Schema\PromptResponse;
 use Ineersa\AcpSdk\Schema\SessionNotification;
 use Ineersa\AcpSdk\Schema\SessionUpdate\AgentMessageChunk;
+use Ineersa\AcpSdk\Schema\SessionUpdate\AgentThoughtChunk;
 use Ineersa\AcpSdk\Schema\StopReason;
 use Ineersa\AcpSdk\Transport\StreamTransport;
 use Psr\Log\LoggerInterface;
@@ -38,6 +39,7 @@ use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Platform;
 use Symfony\AI\Platform\Result\Stream\Delta\TextDelta;
+use Symfony\AI\Platform\Result\Stream\Delta\ThinkingDelta;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Logger\ConsoleLogger;
@@ -121,6 +123,13 @@ final class SymfonyAiAgent extends Agent
                     $this->connection->sessionUpdate(new SessionNotification(
                         $sessionId,
                         new AgentMessageChunk(new Text($delta->getText())),
+                    ));
+                } elseif ($delta instanceof ThinkingDelta && '' !== $delta->getThinking()) {
+                    // The model's reasoning, for a model that sends it: shown to the client as it comes, but not part
+                    // of the answer, nor of the conversation.
+                    $this->connection->sessionUpdate(new SessionNotification(
+                        $sessionId,
+                        new AgentThoughtChunk(new Text($delta->getThinking())),
                     ));
                 }
             }

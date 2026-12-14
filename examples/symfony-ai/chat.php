@@ -28,6 +28,7 @@ use Ineersa\AcpSdk\Schema\RequestPermissionRequest;
 use Ineersa\AcpSdk\Schema\RequestPermissionResponse;
 use Ineersa\AcpSdk\Schema\SessionNotification;
 use Ineersa\AcpSdk\Schema\SessionUpdate\AgentMessageChunk;
+use Ineersa\AcpSdk\Schema\SessionUpdate\AgentThoughtChunk;
 use Ineersa\AcpSdk\Schema\StopReason;
 use Ineersa\AcpSdk\Transport\ProcessTransport;
 use Psr\Log\LogLevel;
@@ -52,6 +53,9 @@ final class TerminalClient extends Client
     /** Set while a turn runs: Ctrl+C cancels it, and a permission question waiting for the user with it. */
     public ?DeferredCancellation $turn = null;
 
+    /** Set while the model's thoughts are being printed, so that the answer starts on a new line. */
+    private bool $thinking = false;
+
     /** Held while a permission question waits for the user's answer. */
     private readonly LocalMutex $asking;
 
@@ -64,10 +68,18 @@ final class TerminalClient extends Client
 
     public function sessionUpdate(SessionNotification $notification): void
     {
-        // A piece of the answer, printed as it arrives. Other updates (thoughts, plans, tool calls) are not shown.
+        // A piece of the answer or of the model's thoughts, printed as it arrives. Other updates (plans, tool calls)
+        // are not shown. The model's text is never read as console markup such as <info>: raw, or escaped.
         $update = $notification->update;
-        if ($update instanceof AgentMessageChunk && $update->content instanceof Text) {
-            // Raw: the model's text is printed as it is, not read as console markup such as <info>.
+        if ($update instanceof AgentThoughtChunk && $update->content instanceof Text) {
+            $this->thinking = true;
+            $this->output->write('<fg=gray>'.OutputFormatter::escape($update->content->text).'</>');
+        } elseif ($update instanceof AgentMessageChunk && $update->content instanceof Text) {
+            if ($this->thinking) {
+                // The thoughts are over: the answer starts on a line of its own.
+                $this->thinking = false;
+                $this->output->writeln('');
+            }
             $this->output->write($update->content->text, false, OutputInterface::OUTPUT_RAW);
         }
     }

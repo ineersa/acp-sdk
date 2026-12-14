@@ -39,6 +39,9 @@ provider that serves elsewhere, `--completions-path` gives the path after the ba
 (or its own `--api-key`). An empty line or the end of the input quits; Ctrl+C during an answer cancels the turn and
 keeps the session, Ctrl+C at the prompt quits.
 
+A model that streams its reasoning, as `reasoning_content`, has it shown dimmed before the answer, as it arrives; it is
+not kept in the conversation.
+
 A session captured against a local test server that repeats what it was sent, so that the second answer shows the
 model received the first exchange; the third turn was cancelled with Ctrl+C:
 
@@ -100,7 +103,7 @@ installed, as [getting started](../../docs/getting-started.md) says, each runs t
 | The connection over the standard streams | `StreamTransport::stdio()` and `AgentConnection`, at the bottom | `ProcessTransport::start()` and `ClientConnection`, in the command |
 | `initialize` | `SymfonyAiAgent::initialize()` | `$connection->initialize()` |
 | `session/new` | `newSession()`: a new conversation with its system message | `$connection->newSession()` |
-| `session/prompt` | `prompt()`: the conversation goes to the model, each piece of the answer back as an `agent_message_chunk` | the loop: `$connection->prompt()`, the pieces arrive in `TerminalClient::sessionUpdate()` |
+| `session/prompt` | `prompt()`: the conversation goes to the model, each piece of the answer back as an `agent_message_chunk`, each piece of its reasoning as an `agent_thought_chunk` | the loop: `$connection->prompt()`, the pieces arrive in `TerminalClient::sessionUpdate()`, thoughts dimmed |
 | The stop reason | `prompt()` maps the model's finish reason: `end_turn`, `max_tokens`, `refusal`, or `cancelled` | printed after the answer |
 | `session/cancel` | `cancel()` ends the turn, which stops the model's HTTP request | the `SIGINT` handler sends it during a turn |
 | `session/request_permission` | not asked: the agent has no tools | `TerminalClient::requestPermission()` |
