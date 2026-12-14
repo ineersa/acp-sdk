@@ -1,6 +1,6 @@
 # A Symfony AI agent and a command-line client
 
-Both halves of the SDK talking to each other, in two files:
+Both halves of the SDK talking to each other, in three files:
 
 - `acp.php`, an ACP agent that answers with a model through [Symfony AI](https://github.com/symfony/ai)'s generic
   platform, which speaks any OpenAI-compatible chat completions API. It keeps the conversation of each session,
@@ -9,6 +9,8 @@ Both halves of the SDK talking to each other, in two files:
 - `chat.php`, a line-based chat in the terminal. It starts an ACP agent as a process, `acp.php` by default or any
   other with `--agent`, prints the answer as it streams, cancels a turn on Ctrl+C, and asks you when the agent asks
   for a permission.
+- `parallel.php`, a one-off showcase: it starts one agent, opens two sessions on it, and sends a prompt to each at
+  the same moment, printing both answers line by line as they stream.
 
 Each is one Symfony Console command in one file, to read top to bottom: no kernel, no container, no configuration
 files.
@@ -115,6 +117,48 @@ I wasn't able to read notes.txt this time — the read was refused, so I can't q
 ```
 
 Ctrl+C while the question waits cancels the turn, as it does during an answer.
+
+## Two sessions at once
+
+`parallel.php` sends two prompts at the same moment, in two sessions of one agent process, and prints each answer a
+line at a time, prefixed `[A]` or `[B]` in its own colour, then each turn's stop reason. It takes the same
+`--base-url`, `--completions-path`, `--model` and `--agent` options as `chat.php`, reads no input, and exits once both
+turns ended. Thoughts are not shown. It allows no tools: a permission request is answered `cancelled`, with a line on
+stderr, which ends that turn. An error in one session is printed for it, and the other goes on.
+
+Captured against the local model; the server has two slots and both requests ran at once (both slots busy), but each
+model thought for a few seconds, hidden here, before an answer that streamed in a fraction of a second, so the two
+answers came out one after the other rather than interleaved:
+
+```text
+$ php parallel.php --base-url http://127.0.0.1:8052 --model flash "Name 12 fruits, one per line, nothing else." "Name 12 rivers, one per line, nothing else."
+[A] Apple
+[A] Banana
+[A] Cherry
+[A] Date
+[A] Elderberry
+[A] Fig
+[A] Grape
+[A] Honeydew
+[A] Kiwi
+[A] Lemon
+[A] Mango
+[A] Nectarine
+[A] [end_turn]
+[B] Nile
+[B] Amazon
+[B] Yangtze
+[B] Mississippi
+[B] Yellow
+[B] Ob
+[B] Paraná
+[B] Congo
+[B] Ganges
+[B] Mekong
+[B] Danube
+[B] Volga
+[B] [end_turn]
+```
 
 ## Drive another agent
 
