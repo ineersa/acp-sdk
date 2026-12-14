@@ -37,7 +37,6 @@ use Symfony\AI\Platform\FinishReason\FinishReasonCase;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Platform;
-use Symfony\AI\Platform\Result\Stream\Delta\MetadataDelta;
 use Symfony\AI\Platform\Result\Stream\Delta\TextDelta;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -123,13 +122,17 @@ final class SymfonyAiAgent extends Agent
                         $sessionId,
                         new AgentMessageChunk(new Text($delta->getText())),
                     ));
-                } elseif ($delta instanceof MetadataDelta && 'finish_reason' === $delta->getKey() && $delta->getValue() instanceof FinishReason) {
-                    $stopReason = match ($delta->getValue()->getCase()) {
-                        FinishReasonCase::LENGTH => StopReason::MaxTokens,
-                        FinishReasonCase::CONTENT_FILTER => StopReason::Refusal,
-                        default => StopReason::EndTurn,
-                    };
                 }
+            }
+
+            // Why the model stopped is not in the stream but in the metadata of the result, once it was read.
+            $finishReason = $result->getMetadata()->get('finish_reason');
+            if ($finishReason instanceof FinishReason) {
+                $stopReason = match ($finishReason->getCase()) {
+                    FinishReasonCase::LENGTH => StopReason::MaxTokens,
+                    FinishReasonCase::CONTENT_FILTER => StopReason::Refusal,
+                    default => StopReason::EndTurn,
+                };
             }
         } catch (Throwable $e) {
             if (!$cancellation->isRequested()) {
@@ -160,7 +163,8 @@ final class SymfonyAiAgent extends Agent
     public function cancel(CancelNotification $notification): void
     {
         // The prompt still running in the session returns StopReason::Cancelled itself.
-        $this->turns[$notification->sessionId]?->cancel();
+        // A session without a running turn has nothing to cancel.
+        ($this->turns[$notification->sessionId] ?? null)?->cancel();
     }
 }
 

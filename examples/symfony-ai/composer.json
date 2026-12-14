@@ -6,6 +6,8 @@
     "require": {
         "php": ">=8.3",
         "amphp/http-client": "^5.3",
+        "amphp/http-tunnel": "^2.0",
+        "amphp/sync": "^2.3",
         "ineersa/acp-sdk": "@dev",
         "symfony/ai-generic-platform": "^1.0@beta",
         "symfony/ai-platform": "^1.0@beta",

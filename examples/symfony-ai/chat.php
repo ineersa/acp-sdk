@@ -11,6 +11,7 @@ use Amp\Cancellation;
 use Amp\CancelledException;
 use Amp\CompositeCancellation;
 use Amp\DeferredCancellation;
+use Amp\Sync\LocalMutex;
 use Ineersa\AcpSdk\Client\Client;
 use Ineersa\AcpSdk\Client\ClientConnection;
 use Ineersa\AcpSdk\JsonRpc\JsonRpcException;
@@ -32,6 +33,7 @@ use Ineersa\AcpSdk\Transport\ProcessTransport;
 use Psr\Log\LogLevel;
 use Revolt\EventLoop;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Logger\ConsoleLogger;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
@@ -50,10 +52,14 @@ final class TerminalClient extends Client
     /** Set while a turn runs: Ctrl+C cancels it, and a permission question waiting for the user with it. */
     public ?DeferredCancellation $turn = null;
 
+    /** Held while a permission question waits for the user's answer. */
+    private readonly LocalMutex $asking;
+
     public function __construct(
         private readonly BufferedReader $stdin,
         private readonly OutputInterface $output,
     ) {
+        $this->asking = new LocalMutex();
     }
 
     public function sessionUpdate(SessionNotification $notification): void
@@ -61,16 +67,29 @@ final class TerminalClient extends Client
         // A piece of the answer, printed as it arrives. Other updates (thoughts, plans, tool calls) are not shown.
         $update = $notification->update;
         if ($update instanceof AgentMessageChunk && $update->content instanceof Text) {
-            $this->output->write($update->content->text);
+            // Raw: the model's text is printed as it is, not read as console markup such as <info>.
+            $this->output->write($update->content->text, false, OutputInterface::OUTPUT_RAW);
         }
     }
 
     public function requestPermission(RequestPermissionRequest $request, Cancellation $cancellation): RequestPermissionResponse
     {
-        $this->output->writeln(['', '<comment>The agent asks: '.(is_string($request->toolCall->title) ? $request->toolCall->title : 'may it go on?').'</comment>']);
+        // Each request runs in a fiber of its own: an agent asking two at once gets its questions one after the other.
+        $lock = $this->asking->acquire();
+        try {
+            return $this->ask($request, $cancellation);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function ask(RequestPermissionRequest $request, Cancellation $cancellation): RequestPermissionResponse
+    {
+        $title = is_string($request->toolCall->title) ? $request->toolCall->title : 'may it go on?';
+        $this->output->writeln(['', '<comment>The agent asks: '.OutputFormatter::escape($title).'</comment>']);
         foreach ($request->options as $i => $option) {
             $kind = $option->kind instanceof PermissionOptionKind ? $option->kind->value : $option->kind;
-            $this->output->writeln(sprintf('  %d) %s (%s)', $i + 1, $option->name, $kind));
+            $this->output->writeln(OutputFormatter::escape(sprintf('  %d) %s (%s)', $i + 1, $option->name, $kind)));
         }
 
         // The request ends when the agent withdraws it, or when the user cancels the turn with Ctrl+C.
@@ -169,7 +188,7 @@ final class TerminalClient extends Client
                     $output->writeln(['', '<comment>['.($stopReason instanceof StopReason ? $stopReason->value : $stopReason).']</comment>']);
                 } catch (JsonRpcException $e) {
                     // An error of the agent's, with its own message: the session goes on.
-                    $output->writeln(['', '<error>The agent failed: '.$e->getMessage().'</error>']);
+                    $output->writeln(['', '<error>The agent failed: '.OutputFormatter::escape($e->getMessage()).'</error>']);
                 } finally {
                     $client->turn = null;
                 }

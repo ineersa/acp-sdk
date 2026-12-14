@@ -23,7 +23,8 @@ composer install
 
 The SDK comes from the repository itself, through a Composer `path` repository pointing at `../..`, so the example
 always runs the code next to it. Its `vendor/` and `composer.lock` are not committed, like the SDK's own: Composer
-resolves them on install. It needs PHP 8.3 or later, and `ext-pcntl` or `ext-uv` for `chat.php` to catch Ctrl+C.
+resolves them on install. It needs PHP 8.3 or later, and `chat.php` needs `ext-pcntl` or `ext-uv`, to catch Ctrl+C:
+without either it does not start.
 
 ## Chat with a model
 
